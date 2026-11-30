@@ -161,4 +161,35 @@ class SeasonDatasetServiceIT extends AbstractPostgresIT {
     assertThat(report.moreProblems()).isEqualTo(30);
     assertThat(report.skipped()).isEqualTo(130);
   }
+
+  @Test
+  void theProviderIndexMapsProviderIdsToSeasonPlayersInOneQueryAndSkipsPlayersWithoutOne() {
+    var report =
+        datasets.importFile(
+            admin(),
+            PACK,
+            Format.CSV,
+            csv(
+                """
+                Ann Lee,Chile,BAT,capped,20,Marquee,pidx-1
+                Bo Ray,Peru,BOWL,,50,Marquee,
+                Cy Day,Chile,AR,uncapped,100,Marquee,pidx-3
+                """));
+    var dataset = datasets.latest(PACK).orElseThrow();
+
+    var index = datasets.providerIndex(dataset.id());
+
+    assertThat(index).containsOnlyKeys("pidx-1", "pidx-3");
+    assertThat(index.get("pidx-1"))
+        .isEqualTo(
+            dataset.players().stream()
+                .filter(p -> "Ann Lee".equals(p.name()))
+                .findFirst()
+                .orElseThrow()
+                .id());
+    assertThat(datasets.packId(dataset.id())).contains(PACK);
+    assertThat(datasets.packId(UUID.randomUUID())).isEmpty();
+    assertThat(report.version()).isEqualTo(dataset.version());
+    assertThat(datasets.providerIndex(UUID.randomUUID())).isEmpty();
+  }
 }

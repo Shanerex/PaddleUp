@@ -72,7 +72,8 @@ public abstract class ScoringIT extends AbstractRoomsIT {
 
   /** Provider stats for the room's first player in the given match: runs and an XI place. */
   protected void provider(UUID dataset, String matchId, UUID seasonPlayer, String runs) {
-    matches.putProviderStats(
+    com.paddleup.scoring.service.ProviderStatsFixture.put(
+        matches,
         dataset,
         matchId,
         List.of(

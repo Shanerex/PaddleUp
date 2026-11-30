@@ -12,6 +12,9 @@ lint: web-install
 	cd web && npm run lint
 	./scripts/check-agnostic.sh
 	./scripts/test-check-agnostic.sh
+	./scripts/test-record-provider-fixtures.sh
+	./scripts/check-secrets.sh
+	./scripts/test-check-secrets.sh
 
 db-up:
 	docker compose up -d --wait

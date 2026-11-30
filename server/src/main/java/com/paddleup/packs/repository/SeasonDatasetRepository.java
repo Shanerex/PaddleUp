@@ -242,4 +242,33 @@ public class SeasonDatasetRepository {
         header.setOrder(),
         players);
   }
+
+  /**
+   * Provider player id to season player id for a dataset, in one query. A player without an id
+   * skips, and so does an id shared by two players: it names no one, so nothing is credited to
+   * either (the ingestion holds it as unmapped for an admin to map).
+   */
+  public java.util.Map<String, UUID> providerIndex(UUID datasetId) {
+    var index = new java.util.HashMap<String, UUID>();
+    jdbc.sql(
+            "SELECT provider_player_id, min(id::text) AS id FROM season_players"
+                + " WHERE dataset_id = ? AND provider_player_id IS NOT NULL"
+                + " GROUP BY provider_player_id HAVING count(*) = 1")
+        .param(datasetId)
+        .query(
+            (rs, n) -> {
+              index.put(rs.getString("provider_player_id"), UUID.fromString(rs.getString("id")));
+              return null;
+            })
+        .list();
+    return index;
+  }
+
+  /** The pack a dataset version belongs to. */
+  public Optional<String> packId(UUID datasetId) {
+    return jdbc.sql("SELECT pack_id FROM season_datasets WHERE id = ?")
+        .param(datasetId)
+        .query(String.class)
+        .optional();
+  }
 }

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.paddleup.rooms.dto.Violation;
 import com.paddleup.rooms.exception.RoomForbiddenException;
 import com.paddleup.rooms.exception.RoomNotFoundException;
+import com.paddleup.scoring.dto.RunRefusalDto;
 import com.paddleup.scoring.dto.SheetFieldErrorDto;
 import java.util.List;
 import org.springframework.beans.TypeMismatchException;
@@ -57,6 +58,21 @@ class ScoringExceptionHandler {
 
   @ExceptionHandler(MatchRefusedException.class)
   ResponseEntity<Body> matchRefused(MatchRefusedException e) {
+    return ResponseEntity.status(e.conflict() ? HttpStatus.CONFLICT : HttpStatus.NOT_FOUND)
+        .body(Body.of(e.code(), e.getMessage()));
+  }
+
+  @ExceptionHandler(RunRefusedException.class)
+  ResponseEntity<RunRefusalDto> runRefused(RunRefusedException e) {
+    var body =
+        new RunRefusalDto(e.code(), "This run was refused: " + e.code(), e.runId(), e.retryAt());
+    return ResponseEntity.status(
+            e.rateLimited() ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.CONFLICT)
+        .body(body);
+  }
+
+  @ExceptionHandler(AlertRefusedException.class)
+  ResponseEntity<Body> alertRefused(AlertRefusedException e) {
     return ResponseEntity.status(e.conflict() ? HttpStatus.CONFLICT : HttpStatus.NOT_FOUND)
         .body(Body.of(e.code(), e.getMessage()));
   }

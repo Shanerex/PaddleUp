@@ -2,6 +2,7 @@ package com.paddleup.packs;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.paddleup.packs.adapter.cricketdata.CricketdataAdapter;
 import com.paddleup.packs.config.PacksConfig;
 import com.paddleup.packs.dto.PackDto;
 import com.paddleup.packs.dto.PackSummaryDto;
@@ -35,7 +36,7 @@ class CricketPackTest {
   /** Starts the app context on the default pack directory and hands the pack to the check. */
   static void withPack(Consumer<PackDto> check) {
     new ApplicationContextRunner()
-        .withUserConfiguration(PacksConfig.class, PackService.class)
+        .withUserConfiguration(PacksConfig.class, PackService.class, CricketdataAdapter.class)
         .run(
             ctx -> {
               assertThat(ctx).hasNotFailed();
@@ -44,14 +45,17 @@ class CricketPackTest {
   }
 
   @Test
-  void defaultDirectoryRegistersTheCricketPackAsManualEntryOnly() {
+  void defaultDirectoryRegistersTheCricketPackWithItsProviderAdapterAtTheSameVersion() {
     new ApplicationContextRunner()
-        .withUserConfiguration(PacksConfig.class, PackService.class)
+        .withUserConfiguration(PacksConfig.class, PackService.class, CricketdataAdapter.class)
         .run(
             ctx -> {
               assertThat(ctx).hasNotFailed();
-              assertThat(ctx.getBean(PackService.class).list())
-                  .contains(new PackSummaryDto(ID, "1.1.0", true));
+              var service = ctx.getBean(PackService.class);
+              assertThat(service.list()).contains(new PackSummaryDto(ID, "1.1.0", false));
+              assertThat(service.get(ID).adapterKey()).contains("cricketdata");
+              assertThat(service.adapterFor(ID)).containsInstanceOf(CricketdataAdapter.class);
+              assertThat(service.get(ID).manualEntryOnly()).isFalse();
             });
   }
 
