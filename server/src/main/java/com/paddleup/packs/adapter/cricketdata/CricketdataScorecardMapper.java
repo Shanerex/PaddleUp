@@ -249,11 +249,12 @@ final class CricketdataScorecardMapper {
    * requests" answer is a transient rate limit and retries; anything else does not retry.
    */
   private static AdapterCallException failure(String reason) {
-    if (reason.contains("hits") || reason.contains("limit")) {
-      return AdapterCallException.quotaExhausted("provider daily quota reached");
-    }
+    // The transient rate limit is checked first: its text may also say "limit".
     if (reason.contains("too many")) {
       return new AdapterCallException(true, "provider rate limit reached");
+    }
+    if (reason.contains("hits") || reason.contains("limit")) {
+      return AdapterCallException.quotaExhausted("provider daily quota reached");
     }
     return new AdapterCallException(false, "provider refused the request");
   }

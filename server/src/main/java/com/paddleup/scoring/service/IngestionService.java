@@ -191,8 +191,15 @@ public class IngestionService {
           admission.activeRun() != null ? admission.activeRun() : admission.runId(),
           admission.retryAt());
     }
-    executor.submit(
-        () -> runner.execute(new IngestionRunner.RunRequest(id, datasetId, trigger, matchIds)));
+    try {
+      executor.submit(
+          () -> runner.execute(new IngestionRunner.RunRequest(id, datasetId, trigger, matchIds)));
+    } catch (RuntimeException e) {
+      // Not handed over (the executor is shutting down): end the run so it cannot block the dataset.
+      log.error("ingestion run {} could not be started: {}", id, e.getClass().getSimpleName());
+      runs.finish(id, IngestRun.Outcome.FAILED, clock.instant(), List.of(), null);
+      throw e;
+    }
     return run(id);
   }
 
@@ -284,6 +291,12 @@ public class IngestionService {
    * auctions): it becomes interrupted, and the next run finishes the work.
    */
   @EventListener(ApplicationReadyEvent.class)
+  void onReady() {
+    // void on purpose: a listener's non-null return value is published as a new event.
+    interruptStaleRuns();
+  }
+
+  /** As {@link #onReady()}; returns how many runs were interrupted. */
   public int interruptStaleRuns() {
     int n = runs.interruptRunning(clock.instant());
     if (n > 0) {

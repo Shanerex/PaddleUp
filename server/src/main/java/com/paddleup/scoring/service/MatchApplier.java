@@ -153,10 +153,16 @@ class MatchApplier {
       matchStats.putProviderStats(datasetId, matchId, all);
       result = IngestRunMatch.Result.APPLIED;
     }
+    // Without a provider finish time, the match's own start stands in (never the apply time), so
+    // the nightly refetch window follows the match and not when it was first ingested.
     Instant completedAt =
         sheet.completedAt() != null
             ? sheet.completedAt()
-            : states.find(datasetId, matchId).map(MatchState::completedAt).orElse(now);
+            : states
+                .find(datasetId, matchId)
+                .map(MatchState::completedAt)
+                .or(() -> stats.matchStart(datasetId, matchId))
+                .orElse(now);
     states.upsert(datasetId, matchId, MatchState.Status.APPLIED, completedAt, runId, false);
     return new Applied(result, held.size());
   }

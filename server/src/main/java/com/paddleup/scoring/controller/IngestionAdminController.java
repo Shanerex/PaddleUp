@@ -6,6 +6,7 @@ import com.paddleup.scoring.dto.AdminTriggerRequest;
 import com.paddleup.scoring.dto.IngestionAlertDto;
 import com.paddleup.scoring.dto.IngestionRunDto;
 import com.paddleup.scoring.dto.MapAlertRequest;
+import com.paddleup.scoring.exception.InvalidRequestException;
 import com.paddleup.scoring.service.AlertService;
 import com.paddleup.scoring.service.IngestionService;
 import java.util.List;
@@ -50,6 +51,9 @@ class IngestionAdminController {
   @ResponseStatus(HttpStatus.ACCEPTED)
   IngestionRunDto trigger(@RequestBody AdminTriggerRequest request) {
     UserId user = admin();
+    if (request == null) {
+      throw new InvalidRequestException("A dataset id is needed");
+    }
     return ingestion.triggerAdmin(user, request.datasetId(), request.matchIds());
   }
 
