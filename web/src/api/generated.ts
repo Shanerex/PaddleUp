@@ -196,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/ingestion/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["trigger"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{roomId}/auction/ticket": {
         parameters: {
             query?: never;
@@ -414,6 +430,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ingestion/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["runs"];
+        put?: never;
+        post: operations["trigger_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ingestion/alerts/{id}/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["map"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ingestion/alerts/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dismiss"];
         delete?: never;
         options?: never;
         head?: never;
@@ -668,6 +732,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["avatars"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ingestion/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["run"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ingestion/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["alerts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1236,6 +1332,53 @@ export interface components {
             reason: string;
             attested: boolean;
         };
+        TriggerRunRequest: {
+            matchId?: string;
+        };
+        IngestionRunDto: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            datasetId?: string;
+            trigger?: string;
+            /** Format: uuid */
+            actor?: string;
+            /** Format: uuid */
+            roomId?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            outcome?: string;
+            refusal?: string;
+            /** Format: int32 */
+            providerCalls?: number;
+            /** Format: int32 */
+            reusedFetches?: number;
+            /** Format: int32 */
+            applied?: number;
+            /** Format: int32 */
+            unchanged?: number;
+            /** Format: int32 */
+            notCompleted?: number;
+            /** Format: int32 */
+            failed?: number;
+            /** Format: int32 */
+            notFetched?: number;
+            /** Format: int32 */
+            refused?: number;
+            /** Format: int32 */
+            held?: number;
+            notFetchedMatches?: string[];
+            matches?: components["schemas"]["RunMatchResultDto"][];
+        };
+        RunMatchResultDto: {
+            matchId?: string;
+            result?: string;
+            /** Format: int32 */
+            held?: number;
+            reused?: boolean;
+        };
         TicketDto: {
             ticket?: string;
             /** Format: date-time */
@@ -1351,6 +1494,30 @@ export interface components {
         };
         EmailStartRequest: {
             email?: string;
+        };
+        AdminTriggerRequest: {
+            /** Format: uuid */
+            datasetId?: string;
+            matchIds?: string[];
+        };
+        MapAlertRequest: {
+            /** Format: uuid */
+            seasonPlayerId?: string;
+        };
+        IngestionAlertDto: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            datasetId?: string;
+            kind?: string;
+            providerPlayerId?: string;
+            matchId?: string;
+            reason?: string;
+            status?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            resolvedAt?: string;
         };
         ImportReportDto: {
             /** Format: int32 */
@@ -1983,6 +2150,32 @@ export interface operations {
             };
         };
     };
+    trigger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TriggerRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IngestionRunDto"];
+                };
+            };
+        };
+    };
     ticket: {
         parameters: {
             query?: never;
@@ -2390,6 +2583,100 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    runs: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IngestionRunDto"][];
+                };
+            };
+        };
+    };
+    trigger_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminTriggerRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IngestionRunDto"];
+                };
+            };
+        };
+    };
+    map: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapAlertRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IngestionAlertDto"];
+                };
+            };
+        };
+    };
+    dismiss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IngestionAlertDto"];
+                };
             };
         };
     };
@@ -2828,6 +3115,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AvatarPresetsDto"];
+                };
+            };
+        };
+    };
+    run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IngestionRunDto"];
+                };
+            };
+        };
+    };
+    alerts: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IngestionAlertDto"][];
                 };
             };
         };

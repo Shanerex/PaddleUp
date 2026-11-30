@@ -136,4 +136,19 @@ public class SeasonDatasetService {
   public Optional<SeasonPlayerDto> player(UUID datasetId, UUID playerId) {
     return datasets.player(datasetId, playerId);
   }
+
+  /**
+   * Provider player id to season player id for one dataset version, in one query. A dataset player
+   * without a provider id is not in it.
+   */
+  @Transactional(readOnly = true)
+  public java.util.Map<String, UUID> providerIndex(UUID datasetId) {
+    return datasets.providerIndex(datasetId);
+  }
+
+  /** The pack a dataset version belongs to; empty for an unknown dataset. */
+  @Transactional(readOnly = true)
+  public Optional<String> packId(UUID datasetId) {
+    return datasets.packId(datasetId);
+  }
 }

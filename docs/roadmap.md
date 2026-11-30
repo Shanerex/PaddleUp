@@ -137,6 +137,7 @@ row and are not on the graph; they run when the owner asks.
 |---|---|---|---|
 | 2026-11-09-home-redesign | Franchise wall hub, Room settings mode, outside-room restyle | FR-2, FR-10..13, FR-15 | web, rooms, packs (display fields), auction (start times for the hub list) |
 | 2026-11-22-auction-panels | Auction screen Rivals and Bids chips, Bids feed, Your needs card (quick lane; takes over the gaps 10 and 24 deferred) | FR-60 | web |
+| 2026-11-24-lot-stats | Auction lot card shows the player's career stats (first of the pack's format priority) instead of an image; same stats feed the advisor (quick lane; after 13) | FR-60, FR-142 | web, packs, auction, advisor |
 
 ## Dependency graph
 

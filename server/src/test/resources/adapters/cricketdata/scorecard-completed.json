@@ -1,0 +1,600 @@
+{
+  "data": {
+    "date": "2026-11-20",
+    "dateTimeGMT": "2026-11-20T00:00:00",
+    "id": "2ccadc74-616d-40d4-9931-d03a39313ada",
+    "matchEnded": true,
+    "matchStarted": true,
+    "matchType": "t20",
+    "matchWinner": "Indonesia Women",
+    "name": "Malaysia Women vs Indonesia Women, 1st Match, Malaysia Womens T20I Tri-Series, 2026",
+    "score": [
+      {
+        "inning": "Malaysia Women Inning 1",
+        "o": 20,
+        "r": 93,
+        "w": 6
+      },
+      {
+        "inning": "Indonesia Women Inning 1",
+        "o": 18.4,
+        "r": 95,
+        "w": 3
+      }
+    ],
+    "scorecard": [
+      {
+        "batting": [
+          {
+            "4s": 2,
+            "6s": 0,
+            "b": 13,
+            "batsman": {
+              "cricbuzz_id": "13723",
+              "id": "f4201c2d-8546-4e08-aa4a-ed27e0b951d3",
+              "name": "Ainna Hamizah Hashim"
+            },
+            "bowler": {
+              "cricbuzz_id": "33778",
+              "id": "0ddc3e6f-6279-49c7-a81e-8ec6a333a606",
+              "name": "Dara A Laksmi Paramitha"
+            },
+            "catcher": {
+              "cricbuzz_id": "33794",
+              "id": "18a26dfe-0d5f-49b2-a06a-b8a1d5139dce",
+              "name": "Rahmawati Pangestuti"
+            },
+            "dismissal": "catch",
+            "dismissal-text": "c Rahmawati Pangestuti b Dara A Laksmi Paramitha",
+            "r": 10,
+            "sr": 76.92
+          },
+          {
+            "4s": 0,
+            "6s": 0,
+            "b": 2,
+            "batsman": {
+              "cricbuzz_id": "1450555",
+              "id": "6b39ab14-e55e-4524-b0e7-7ee925197cf1",
+              "name": "Nur Aliya Hairun"
+            },
+            "bowler": {
+              "cricbuzz_id": "18009",
+              "id": "6c128663-a055-4a11-8114-33ee603e89de",
+              "name": "Ni Made Putri Suwandewi"
+            },
+            "dismissal": "bowled",
+            "dismissal-text": "b Ni Made Putri Suwandewi",
+            "r": 0,
+            "sr": 0
+          },
+          {
+            "4s": 0,
+            "6s": 0,
+            "b": 48,
+            "batsman": {
+              "cricbuzz_id": "13722",
+              "id": "6bd6bb39-2ce3-4c54-8052-e83405003682",
+              "name": "Winifred Duraisingam"
+            },
+            "dismissal": "runout",
+            "dismissal-text": "run out (NPAN Sakarini)",
+            "r": 31,
+            "sr": 64.58
+          },
+          {
+            "4s": 0,
+            "6s": 0,
+            "b": 2,
+            "batsman": {
+              "cricbuzz_id": "13725",
+              "id": "0432275d-467c-4278-b191-08042aa9a216",
+              "name": "Mahirah Izzati Ismail"
+            },
+            "bowler": {
+              "cricbuzz_id": "33778",
+              "id": "0ddc3e6f-6279-49c7-a81e-8ec6a333a606",
+              "name": "Dara A Laksmi Paramitha"
+            },
+            "dismissal": "bowled",
+            "dismissal-text": "b Dara A Laksmi Paramitha",
+            "r": 2,
+            "sr": 100
+          },
+          {
+            "4s": 4,
+            "6s": 0,
+            "b": 27,
+            "batsman": {
+              "cricbuzz_id": "13733",
+              "id": "9e6c23b2-2b34-4107-b59c-4c31f7d9292d",
+              "name": "Mas Elysa Yasmin"
+            },
+            "bowler": {
+              "cricbuzz_id": "1482843",
+              "id": "7aa13709-e2ba-4a96-b856-63f1916fd68e",
+              "name": "Anace Yaung"
+            },
+            "catcher": {
+              "cricbuzz_id": "39135",
+              "id": "0cd6687d-a9e8-4d4b-b60d-f8e459c211da",
+              "name": "Desi Wulandari"
+            },
+            "dismissal": "catch",
+            "dismissal-text": "c Desi Wulandari b Anace Yaung",
+            "r": 27,
+            "sr": 100
+          },
+          {
+            "4s": 0,
+            "6s": 0,
+            "b": 15,
+            "batsman": {
+              "cricbuzz_id": "1471207",
+              "id": "baebe149-029d-4ebc-8bf0-0d40da0ebb94",
+              "name": "Nurin Imanina"
+            },
+            "bowler": {
+              "cricbuzz_id": "39070",
+              "id": "efddb321-a2e5-4b75-bbc3-df4642024c67",
+              "name": "Ni Luh Dewi"
+            },
+            "catcher": {
+              "cricbuzz_id": "39070",
+              "id": "efddb321-a2e5-4b75-bbc3-df4642024c67",
+              "name": "Ni Luh Dewi"
+            },
+            "dismissal": "runout",
+            "dismissal-text": "run out (Ni Luh Dewi)",
+            "r": 6,
+            "sr": 40
+          },
+          {
+            "4s": 0,
+            "6s": 0,
+            "b": 11,
+            "batsman": {
+              "cricbuzz_id": "13730",
+              "id": "96dcaff3-e7e6-4764-8f91-acc12875cd02",
+              "name": "Aina Najwa"
+            },
+            "dismissal-text": "not out",
+            "r": 7,
+            "sr": 63.64
+          },
+          {
+            "4s": 0,
+            "6s": 0,
+            "b": 3,
+            "batsman": {
+              "cricbuzz_id": "13727",
+              "id": "0533465f-786a-41a9-96ff-e17b83c7e237",
+              "name": "Nur Arianna Natsya"
+            },
+            "dismissal-text": "not out",
+            "r": 3,
+            "sr": 100
+          }
+        ],
+        "bowling": [
+          {
+            "bowler": {
+              "cricbuzz_id": "18009",
+              "id": "6c128663-a055-4a11-8114-33ee603e89de",
+              "name": "Ni Made Putri Suwandewi"
+            },
+            "eco": 6.3,
+            "m": 0,
+            "nb": 0,
+            "o": 3,
+            "r": 19,
+            "w": 1,
+            "wd": 0
+          },
+          {
+            "bowler": {
+              "cricbuzz_id": "33778",
+              "id": "0ddc3e6f-6279-49c7-a81e-8ec6a333a606",
+              "name": "Dara A Laksmi Paramitha"
+            },
+            "eco": 4,
+            "m": 0,
+            "nb": 1,
+            "o": 3,
+            "r": 12,
+            "w": 2,
+            "wd": 1
+          },
+          {
+            "bowler": {
+              "cricbuzz_id": "50010",
+              "id": "542f172e-4710-4128-85f1-fcd7578ca7c4",
+              "name": "Sang Maypriani"
+            },
+            "eco": 4.2,
+            "m": 0,
+            "nb": 0,
+            "o": 4,
+            "r": 17,
+            "w": 0,
+            "wd": 0
+          },
+          {
+            "bowler": {
+              "cricbuzz_id": "39077",
+              "id": "8a3a7542-dae9-449a-a00e-534382ffd04a",
+              "name": "Ni Kadek Ariani"
+            },
+            "eco": 4.2,
+            "m": 0,
+            "nb": 0,
+            "o": 4,
+            "r": 17,
+            "w": 0,
+            "wd": 0
+          },
+          {
+            "bowler": {
+              "cricbuzz_id": "1482843",
+              "id": "7aa13709-e2ba-4a96-b856-63f1916fd68e",
+              "name": "Anace Yaung"
+            },
+            "eco": 3,
+            "m": 0,
+            "nb": 0,
+            "o": 4,
+            "r": 12,
+            "w": 1,
+            "wd": 0
+          },
+          {
+            "bowler": {
+              "cricbuzz_id": "39070",
+              "id": "efddb321-a2e5-4b75-bbc3-df4642024c67",
+              "name": "Ni Luh Dewi"
+            },
+            "eco": 5.5,
+            "m": 0,
+            "nb": 0,
+            "o": 2,
+            "r": 11,
+            "w": 0,
+            "wd": 0
+          }
+        ],
+        "catching": [
+          {
+            "bowled": 0,
+            "catch": 1,
+            "catcher": {
+              "cricbuzz_id": "33794",
+              "id": "18a26dfe-0d5f-49b2-a06a-b8a1d5139dce",
+              "name": "Rahmawati Pangestuti"
+            },
+            "cb": 0,
+            "lbw": 0,
+            "runout": 0,
+            "stumped": 0
+          },
+          {
+            "bowled": 0,
+            "catch": 0,
+            "cb": 0,
+            "lbw": 0,
+            "runout": 1,
+            "stumped": 0
+          },
+          {
+            "bowled": 0,
+            "catch": 1,
+            "catcher": {
+              "cricbuzz_id": "39135",
+              "id": "0cd6687d-a9e8-4d4b-b60d-f8e459c211da",
+              "name": "Desi Wulandari"
+            },
+            "cb": 0,
+            "lbw": 0,
+            "runout": 0,
+            "stumped": 0
+          },
+          {
+            "bowled": 0,
+            "catch": 0,
+            "catcher": {
+              "cricbuzz_id": "39070",
+              "id": "efddb321-a2e5-4b75-bbc3-df4642024c67",
+              "name": "Ni Luh Dewi"
+            },
+            "cb": 0,
+            "lbw": 0,
+            "runout": 1,
+            "stumped": 0
+          },
+          {
+            "bowled": 1,
+            "catch": 0,
+            "catcher": {
+              "cricbuzz_id": "18009",
+              "id": "6c128663-a055-4a11-8114-33ee603e89de",
+              "name": "Ni Made Putri Suwandewi"
+            },
+            "cb": 0,
+            "lbw": 0,
+            "runout": 0,
+            "stumped": 0
+          },
+          {
+            "bowled": 1,
+            "catch": 0,
+            "catcher": {
+              "cricbuzz_id": "33778",
+              "id": "0ddc3e6f-6279-49c7-a81e-8ec6a333a606",
+              "name": "Dara A Laksmi Paramitha"
+            },
+            "cb": 0,
+            "lbw": 0,
+            "runout": 0,
+            "stumped": 0
+          }
+        ],
+        "extras": {},
+        "inning": "Malaysia Women Inning 1",
+        "totals": {}
+      },
+      {
+        "batting": [
+          {
+            "4s": 2,
+            "6s": 0,
+            "b": 33,
+            "batsman": {
+              "cricbuzz_id": "33766",
+              "id": "32332997-b77e-4a70-90a1-19d606d1bcfe",
+              "name": "Maria Corazon"
+            },
+            "bowler": {
+              "cricbuzz_id": "13725",
+              "id": "0432275d-467c-4278-b191-08042aa9a216",
+              "name": "Mahirah Izzati Ismail"
+            },
+            "catcher": {
+              "cricbuzz_id": "1471581",
+              "id": "15ff858b-7403-46ed-a880-849fc04d3e2f",
+              "name": "Aina Umaira"
+            },
+            "dismissal": "catch",
+            "dismissal-text": "c Aina Umaira b Mahirah Izzati Ismail",
+            "r": 28,
+            "sr": 84.85
+          },
+          {
+            "4s": 1,
+            "6s": 0,
+            "b": 29,
+            "batsman": {
+              "cricbuzz_id": "33794",
+              "id": "18a26dfe-0d5f-49b2-a06a-b8a1d5139dce",
+              "name": "Rahmawati Pangestuti"
+            },
+            "bowler": {
+              "cricbuzz_id": "13725",
+              "id": "0432275d-467c-4278-b191-08042aa9a216",
+              "name": "Mahirah Izzati Ismail"
+            },
+            "catcher": {
+              "cricbuzz_id": "13725",
+              "id": "0432275d-467c-4278-b191-08042aa9a216",
+              "name": "Mahirah Izzati Ismail"
+            },
+            "dismissal": "runout",
+            "dismissal-text": "run out (Mahirah Izzati Ismail)",
+            "r": 16,
+            "sr": 55.17
+          },
+          {
+            "4s": 1,
+            "6s": 0,
+            "b": 17,
+            "batsman": {
+              "cricbuzz_id": "39070",
+              "id": "efddb321-a2e5-4b75-bbc3-df4642024c67",
+              "name": "Ni Luh Dewi"
+            },
+            "bowler": {
+              "cricbuzz_id": "1471581",
+              "id": "15ff858b-7403-46ed-a880-849fc04d3e2f",
+              "name": "Aina Umaira"
+            },
+            "catcher": {
+              "cricbuzz_id": "13733",
+              "id": "9e6c23b2-2b34-4107-b59c-4c31f7d9292d",
+              "name": "Mas Elysa Yasmin"
+            },
+            "dismissal": "catch",
+            "dismissal-text": "c Mas Elysa b Aina Umaira",
+            "r": 8,
+            "sr": 47.06
+          },
+          {
+            "4s": 1,
+            "6s": 1,
+            "b": 24,
+            "batsman": {
+              "cricbuzz_id": "18124",
+              "id": "2c6b1dc2-e160-4286-8d6f-54ed6eee7c7d",
+              "name": "Ni Putu Ayu Nanda Sakarini"
+            },
+            "dismissal-text": "not out",
+            "r": 25,
+            "sr": 104.17
+          },
+          {
+            "4s": 0,
+            "6s": 1,
+            "b": 10,
+            "batsman": {
+              "cricbuzz_id": "33787",
+              "id": "5df5622c-6bdf-4c7e-b1bb-c0e338d2bece",
+              "name": "Ni Kadek Fitria Rada Rani"
+            },
+            "dismissal-text": "not out",
+            "r": 12,
+            "sr": 120
+          }
+        ],
+        "bowling": [
+          {
+            "bowler": {
+              "cricbuzz_id": "23851",
+              "id": "1d7f71c1-7bb6-4140-9982-91f17e36e3de",
+              "name": "Aisya Eleesa"
+            },
+            "eco": 4.4,
+            "m": 0,
+            "nb": 1,
+            "o": 3.4,
+            "r": 16,
+            "w": 0,
+            "wd": 1
+          },
+          {
+            "bowler": {
+              "cricbuzz_id": "1471581",
+              "id": "15ff858b-7403-46ed-a880-849fc04d3e2f",
+              "name": "Aina Umaira"
+            },
+            "eco": 5.5,
+            "m": 0,
+            "nb": 0,
+            "o": 4,
+            "r": 22,
+            "w": 1,
+            "wd": 0
+          },
+          {
+            "bowler": {
+              "cricbuzz_id": "13723",
+              "id": "f4201c2d-8546-4e08-aa4a-ed27e0b951d3",
+              "name": "Ainna Hamizah Hashim"
+            },
+            "eco": 4,
+            "m": 0,
+            "nb": 0,
+            "o": 3,
+            "r": 12,
+            "w": 0,
+            "wd": 0
+          },
+          {
+            "bowler": {
+              "cricbuzz_id": "13725",
+              "id": "0432275d-467c-4278-b191-08042aa9a216",
+              "name": "Mahirah Izzati Ismail"
+            },
+            "eco": 6,
+            "m": 0,
+            "nb": 0,
+            "o": 4,
+            "r": 24,
+            "w": 1,
+            "wd": 0
+          },
+          {
+            "bowler": {
+              "cricbuzz_id": "46552",
+              "id": "0f9e9127-cedb-4b06-8d07-886415d462a3",
+              "name": "Suabika Manivannan"
+            },
+            "eco": 4.5,
+            "m": 0,
+            "nb": 0,
+            "o": 2,
+            "r": 9,
+            "w": 0,
+            "wd": 2
+          },
+          {
+            "bowler": {
+              "cricbuzz_id": "13733",
+              "id": "9e6c23b2-2b34-4107-b59c-4c31f7d9292d",
+              "name": "Mas Elysa Yasmin"
+            },
+            "eco": 5,
+            "m": 0,
+            "nb": 0,
+            "o": 2,
+            "r": 10,
+            "w": 0,
+            "wd": 0
+          }
+        ],
+        "catching": [
+          {
+            "bowled": 0,
+            "catch": 1,
+            "catcher": {
+              "cricbuzz_id": "1471581",
+              "id": "15ff858b-7403-46ed-a880-849fc04d3e2f",
+              "name": "Aina Umaira"
+            },
+            "cb": 0,
+            "lbw": 0,
+            "runout": 0,
+            "stumped": 0
+          },
+          {
+            "bowled": 0,
+            "catch": 0,
+            "catcher": {
+              "cricbuzz_id": "13725",
+              "id": "0432275d-467c-4278-b191-08042aa9a216",
+              "name": "Mahirah Izzati Ismail"
+            },
+            "cb": 0,
+            "lbw": 0,
+            "runout": 1,
+            "stumped": 0
+          },
+          {
+            "bowled": 0,
+            "catch": 1,
+            "catcher": {
+              "cricbuzz_id": "13733",
+              "id": "9e6c23b2-2b34-4107-b59c-4c31f7d9292d",
+              "name": "Mas Elysa Yasmin"
+            },
+            "cb": 0,
+            "lbw": 0,
+            "runout": 0,
+            "stumped": 0
+          }
+        ],
+        "extras": {},
+        "inning": "Indonesia Women Inning 1",
+        "totals": {}
+      }
+    ],
+    "series_id": "91f85089-04b9-4c17-8825-f8eabf2ee8be",
+    "status": "Indonesia Women won by 7 wkts",
+    "teamInfo": [
+      {
+        "img": "https://g.cricapi.com/iapi/2874-638040163945402807.webp?w=48",
+        "name": "Indonesia Women",
+        "shortname": "INA-W"
+      },
+      {
+        "img": "https://g.cricapi.com/iapi/1551-637926306213013515.webp?w=48",
+        "name": "Malaysia Women",
+        "shortname": "ML-W"
+      }
+    ],
+    "teams": [
+      "Malaysia Women",
+      "Indonesia Women"
+    ],
+    "tossChoice": "bowl",
+    "tossWinner": "indonesia women",
+    "venue": "Bayuemas Oval, Kuala Lumpur"
+  },
+  "status": "success"
+}

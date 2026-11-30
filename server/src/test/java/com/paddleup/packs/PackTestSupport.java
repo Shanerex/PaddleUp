@@ -2,6 +2,7 @@ package com.paddleup.packs;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.paddleup.packs.adapter.cricketdata.CricketdataAdapter;
 import com.paddleup.packs.config.PacksConfig;
 import com.paddleup.packs.exception.PackLoadException;
 import com.paddleup.packs.service.PackService;
@@ -17,7 +18,8 @@ public final class PackTestSupport {
 
   public static ApplicationContextRunner runner(Path dir, Class<?>... extra) {
     var classes =
-        new java.util.ArrayList<Class<?>>(java.util.List.of(PacksConfig.class, PackService.class));
+        new java.util.ArrayList<Class<?>>(
+            java.util.List.of(PacksConfig.class, PackService.class, CricketdataAdapter.class));
     classes.addAll(java.util.List.of(extra));
     return new ApplicationContextRunner()
         .withUserConfiguration(classes.toArray(Class<?>[]::new))

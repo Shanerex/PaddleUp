@@ -2,8 +2,8 @@ package com.paddleup.scoring.exception;
 
 /**
  * A stat entry names something it may not use: an unknown match ({@code unknown_match}, 404), an
- * unknown player ({@code unknown_player}, 404) or a match that has not started ({@code
- * match_not_started}, 409).
+ * unknown player ({@code unknown_player}, 404), a match that has not started ({@code
+ * match_not_started}, 409) or ingestion switched off ({@code ingestion_disabled}, 409).
  */
 public class MatchRefusedException extends RuntimeException {
 
@@ -20,8 +20,17 @@ public class MatchRefusedException extends RuntimeException {
     return new MatchRefusedException("unknown_match", "This room has no such match", false);
   }
 
+  public static MatchRefusedException unknownRun() {
+    return new MatchRefusedException("unknown_run", "No such ingestion run", false);
+  }
+
   public static MatchRefusedException unknownPlayer() {
     return new MatchRefusedException("unknown_player", "This room has no such player", false);
+  }
+
+  public static MatchRefusedException ingestionDisabled() {
+    return new MatchRefusedException(
+        "ingestion_disabled", "Provider ingestion is switched off", true);
   }
 
   public static MatchRefusedException notStarted() {

@@ -35,6 +35,9 @@ management:
         include: health
 
 paddleup:
+  ingestion:
+    # Off by default: no nightly job and every ingestion trigger is refused. Set PADDLEUP_INGESTION_ENABLED=true to turn on.
+    enabled: false
   packs:
     # Directory of sport pack JSON files, read once at startup (default: the repo packs/ dir).
     dir: ${PADDLEUP_PACKS_DIR:../packs}

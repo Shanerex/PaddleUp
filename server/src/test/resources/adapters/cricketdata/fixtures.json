@@ -1,0 +1,895 @@
+{
+  "data": [
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-27",
+      "dateTimeGMT": "2026-11-27T15:30:00",
+      "fantasyEnabled": false,
+      "hasSquad": false,
+      "id": "597a0b0e-59c7-4829-9e89-6eec4f167084",
+      "matchEnded": false,
+      "matchStarted": false,
+      "matchType": "t20",
+      "name": "Andaman Admirals vs Chandigarh Royal Strikers, 9th Match, Group B, Indian Softball Cricket League 2026",
+      "series_id": "3ad43395-1335-4e03-8174-c50d35aed600",
+      "status": "Match not started",
+      "teamInfo": [
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Andaman Admirals"
+        },
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Chandigarh Royal Strikers"
+        }
+      ],
+      "teams": [
+        "Andaman Admirals",
+        "Chandigarh Royal Strikers"
+      ],
+      "venue": "Acharya Stadium, Bengaluru"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-27",
+      "dateTimeGMT": "2026-11-27T13:30:00",
+      "fantasyEnabled": false,
+      "hasSquad": false,
+      "id": "05172178-9638-4b9b-9691-8071cb08b0e8",
+      "matchEnded": false,
+      "matchStarted": false,
+      "matchType": "t20",
+      "name": "Bihar Rising vs Haryana Phoenix, 8th Match, Group B, Indian Softball Cricket League 2026",
+      "series_id": "3ad43395-1335-4e03-8174-c50d35aed600",
+      "status": "Match not started",
+      "teamInfo": [
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Bihar Rising"
+        },
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Haryana Phoenix"
+        }
+      ],
+      "teams": [
+        "Bihar Rising",
+        "Haryana Phoenix"
+      ],
+      "venue": "Acharya Stadium, Bengaluru"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-27",
+      "dateTimeGMT": "2026-11-27T11:30:00",
+      "fantasyEnabled": false,
+      "hasSquad": false,
+      "id": "ba2d551c-6403-4a69-acfe-572a432ac931",
+      "matchEnded": false,
+      "matchStarted": false,
+      "matchType": "t20",
+      "name": "J&k Northern Warriors vs Telangana Singhams, 7th Match, Group B, Indian Softball Cricket League 2026",
+      "series_id": "3ad43395-1335-4e03-8174-c50d35aed600",
+      "status": "Match not started",
+      "teamInfo": [
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "J&k Northern Warriors"
+        },
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Telangana Singhams"
+        }
+      ],
+      "teams": [
+        "J&k Northern Warriors",
+        "Telangana Singhams"
+      ],
+      "venue": "Acharya Stadium, Bengaluru"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-27",
+      "dateTimeGMT": "2026-11-27T09:30:00",
+      "fantasyEnabled": false,
+      "hasSquad": false,
+      "id": "edf5ff2c-ce8a-45d5-a1ce-ae874af05073",
+      "matchEnded": false,
+      "matchStarted": false,
+      "matchType": "t20",
+      "name": "Chandigarh Royal Strikers vs Andhra Warriors, 6th Match, Group B, Indian Softball Cricket League 2026",
+      "series_id": "3ad43395-1335-4e03-8174-c50d35aed600",
+      "status": "Match not started",
+      "teamInfo": [
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Andhra Warriors"
+        },
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Chandigarh Royal Strikers"
+        }
+      ],
+      "teams": [
+        "Chandigarh Royal Strikers",
+        "Andhra Warriors"
+      ],
+      "venue": "Acharya Stadium, Bengaluru"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-26",
+      "dateTimeGMT": "2026-11-26T15:30:00",
+      "fantasyEnabled": false,
+      "hasSquad": false,
+      "id": "03e96f7c-b12c-4fee-b32d-f385ab68e572",
+      "matchEnded": false,
+      "matchStarted": false,
+      "matchType": "t20",
+      "name": "Andaman Admirals vs Twin Hills United, 5th Match, Group B, Indian Softball Cricket League 2026",
+      "series_id": "3ad43395-1335-4e03-8174-c50d35aed600",
+      "status": "Match not started",
+      "teamInfo": [
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Andaman Admirals"
+        },
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Twin Hills United"
+        }
+      ],
+      "teams": [
+        "Andaman Admirals",
+        "Twin Hills United"
+      ],
+      "venue": "Acharya Stadium, Bengaluru"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-26",
+      "dateTimeGMT": "2026-11-26T13:30:00",
+      "fantasyEnabled": false,
+      "hasSquad": false,
+      "id": "1f5bec9f-567f-430b-886d-05f1bad06179",
+      "matchEnded": false,
+      "matchStarted": false,
+      "matchType": "t20",
+      "name": "J&k Northern Warriors vs Chandigarh Royal Strikers, 4th Match, Group B, Indian Softball Cricket League 2026",
+      "series_id": "3ad43395-1335-4e03-8174-c50d35aed600",
+      "status": "Match not started",
+      "teamInfo": [
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Chandigarh Royal Strikers"
+        },
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "J&k Northern Warriors"
+        }
+      ],
+      "teams": [
+        "J&k Northern Warriors",
+        "Chandigarh Royal Strikers"
+      ],
+      "venue": "Acharya Stadium, Bengaluru"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-26",
+      "dateTimeGMT": "2026-11-26T11:30:00",
+      "fantasyEnabled": false,
+      "hasSquad": false,
+      "id": "2abf13c7-c314-4313-be7c-d99ad98d4aef",
+      "matchEnded": false,
+      "matchStarted": false,
+      "matchType": "t20",
+      "name": "Andaman Admirals vs Haryana Phoenix, 3rd Match, Group B, Indian Softball Cricket League 2026",
+      "series_id": "3ad43395-1335-4e03-8174-c50d35aed600",
+      "status": "Match not started",
+      "teamInfo": [
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Andaman Admirals"
+        },
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Haryana Phoenix"
+        }
+      ],
+      "teams": [
+        "Andaman Admirals",
+        "Haryana Phoenix"
+      ],
+      "venue": "Acharya Stadium, Bengaluru"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-26",
+      "dateTimeGMT": "2026-11-26T09:30:00",
+      "fantasyEnabled": false,
+      "hasSquad": false,
+      "id": "444b7a54-20d3-4a47-9e22-de5024e0f00c",
+      "matchEnded": false,
+      "matchStarted": false,
+      "matchType": "t20",
+      "name": "Twin Hills United vs Telangana Singhams, 2nd Match, Group B, Indian Softball Cricket League 2026",
+      "series_id": "3ad43395-1335-4e03-8174-c50d35aed600",
+      "status": "Match not started",
+      "teamInfo": [
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Telangana Singhams"
+        },
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Twin Hills United"
+        }
+      ],
+      "teams": [
+        "Twin Hills United",
+        "Telangana Singhams"
+      ],
+      "venue": "Acharya Stadium, Bengaluru"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-25",
+      "dateTimeGMT": "2026-11-25T14:00:00",
+      "fantasyEnabled": false,
+      "hasSquad": false,
+      "id": "7842c1c6-cf1d-4a79-8063-27df6a6ddfdc",
+      "matchEnded": false,
+      "matchStarted": false,
+      "matchType": "t20",
+      "name": "Bihar Rising vs Andhra Warriors, 1st Match, Group B, Indian Softball Cricket League 2026",
+      "series_id": "3ad43395-1335-4e03-8174-c50d35aed600",
+      "status": "Match not started",
+      "teamInfo": [
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Andhra Warriors"
+        },
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Bihar Rising"
+        }
+      ],
+      "teams": [
+        "Bihar Rising",
+        "Andhra Warriors"
+      ],
+      "venue": "Acharya Stadium, Bengaluru"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-27",
+      "dateTimeGMT": "2026-11-27T02:00:00",
+      "fantasyEnabled": false,
+      "hasSquad": false,
+      "id": "0c634572-f50a-4265-bc9d-8ef5fea964d6",
+      "matchEnded": false,
+      "matchStarted": false,
+      "matchType": "t20",
+      "name": "Tbc vs Tbc, Final, Malaysia Womens T20I Tri-Series, 2026",
+      "series_id": "91f85089-04b9-4c17-8825-f8eabf2ee8be",
+      "status": "Match starts at Nov 27, 02:00 GMT",
+      "teamInfo": [
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Tbc",
+          "shortname": "TBC"
+        }
+      ],
+      "teams": [
+        "Tbc",
+        "Tbc"
+      ],
+      "venue": "Bayuemas Oval, Kuala Lumpur"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-25",
+      "dateTimeGMT": "2026-11-25T02:00:00",
+      "fantasyEnabled": false,
+      "hasSquad": false,
+      "id": "20c5f3c7-3f93-46c7-a445-e4bcb2322ab4",
+      "matchEnded": false,
+      "matchStarted": false,
+      "matchType": "t20",
+      "name": "Malaysia Women vs China Women, 6th Match, Malaysia Womens T20I Tri-Series, 2026",
+      "series_id": "91f85089-04b9-4c17-8825-f8eabf2ee8be",
+      "status": "Match starts at Nov 25, 02:00 GMT",
+      "teamInfo": [
+        {
+          "img": "https://g.cricapi.com/iapi/595-637928918571134357.png?w=48",
+          "name": "China Women",
+          "shortname": "CHW"
+        },
+        {
+          "img": "https://g.cricapi.com/iapi/1551-637926306213013515.webp?w=48",
+          "name": "Malaysia Women",
+          "shortname": "ML-W"
+        }
+      ],
+      "teams": [
+        "Malaysia Women",
+        "China Women"
+      ],
+      "venue": "Bayuemas Oval, Kuala Lumpur"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-20",
+      "dateTimeGMT": "2026-11-20T00:00:00",
+      "fantasyEnabled": true,
+      "hasSquad": false,
+      "id": "2ccadc74-616d-40d4-9931-d03a39313ada",
+      "matchEnded": true,
+      "matchStarted": true,
+      "matchType": "t20",
+      "name": "Malaysia Women vs Indonesia Women, 1st Match, Malaysia Womens T20I Tri-Series, 2026",
+      "score": [
+        {
+          "inning": "Malaysia Women Inning 1",
+          "o": 20,
+          "r": 93,
+          "w": 6
+        },
+        {
+          "inning": "Indonesia Women Inning 1",
+          "o": 18.4,
+          "r": 95,
+          "w": 3
+        }
+      ],
+      "series_id": "91f85089-04b9-4c17-8825-f8eabf2ee8be",
+      "status": "Indonesia Women won by 7 wkts",
+      "teamInfo": [
+        {
+          "img": "https://g.cricapi.com/iapi/2874-638040163945402807.webp?w=48",
+          "name": "Indonesia Women",
+          "shortname": "INA-W"
+        },
+        {
+          "img": "https://g.cricapi.com/iapi/1551-637926306213013515.webp?w=48",
+          "name": "Malaysia Women",
+          "shortname": "ML-W"
+        }
+      ],
+      "teams": [
+        "Malaysia Women",
+        "Indonesia Women"
+      ],
+      "venue": "Bayuemas Oval, Kuala Lumpur"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-29",
+      "dateTimeGMT": "2026-11-29T10:00:00",
+      "fantasyEnabled": false,
+      "hasSquad": false,
+      "id": "5f3a0cb2-7221-4411-bdd8-fd5b9173399f",
+      "matchEnded": false,
+      "matchStarted": false,
+      "matchType": "odi",
+      "name": "Tbc vs Tbc, Final, ACC Mens Asia Cup Rising Stars 2026",
+      "series_id": "fe4c9986-8622-4938-8f19-d5db8cbc43e2",
+      "status": "Match starts at Nov 29, 10:00 GMT",
+      "teamInfo": [
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Tbc",
+          "shortname": "TBC"
+        }
+      ],
+      "teams": [
+        "Tbc",
+        "Tbc"
+      ],
+      "venue": "West End Park International Cricket Stadium, Doha"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-27",
+      "dateTimeGMT": "2026-11-27T10:00:00",
+      "fantasyEnabled": false,
+      "hasSquad": false,
+      "id": "52e54477-0f42-4b04-8ae2-63851f0b1ef1",
+      "matchEnded": false,
+      "matchStarted": false,
+      "matchType": "odi",
+      "name": "Tbc vs Tbc, 2nd Semi-Final (B1 v A2), ACC Mens Asia Cup Rising Stars 2026",
+      "series_id": "fe4c9986-8622-4938-8f19-d5db8cbc43e2",
+      "status": "Match starts at Nov 27, 10:00 GMT",
+      "teamInfo": [
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Tbc",
+          "shortname": "TBC"
+        }
+      ],
+      "teams": [
+        "Tbc",
+        "Tbc"
+      ],
+      "venue": "West End Park International Cricket Stadium, Doha"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-26",
+      "dateTimeGMT": "2026-11-26T10:00:00",
+      "fantasyEnabled": false,
+      "hasSquad": false,
+      "id": "39dd6c08-96af-4a2d-9db6-b193a04c8787",
+      "matchEnded": false,
+      "matchStarted": false,
+      "matchType": "odi",
+      "name": "Tbc vs Tbc, 1st Semi-Final (A1 v B2), ACC Mens Asia Cup Rising Stars 2026",
+      "series_id": "fe4c9986-8622-4938-8f19-d5db8cbc43e2",
+      "status": "Match starts at Nov 26, 10:00 GMT",
+      "teamInfo": [
+        {
+          "img": "https://h.cricapi.com/img/icon512.png",
+          "name": "Tbc",
+          "shortname": "TBC"
+        }
+      ],
+      "teams": [
+        "Tbc",
+        "Tbc"
+      ],
+      "venue": "West End Park International Cricket Stadium, Doha"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-20",
+      "dateTimeGMT": "2026-11-20T00:00:00",
+      "fantasyEnabled": true,
+      "hasSquad": true,
+      "id": "39bb2cbe-5c92-4892-99ad-4f49a5b1e51b",
+      "matchEnded": true,
+      "matchStarted": true,
+      "matchType": "odi",
+      "name": "India A vs Nepal, 4th Match, Group B, ACC Mens Asia Cup Rising Stars 2026",
+      "score": [
+        {
+          "inning": "India A Inning 1",
+          "o": 50,
+          "r": 332,
+          "w": 9
+        },
+        {
+          "inning": "Nepal Inning 1",
+          "o": 11.3,
+          "r": 26,
+          "w": 10
+        }
+      ],
+      "series_id": "fe4c9986-8622-4938-8f19-d5db8cbc43e2",
+      "status": "India A won by 306 runs",
+      "teamInfo": [
+        {
+          "img": "https://g.cricapi.com/iapi/2206-637976248888288069.webp?w=48",
+          "name": "India A",
+          "shortname": "INA"
+        },
+        {
+          "img": "https://g.cricapi.com/iapi/54-637877084789981539.webp?w=48",
+          "name": "Nepal",
+          "shortname": "NEP"
+        }
+      ],
+      "teams": [
+        "India A",
+        "Nepal"
+      ],
+      "venue": "West End Park International Cricket Stadium, Doha"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-20",
+      "dateTimeGMT": "2026-11-20T00:00:00",
+      "fantasyEnabled": true,
+      "hasSquad": true,
+      "id": "72455080-e167-4dfe-8f30-120a5fa644a4",
+      "matchEnded": true,
+      "matchStarted": true,
+      "matchType": "odi",
+      "name": "Pakistan A vs United Arab Emirates, 3rd Match, Group B, ACC Mens Asia Cup Rising Stars 2026",
+      "score": [
+        {
+          "inning": "Pakistan A Inning 1",
+          "o": 46.4,
+          "r": 245,
+          "w": 10
+        },
+        {
+          "inning": "United Arab Emirates Inning 1",
+          "o": 40.5,
+          "r": 184,
+          "w": 10
+        }
+      ],
+      "series_id": "fe4c9986-8622-4938-8f19-d5db8cbc43e2",
+      "status": "Pakistan A won by 61 runs",
+      "teamInfo": [
+        {
+          "img": "https://g.cricapi.com/iapi/67-637877074931980375.webp?w=48",
+          "name": "Pakistan A",
+          "shortname": "PKA"
+        },
+        {
+          "img": "https://g.cricapi.com/iapi/92-637877081068315608.webp?w=48",
+          "name": "United Arab Emirates",
+          "shortname": "UAE"
+        }
+      ],
+      "teams": [
+        "Pakistan A",
+        "United Arab Emirates"
+      ],
+      "venue": "University of Doha for Science and Technology, Doha"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-19",
+      "dateTimeGMT": "2026-11-19T00:00:00",
+      "fantasyEnabled": true,
+      "hasSquad": true,
+      "id": "b143ee8f-6faa-48bd-a69e-dc7aa65494ba",
+      "matchEnded": true,
+      "matchStarted": true,
+      "matchType": "odi",
+      "name": "Sri Lanka A vs Afghanistan A, 2nd Match, Group A, ACC Mens Asia Cup Rising Stars 2026",
+      "score": [
+        {
+          "inning": "Afghanistan A Inning 1",
+          "o": 35.3,
+          "r": 139,
+          "w": 10
+        },
+        {
+          "inning": "Sri Lanka A Inning 1",
+          "o": 21.4,
+          "r": 144,
+          "w": 4
+        }
+      ],
+      "series_id": "fe4c9986-8622-4938-8f19-d5db8cbc43e2",
+      "status": "Sri Lanka A won by 6 wkts",
+      "teamInfo": [
+        {
+          "img": "https://g.cricapi.com/iapi/1-637877075587179422.webp?w=48",
+          "name": "Afghanistan A",
+          "shortname": "AA"
+        },
+        {
+          "img": "https://g.cricapi.com/iapi/4191-638101639309122979.webp?w=48",
+          "name": "Sri Lanka A",
+          "shortname": "SLA"
+        }
+      ],
+      "teams": [
+        "Sri Lanka A",
+        "Afghanistan A"
+      ],
+      "venue": "West End Park International Cricket Stadium, Doha"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-19",
+      "dateTimeGMT": "2026-11-19T00:00:00",
+      "fantasyEnabled": true,
+      "hasSquad": false,
+      "id": "6e68f8dd-bcb7-49fc-a3ee-7e58ebff2d67",
+      "matchEnded": true,
+      "matchStarted": true,
+      "matchType": "odi",
+      "name": "Bangladesh A vs Hong Kong, China, 1st Match, Group A, ACC Mens Asia Cup Rising Stars 2026",
+      "score": [
+        {
+          "inning": "Hong Kong Inning 1",
+          "o": 50,
+          "r": 219,
+          "w": 8
+        },
+        {
+          "inning": "Bangladesh A Inning 1",
+          "o": 41,
+          "r": 220,
+          "w": 2
+        }
+      ],
+      "series_id": "fe4c9986-8622-4938-8f19-d5db8cbc43e2",
+      "status": "Bangladesh A won by 8 wkts",
+      "teamInfo": [
+        {
+          "img": "https://g.cricapi.com/iapi/10-637877074628008258.webp?w=48",
+          "name": "Bangladesh A",
+          "shortname": "BNA"
+        },
+        {
+          "img": "https://g.cricapi.com/iapi/611-637877089158155520.webp?w=48",
+          "name": "Hong Kong",
+          "shortname": "HKG"
+        }
+      ],
+      "teams": [
+        "Bangladesh A",
+        "Hong Kong"
+      ],
+      "venue": "University of Doha for Science and Technology, Doha"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-07",
+      "dateTimeGMT": "2026-11-07T00:00:00",
+      "fantasyEnabled": true,
+      "hasSquad": false,
+      "id": "74293804-c2a4-4a56-844d-474dcb395470",
+      "matchEnded": true,
+      "matchStarted": true,
+      "name": "Western Australia vs England, Tour Match, England tour of Australia, 2026",
+      "score": [
+        {
+          "inning": "england Inning 1",
+          "o": 48,
+          "r": 251,
+          "w": 10
+        },
+        {
+          "inning": "Western Australia,England Inning 1",
+          "o": 32.3,
+          "r": 159,
+          "w": 10
+        }
+      ],
+      "series_id": "9c385594-20fe-4d3d-b2bb-df4de8e043bc",
+      "status": "England won by 92 runs",
+      "teamInfo": [
+        {
+          "img": "https://g.cricapi.com/iapi/23-637877072894080569.webp?w=48",
+          "name": "England",
+          "shortname": "ENG"
+        },
+        {
+          "img": "https://g.cricapi.com/iapi/103-637987555730367982.webp?w=48",
+          "name": "Western Australia",
+          "shortname": "WA"
+        }
+      ],
+      "teams": [
+        "Western Australia",
+        "England"
+      ],
+      "venue": "W.A.C.A. Ground, Perth"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-24",
+      "dateTimeGMT": "2026-11-24T10:00:00",
+      "fantasyEnabled": true,
+      "hasSquad": true,
+      "id": "3d6289f5-71db-4917-8de3-9872ba0437e9",
+      "matchEnded": true,
+      "matchStarted": true,
+      "matchType": "odi",
+      "name": "Pakistan A vs Nepal, 12th Match, Group B, ACC Mens Asia Cup Rising Stars 2026",
+      "score": [
+        {
+          "inning": "pakistan a Inning 1",
+          "o": 42,
+          "r": 168,
+          "w": 10
+        },
+        {
+          "inning": "Pakistan A,Nepal Inning 1",
+          "o": 17.3,
+          "r": 72,
+          "w": 10
+        }
+      ],
+      "series_id": "fe4c9986-8622-4938-8f19-d5db8cbc43e2",
+      "status": "Pakistan A won by 96 runs",
+      "teamInfo": [
+        {
+          "img": "https://g.cricapi.com/iapi/54-637877084789981539.webp?w=48",
+          "name": "Nepal",
+          "shortname": "NEP"
+        },
+        {
+          "img": "https://g.cricapi.com/iapi/67-637877074931980375.webp?w=48",
+          "name": "Pakistan A",
+          "shortname": "PKA"
+        }
+      ],
+      "teams": [
+        "Pakistan A",
+        "Nepal"
+      ],
+      "venue": "West End Park International Cricket Stadium, Doha"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-24",
+      "dateTimeGMT": "2026-11-24T06:00:00",
+      "fantasyEnabled": true,
+      "hasSquad": true,
+      "id": "34838ce0-fb99-4126-a4e4-2f1557abc8c1",
+      "matchEnded": true,
+      "matchStarted": true,
+      "matchType": "odi",
+      "name": "India A vs United Arab Emirates, 11th Match, Group B, ACC Mens Asia Cup Rising Stars 2026",
+      "score": [
+        {
+          "inning": "united arab emirates Inning 1",
+          "o": 50,
+          "r": 249,
+          "w": 8
+        },
+        {
+          "inning": "India A,United Arab Emirates Inning 1",
+          "o": 14.2,
+          "r": 254,
+          "w": 3
+        }
+      ],
+      "series_id": "fe4c9986-8622-4938-8f19-d5db8cbc43e2",
+      "status": "India A won by 7 wkts",
+      "teamInfo": [
+        {
+          "img": "https://g.cricapi.com/iapi/2206-637976248888288069.webp?w=48",
+          "name": "India A",
+          "shortname": "INA"
+        },
+        {
+          "img": "https://g.cricapi.com/iapi/92-637877081068315608.webp?w=48",
+          "name": "United Arab Emirates",
+          "shortname": "UAE"
+        }
+      ],
+      "teams": [
+        "India A",
+        "United Arab Emirates"
+      ],
+      "venue": "University of Doha for Science and Technology, Doha"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-24",
+      "dateTimeGMT": "2026-11-24T02:00:00",
+      "fantasyEnabled": true,
+      "hasSquad": false,
+      "id": "55d8876a-0e3e-44df-9826-dece3fe4d219",
+      "matchEnded": true,
+      "matchStarted": true,
+      "matchType": "t20",
+      "name": "China Women vs Indonesia Women, 5th Match, Malaysia Womens T20I Tri-Series, 2026",
+      "score": [
+        {
+          "inning": "Indonesia Women Inning 1",
+          "o": 20,
+          "r": 146,
+          "w": 8
+        },
+        {
+          "inning": "China Women Inning 1",
+          "o": 15.2,
+          "r": 55,
+          "w": 10
+        }
+      ],
+      "series_id": "91f85089-04b9-4c17-8825-f8eabf2ee8be",
+      "status": "Indonesia Women won by 91 runs",
+      "teamInfo": [
+        {
+          "img": "https://g.cricapi.com/iapi/595-637928918571134357.png?w=48",
+          "name": "China Women",
+          "shortname": "CHW"
+        },
+        {
+          "img": "https://g.cricapi.com/iapi/2874-638040163945402807.webp?w=48",
+          "name": "Indonesia Women",
+          "shortname": "INA-W"
+        }
+      ],
+      "teams": [
+        "China Women",
+        "Indonesia Women"
+      ],
+      "venue": "Bayuemas Oval, Kuala Lumpur"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-23",
+      "dateTimeGMT": "2026-11-23T10:00:00",
+      "fantasyEnabled": true,
+      "hasSquad": true,
+      "id": "f666c7b1-fe23-4213-a2b4-3685f784a958",
+      "matchEnded": true,
+      "matchStarted": true,
+      "matchType": "odi",
+      "name": "Sri Lanka A vs Bangladesh A, 10th Match, Group A, ACC Mens Asia Cup Rising Stars 2026",
+      "score": [
+        {
+          "inning": "bangladesh a Inning 1",
+          "o": 42.5,
+          "r": 145,
+          "w": 10
+        },
+        {
+          "inning": "Sri Lanka A,Bangladesh A Inning 1",
+          "o": 21.5,
+          "r": 146,
+          "w": 3
+        }
+      ],
+      "series_id": "fe4c9986-8622-4938-8f19-d5db8cbc43e2",
+      "status": "Sri Lanka A won by 7 wkts",
+      "teamInfo": [
+        {
+          "img": "https://g.cricapi.com/iapi/10-637877074628008258.webp?w=48",
+          "name": "Bangladesh A",
+          "shortname": "BNA"
+        },
+        {
+          "img": "https://g.cricapi.com/iapi/4191-638101639309122979.webp?w=48",
+          "name": "Sri Lanka A",
+          "shortname": "SLA"
+        }
+      ],
+      "teams": [
+        "Sri Lanka A",
+        "Bangladesh A"
+      ],
+      "venue": "West End Park International Cricket Stadium, Doha"
+    },
+    {
+      "bbbEnabled": false,
+      "date": "2026-11-23",
+      "dateTimeGMT": "2026-11-23T06:00:00",
+      "fantasyEnabled": true,
+      "hasSquad": false,
+      "id": "011b83cc-8535-4b5f-9366-bc6f89100a7e",
+      "matchEnded": true,
+      "matchStarted": true,
+      "matchType": "odi",
+      "name": "Afghanistan A vs Hong Kong, China, 9th Match, Group A, ACC Mens Asia Cup Rising Stars 2026",
+      "score": [
+        {
+          "inning": "Hong Kong Inning 1",
+          "o": 21.3,
+          "r": 66,
+          "w": 10
+        },
+        {
+          "inning": "Afghanistan A Inning 1",
+          "o": 10.2,
+          "r": 72,
+          "w": 3
+        }
+      ],
+      "series_id": "fe4c9986-8622-4938-8f19-d5db8cbc43e2",
+      "status": "Afghanistan A won by 7 wkts",
+      "teamInfo": [
+        {
+          "img": "https://g.cricapi.com/iapi/1-637877075587179422.webp?w=48",
+          "name": "Afghanistan A",
+          "shortname": "AA"
+        },
+        {
+          "img": "https://g.cricapi.com/iapi/611-637877089158155520.webp?w=48",
+          "name": "Hong Kong",
+          "shortname": "HKG"
+        }
+      ],
+      "teams": [
+        "Afghanistan A",
+        "Hong Kong"
+      ],
+      "venue": "University of Doha for Science and Technology, Doha"
+    }
+  ],
+  "status": "success"
+}

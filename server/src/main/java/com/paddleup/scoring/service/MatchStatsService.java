@@ -13,9 +13,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The write side for fixtures and stats. It is a service API only (no REST): the ingestion work
- * builds on it. Provider stats are stored once per season dataset and shared by every room on it; a
- * manual value is stored for one room and beats the provider value (see ManualStatsService).
+ * The write side for fixtures and stats. It is a service API only (no REST). Provider stats come in
+ * only through ingestion, which sits in this package; {@code putProviderStats} is package-private.
+ * Provider stats are stored once per season dataset and shared by every room on it; a manual value
+ * is stored for one room and beats the provider value (see ManualStatsService).
  */
 @Service
 public class MatchStatsService {
@@ -56,18 +57,20 @@ public class MatchStatsService {
 
   /**
    * Replaces the dataset match's provider rows with these lines, then recomputes the match for
-   * every room on the dataset in the same transaction.
+   * every room on the dataset in the same transaction, rooms in id order so two writers lock their
+   * rule rows in the same order. Package-private: only ingestion (which validates the lines) calls
+   * it, and no REST route reaches it.
    */
   @Transactional
-  public void putProviderStats(UUID datasetId, String matchId, List<ProviderStatLineDto> lines) {
+  void putProviderStats(UUID datasetId, String matchId, List<ProviderStatLineDto> lines) {
     requireMatch(datasetId, matchId);
     stats.replaceProviderValues(datasetId, matchId, providerValues(lines));
-    for (UUID roomId : roomPort.roomsOnDataset(datasetId)) {
+    for (UUID roomId : roomPort.roomsOnDataset(datasetId).stream().sorted().toList()) {
       scoring.recompute(roomId, matchId);
     }
   }
 
-  private static List<ProviderValue> providerValues(List<ProviderStatLineDto> lines) {
+  static List<ProviderValue> providerValues(List<ProviderStatLineDto> lines) {
     List<ProviderValue> values = new ArrayList<>();
     for (ProviderStatLineDto line : lines) {
       line.stats()
