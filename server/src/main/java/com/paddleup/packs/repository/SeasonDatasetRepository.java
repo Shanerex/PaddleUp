@@ -1,5 +1,9 @@
 package com.paddleup.packs.repository;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.paddleup.packs.dto.CareerRecordDto;
 import com.paddleup.packs.dto.DatasetFacetsDto;
 import com.paddleup.packs.dto.DatasetSummaryDto;
 import com.paddleup.packs.dto.SeasonDatasetDto;
@@ -8,9 +12,13 @@ import com.paddleup.packs.util.Sql;
 import java.sql.Array;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -38,7 +46,10 @@ public class SeasonDatasetRepository {
               rs.getInt("player_count"),
               rs.getInt("rejected_count"));
 
-  private static final RowMapper<SeasonPlayerDto> PLAYER =
+  private static final TypeReference<Map<String, CareerRecordDto>> CAREER =
+      new TypeReference<>() {};
+
+  private final RowMapper<SeasonPlayerDto> player =
       (rs, n) ->
           new SeasonPlayerDto(
               rs.getObject("id", UUID.class),
@@ -49,14 +60,39 @@ public class SeasonDatasetRepository {
               strings(rs.getArray("tag_keys")),
               rs.getLong("base_price"),
               rs.getString("set_name"),
-              rs.getString("provider_player_id"));
+              rs.getString("provider_player_id"),
+              career(rs.getString("career_stats")));
 
   private final JdbcClient jdbc;
   private final JdbcTemplate template;
+  private final ObjectMapper json;
 
-  public SeasonDatasetRepository(JdbcClient jdbc, JdbcTemplate template) {
+  public SeasonDatasetRepository(JdbcClient jdbc, JdbcTemplate template, ObjectMapper json) {
     this.jdbc = jdbc;
     this.template = template;
+    this.json = json;
+  }
+
+  private Map<String, CareerRecordDto> career(String text) {
+    if (text == null) {
+      return Map.of();
+    }
+    try {
+      return json.readValue(text, CAREER);
+    } catch (JsonProcessingException e) {
+      throw new IllegalStateException("Unreadable career_stats", e);
+    }
+  }
+
+  private String careerJson(Map<String, CareerRecordDto> career) {
+    if (career.isEmpty()) {
+      return null;
+    }
+    try {
+      return json.writeValueAsString(career);
+    } catch (JsonProcessingException e) {
+      throw new IllegalStateException("Unwritable career_stats", e);
+    }
   }
 
   private static List<String> strings(Array array) throws SQLException {
@@ -110,7 +146,8 @@ public class SeasonDatasetRepository {
         });
     template.batchUpdate(
         "INSERT INTO season_players (id, dataset_id, position, name, country, role_key, tag_keys,"
-            + " base_price, set_name, provider_player_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            + " base_price, set_name, provider_player_id, career_stats)"
+            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         new BatchPreparedStatementSetter() {
           @Override
           public void setValues(PreparedStatement ps, int i) throws SQLException {
@@ -125,6 +162,7 @@ public class SeasonDatasetRepository {
             ps.setLong(8, p.basePrice());
             ps.setString(9, p.set());
             ps.setString(10, p.providerId());
+            ps.setObject(11, careerJson(p.career()), Types.OTHER);
           }
 
           @Override
@@ -206,7 +244,7 @@ public class SeasonDatasetRepository {
   public Optional<SeasonPlayerDto> player(UUID datasetId, UUID playerId) {
     return jdbc.sql("SELECT * FROM season_players WHERE dataset_id = ? AND id = ?")
         .params(datasetId, playerId)
-        .query(PLAYER)
+        .query(player)
         .optional();
   }
 
@@ -228,7 +266,7 @@ public class SeasonDatasetRepository {
     List<SeasonPlayerDto> players =
         jdbc.sql("SELECT * FROM season_players WHERE dataset_id = ? ORDER BY position")
             .param(header.id())
-            .query(PLAYER)
+            .query(player)
             .list();
     return new SeasonDatasetDto(
         header.id(),
@@ -262,6 +300,30 @@ public class SeasonDatasetRepository {
             })
         .list();
     return index;
+  }
+
+  /**
+   * The career stats of the given dataset players, in one query. A player with none is not in the
+   * result.
+   */
+  public Map<UUID, Map<String, CareerRecordDto>> careerStats(Collection<UUID> playerIds) {
+    var stats = new HashMap<UUID, Map<String, CareerRecordDto>>();
+    if (playerIds.isEmpty()) {
+      return stats;
+    }
+    template.query(
+        con -> {
+          PreparedStatement ps =
+              con.prepareStatement(
+                  "SELECT id, career_stats FROM season_players"
+                      + " WHERE id = ANY (?) AND career_stats IS NOT NULL");
+          ps.setArray(1, con.createArrayOf("uuid", playerIds.toArray()));
+          return ps;
+        },
+        rs -> {
+          stats.put(rs.getObject("id", UUID.class), career(rs.getString("career_stats")));
+        });
+    return stats;
   }
 
   /** The pack a dataset version belongs to. */

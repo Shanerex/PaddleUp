@@ -154,4 +154,48 @@ class DatasetFileReaderTest {
     assertThat(Format.detect("p", "text/csv; charset=utf-8")).isEqualTo(Format.CSV);
     assertThat(Format.detect("p.txt", "text/plain")).isNull();
   }
+
+  @Test
+  void careerColumnsAndTheCareerObjectGiveTheSameFlatMapSkippingBlanks() {
+    var csv =
+        """
+        name,country,role,tags,base_price,set,career.ipl.matches,career.ipl.batting.runs,career.ipl.bowling.wkts,career.t20.batting.sr
+        Ann Lee,Chile,BAT,,20,Marquee,41,"1,412",,
+        Bo Ray,Peru,BOWL,,20,Marquee,,,,
+        """;
+    var json =
+        """
+        {"players":[
+          {"name":"Ann Lee","country":"Chile","role":"BAT","tags":[],"base_price":20,"set":"Marquee",
+           "career":{"ipl":{"matches":41,"batting":{"runs":"1,412"},"bowling":{"wkts":null}}}},
+          {"name":"Bo Ray","country":"Peru","role":"BOWL","tags":[],"base_price":20,"set":"Marquee"}
+        ]}
+        """;
+
+    var fromCsv = DatasetFileReader.read(Format.CSV, bytes(csv));
+    var fromJson = DatasetFileReader.read(Format.JSON, bytes(json));
+
+    assertThat(fromCsv.get(0).input().career())
+        .containsExactly(
+            java.util.Map.entry("ipl.matches", "41"),
+            java.util.Map.entry("ipl.batting.runs", "1,412"));
+    assertThat(fromCsv.get(1).input().career()).isEmpty();
+    assertThat(fromJson).isEqualTo(fromCsv);
+  }
+
+  @Test
+  void aFileWithoutCareerColumnsReadsWithNoCareer() {
+    assertThat(DatasetFileReader.read(Format.CSV, bytes(CSV)))
+        .allSatisfy(r -> assertThat(r.input().career()).isEmpty());
+  }
+
+  @Test
+  void aJsonCareerValueThatIsAListKeepsItsPathSoTheRulesCanRejectIt() {
+    var json =
+        "{\"players\":[{\"name\":\"A\",\"country\":\"C\",\"role\":\"r\",\"base_price\":1,\"set\":\"s\","
+            + "\"career\":{\"ipl\":{\"batting\":{\"runs\":[1,2]}}}}]}";
+
+    assertThat(DatasetFileReader.read(Format.JSON, bytes(json)).get(0).input().career())
+        .containsOnlyKeys("ipl.batting.runs");
+  }
 }

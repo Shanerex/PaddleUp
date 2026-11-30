@@ -44,7 +44,8 @@ final class AuctionViews {
             l.tags(),
             l.set(),
             l.position(),
-            l.basePrice());
+            l.basePrice(),
+            l.stats());
   }
 
   static AuctionStateDto state(

@@ -1045,12 +1045,32 @@ export interface components {
             position: number;
             /** Format: int64 */
             basePrice: number;
+            /** @description Career stats in the one format the server chose, labelled by the room's pack. Absent means no stats in any format: show the pack's empty-state line. */
+            stats?: components["schemas"]["PickedStatsDto"];
         };
         PickCountDto: {
             /** Format: int32 */
             lot: number;
             /** Format: int32 */
             count: number;
+        };
+        PickedGroupDto: {
+            id: string;
+            values: components["schemas"]["PickedValueDto"][];
+        };
+        PickedStatsDto: {
+            /** @description A format id from the pack's career stats */
+            format: string;
+            /**
+             * Format: int32
+             * @description Games played in the format, when the data had it
+             */
+            played?: number | null;
+            groups: components["schemas"]["PickedGroupDto"][];
+        };
+        PickedValueDto: {
+            id: string;
+            value: string;
         };
         SquadEntryDto: {
             /** Format: int32 */
@@ -1244,6 +1264,24 @@ export interface components {
             stat?: string;
             atLeast?: number;
         };
+        CareerFieldDto: {
+            id: string;
+            label: string;
+        };
+        CareerFormatDto: {
+            id: string;
+            label: string;
+        };
+        CareerGroupDto: {
+            id: string;
+            label: string;
+            fields: components["schemas"]["CareerFieldDto"][];
+        };
+        CareerStatsBlockDto: {
+            formats: components["schemas"]["CareerFormatDto"][];
+            groups: components["schemas"]["CareerGroupDto"][];
+            emptyState: string;
+        };
         PackLabelsDto: {
             packId: string;
             packVersion: string;
@@ -1257,6 +1295,8 @@ export interface components {
             packName?: string | null;
             /** @description The pack's appearance rule at creation; absent on rooms made before it */
             appearanceRule?: components["schemas"]["AppearanceRuleDto"];
+            /** @description The pack's career-stats vocabulary at creation; absent when the pack has none */
+            careerStats?: components["schemas"]["CareerStatsBlockDto"];
         };
         RestrictedCategoryDto: {
             id?: string;

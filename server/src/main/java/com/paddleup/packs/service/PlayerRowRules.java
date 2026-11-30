@@ -1,6 +1,9 @@
 package com.paddleup.packs.service;
 
 import com.paddleup.accounts.service.DisplayNameSanitiser;
+import com.paddleup.packs.dto.CareerGroupDto;
+import com.paddleup.packs.dto.CareerRecordDto;
+import com.paddleup.packs.dto.CareerStatsBlockDto;
 import com.paddleup.packs.dto.FieldError;
 import com.paddleup.packs.dto.PackDto;
 import com.paddleup.packs.dto.PlayerInput;
@@ -9,8 +12,10 @@ import com.paddleup.packs.dto.TagDto;
 import com.paddleup.packs.dto.ValidPlayer;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -33,6 +38,16 @@ public final class PlayerRowRules {
   private static final Pattern PROVIDER_ID = Pattern.compile("[A-Za-z0-9._:-]+");
   private static final Pattern WHOLE_NUMBER = Pattern.compile("-?\\d{1,18}");
 
+  /** The most characters a career stat value may have, such as {@code 1,412} or {@code 4/19}. */
+  public static final int CAREER_VALUE_MAX = 12;
+
+  private static final int CAREER_PLAYED_MAX = 9999;
+  private static final Pattern CAREER_VALUE = Pattern.compile("[0-9A-Za-z.,*/+\\- ]+");
+  private static final Pattern CAREER_PLAYED = Pattern.compile("\\d{1,4}");
+
+  /** The path part after the format that names games played. */
+  private static final String PLAYED = "matches";
+
   /** The outcome for one row: its errors, or the cleaned player when there are none. */
   public record Result(List<FieldError> errors, ValidPlayer player) {
     public boolean valid() {
@@ -44,6 +59,7 @@ public final class PlayerRowRules {
   private final Set<String> tagKeys;
   private final PriceRule price;
   private final String packName;
+  private final CareerStatsBlockDto careerStats;
 
   /** The rules for an import: every preset of the pack must accept the price. */
   public static PlayerRowRules forPack(PackDto pack) {
@@ -53,15 +69,26 @@ public final class PlayerRowRules {
         PriceRule.ofPack(pack),
         pack.display().name() == null || pack.display().name().isBlank()
             ? pack.id()
-            : pack.display().name());
+            : pack.display().name(),
+        pack.careerStats());
   }
 
   public PlayerRowRules(
       Set<String> roleKeys, Set<String> tagKeys, PriceRule price, String packName) {
+    this(roleKeys, tagKeys, price, packName, null);
+  }
+
+  private PlayerRowRules(
+      Set<String> roleKeys,
+      Set<String> tagKeys,
+      PriceRule price,
+      String packName,
+      CareerStatsBlockDto careerStats) {
     this.roleKeys = new LinkedHashSet<>(roleKeys);
     this.tagKeys = new LinkedHashSet<>(tagKeys);
     this.price = price;
     this.packName = packName;
+    this.careerStats = careerStats;
   }
 
   public Result check(PlayerInput row) {
@@ -73,11 +100,146 @@ public final class PlayerRowRules {
     List<String> tags = tags(row.tags(), errors);
     long basePrice = price(row.basePrice(), errors);
     String providerId = providerId(row.providerId(), errors);
+    Map<String, CareerRecordDto> career = career(row.career(), errors);
     if (!errors.isEmpty()) {
       return new Result(List.copyOf(errors), null);
     }
     return new Result(
-        List.of(), new ValidPlayer(name, country, role, tags, basePrice, set, providerId));
+        List.of(), new ValidPlayer(name, country, role, tags, basePrice, set, providerId, career));
+  }
+
+  /**
+   * Career cells by dotted path to one record per format, formats in pack order and groups and
+   * fields in the pack's order. Each cell the pack does not declare, or whose value cannot be kept,
+   * is an error on the column {@code career.<path>}.
+   */
+  private Map<String, CareerRecordDto> career(Map<String, String> cells, List<FieldError> errors) {
+    if (cells.isEmpty()) {
+      return Map.of();
+    }
+    if (careerStats == null) {
+      cells.forEach(
+          (path, value) ->
+              errors.add(error("career." + path, value, packName + " has no career stats.")));
+      return Map.of();
+    }
+    var played = new LinkedHashMap<String, Integer>();
+    var values = new LinkedHashMap<String, Map<String, Map<String, String>>>();
+    for (var cell : cells.entrySet()) {
+      String path = cell.getKey();
+      String[] parts = path.split("\\.", -1);
+      String column = "career." + path;
+      String raw = cell.getValue();
+      if (parts.length < 2 || parts.length > 3) {
+        errors.add(error(column, raw, "Not a career column."));
+        continue;
+      }
+      String format = parts[0];
+      if (careerStats.formats().stream().noneMatch(f -> f.id().equals(format))) {
+        errors.add(
+            error(
+                column,
+                raw,
+                "Not a " + packName + " career format. Use " + oneOf(careerFormatIds()) + "."));
+        continue;
+      }
+      if (parts.length == 2) {
+        if (!PLAYED.equals(parts[1])) {
+          errors.add(error(column, raw, "Not a career column."));
+        } else {
+          String text = raw == null ? "" : raw.trim();
+          if (!CAREER_PLAYED.matcher(text).matches()) {
+            errors.add(
+                error(
+                    column,
+                    raw,
+                    "Games played must be a whole number up to " + CAREER_PLAYED_MAX + "."));
+          } else {
+            played.put(format, Integer.parseInt(text));
+          }
+        }
+        continue;
+      }
+      CareerGroupDto group =
+          careerStats.groups().stream()
+              .filter(g -> g.id().equals(parts[1]))
+              .findFirst()
+              .orElse(null);
+      if (group == null) {
+        errors.add(
+            error(
+                column,
+                raw,
+                "Not a " + packName + " stat group. Use " + oneOf(careerGroupIds()) + "."));
+        continue;
+      }
+      if (group.fields().stream().noneMatch(f -> f.id().equals(parts[2]))) {
+        errors.add(
+            error(
+                column,
+                raw,
+                "Not a "
+                    + packName
+                    + " "
+                    + group.id()
+                    + " field. Use "
+                    + oneOf(
+                        group.fields().stream()
+                            .map(f -> f.id())
+                            .collect(Collectors.toCollection(LinkedHashSet::new)))
+                    + "."));
+        continue;
+      }
+      String text = raw == null ? "" : raw.trim();
+      if (text.isEmpty()
+          || text.length() > CAREER_VALUE_MAX
+          || !CAREER_VALUE.matcher(text).matches()) {
+        errors.add(
+            error(
+                column,
+                raw,
+                "Must be at most "
+                    + CAREER_VALUE_MAX
+                    + " characters: letters or digits, and . , * / + -"));
+        continue;
+      }
+      values
+          .computeIfAbsent(format, f -> new LinkedHashMap<>())
+          .computeIfAbsent(group.id(), g -> new LinkedHashMap<>())
+          .put(parts[2], text);
+    }
+    var records = new LinkedHashMap<String, CareerRecordDto>();
+    for (var format : careerStats.formats()) {
+      var groups = new LinkedHashMap<String, Map<String, String>>();
+      for (var group : careerStats.groups()) {
+        var kept = values.getOrDefault(format.id(), Map.of()).get(group.id());
+        if (kept == null) {
+          continue;
+        }
+        var ordered = new LinkedHashMap<String, String>();
+        group.fields().stream()
+            .filter(f -> kept.containsKey(f.id()))
+            .forEach(f -> ordered.put(f.id(), kept.get(f.id())));
+        groups.put(group.id(), ordered);
+      }
+      Integer games = played.get(format.id());
+      if (games != null || !groups.isEmpty()) {
+        records.put(format.id(), new CareerRecordDto(games, groups));
+      }
+    }
+    return records;
+  }
+
+  private Set<String> careerFormatIds() {
+    return careerStats.formats().stream()
+        .map(f -> f.id())
+        .collect(Collectors.toCollection(LinkedHashSet::new));
+  }
+
+  private Set<String> careerGroupIds() {
+    return careerStats.groups().stream()
+        .map(g -> g.id())
+        .collect(Collectors.toCollection(LinkedHashSet::new));
   }
 
   /** "A, B or C" in the order the pack lists them. */

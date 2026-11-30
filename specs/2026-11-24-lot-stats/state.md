@@ -1,12 +1,12 @@
 ---
 feature: 2026-11-24-lot-stats
-phase: intake
-status: draft
+phase: build
+status: awaiting-human
 g1: none
-g2: none
+g2: approved:Shanerex:2026-11-30
 g3: none
 bump: none
-next: after 13 merges: redraw the lot card in docs/design/source and get approval, then write quick.md and /rx:next
+next: build done (T-1..T-6 ticked); run verify: /code-review on the branch, then the real-browser check
 ---
 # State: 2026-11-24-lot-stats
 
@@ -22,3 +22,9 @@ next: after 13 merges: redraw the lot card in docs/design/source and get approva
 - 2026-11-24 intake: UI: lot card must be redrawn in docs/design/source (image replaced by stats panel) and approved before build.
 - 2026-11-24 intake: depends on: 2026-11-02-13-provider-ingestion (adapter); overlaps 23 player-intel lot-card facts grid deferral.
 - 2026-11-24 intake: done-when: the lot card shows the chosen format's batting and bowling stats or the empty state, at 390 and 1440 beside the approved mock, and the advisor prompt includes them.
+- 2026-11-30 intake: lot card mock redrawn (stats panel below the name; Explorations 3ab-3ae) and approved by the human; design README row added.
+- 2026-11-30 intake: data source: season data import (career stats per format); provider ingestion stays off.
+- 2026-11-30 intake: deferred to 2026-11-02-22-llm-gateway: current-lot stats in the advisor prompt (advisor module is scaffolding only).
+- 2026-11-30 plan: kept in the quick lane by the human despite 5 layers; quick.md drafted.
+- 2026-11-30 plan: g2 approved by Shanerex; quick.md final; build started.
+- 2026-11-30 build: T-1..T-6 done; V15; server ITs, web tests, lint and Playwright lot-stats (390, 1440, new tab) green; deferred: advisor prompt part to 22; fixed one banned word in an IngestionService comment so check-agnostic passes

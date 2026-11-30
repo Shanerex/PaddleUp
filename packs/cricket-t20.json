@@ -4,6 +4,28 @@
   "version": "1.1.0",
   "adapterKey": "cricketdata",
   "display": {"name": "Cricket T20", "summary": "IPL-style franchise league. Four roles, an overseas cap and a crore purse.", "icon": "sports_cricket"},
+  "careerStats": {
+    "formats": [
+      {"id": "ipl", "label": "IPL"},
+      {"id": "t20i", "label": "T20I"},
+      {"id": "t20", "label": "T20"}
+    ],
+    "groups": [
+      {"id": "batting", "label": "Batting", "fields": [
+        {"id": "runs", "label": "Runs"},
+        {"id": "avg", "label": "Avg"},
+        {"id": "sr", "label": "SR"},
+        {"id": "hs", "label": "HS"}
+      ]},
+      {"id": "bowling", "label": "Bowling", "fields": [
+        {"id": "wkts", "label": "Wkts"},
+        {"id": "econ", "label": "Econ"},
+        {"id": "avg", "label": "Avg"},
+        {"id": "best", "label": "Best"}
+      ]}
+    ],
+    "emptyState": "No stats available for player"
+  },
   "roles": [
     {"id": "BAT", "label": "Batter", "short": "BAT"},
     {"id": "BOWL", "label": "Bowler", "short": "BWL"},

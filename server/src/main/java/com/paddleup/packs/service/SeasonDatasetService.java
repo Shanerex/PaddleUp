@@ -1,6 +1,7 @@
 package com.paddleup.packs.service;
 
 import com.paddleup.accounts.dto.UserId;
+import com.paddleup.packs.dto.CareerRecordDto;
 import com.paddleup.packs.dto.DatasetFacetsDto;
 import com.paddleup.packs.dto.DatasetSummaryDto;
 import com.paddleup.packs.dto.ImportReportDto;
@@ -72,7 +73,8 @@ public class SeasonDatasetService {
                 p.tags(),
                 p.basePrice(),
                 p.set(),
-                p.providerId()));
+                p.providerId(),
+                p.career()));
       } else {
         skipped++;
         result
@@ -144,6 +146,16 @@ public class SeasonDatasetService {
   @Transactional(readOnly = true)
   public java.util.Map<String, UUID> providerIndex(UUID datasetId) {
     return datasets.providerIndex(datasetId);
+  }
+
+  /**
+   * The career stats of dataset players by season player id, in one query. A player with none is
+   * not in the result.
+   */
+  @Transactional(readOnly = true)
+  public java.util.Map<UUID, java.util.Map<String, CareerRecordDto>> careerStats(
+      java.util.Collection<UUID> playerIds) {
+    return datasets.careerStats(playerIds);
   }
 
   /** The pack a dataset version belongs to; empty for an unknown dataset. */

@@ -88,7 +88,45 @@ export const PLAYERS = P.map(([name, country, role, tags, basePrice, set, tier],
 
 export const TIER_BY_NAME = new Map(PLAYERS.map((p) => [p.name, p.tier]));
 
+// Career stats for a few players, to show every lot-card state: both groups, one group, a fallback
+// format (no IPL record, so the next format in the pack's order shows) and none (everyone else).
+// Keys are the pack's ids: format, then "matches" or group, then field. Illustrative figures only.
+const CAREER = {
+  "Virat Kohli": { ipl: { matches: 252, batting: { runs: "8,004", avg: "38.7", sr: "131.9", hs: "113" } } },
+  "Rashid Khan": {
+    ipl: { matches: 121, batting: { runs: "443", avg: "16.4", sr: "158.9", hs: "40*" }, bowling: { wkts: "149", econ: "6.78", avg: "22.1", best: "4/24" } },
+  },
+  "Jasprit Bumrah": { ipl: { matches: 133, bowling: { wkts: "165", econ: "7.30", avg: "22.5", best: "5/10" } } },
+  "Hardik Pandya": {
+    t20i: { matches: 109, batting: { runs: "1,492", avg: "27.6", sr: "145.9", hs: "71" }, bowling: { wkts: "91", econ: "8.50", avg: "24.6", best: "4/16" } },
+  },
+  "Jos Buttler": { t20: { matches: 389, batting: { runs: "10,180", avg: "34.2", sr: "148.3", hs: "124*" } } },
+  "Pat Cummins": { ipl: { matches: 56, bowling: { wkts: "63", econ: "8.80", avg: "27.4", best: "4/34" } } },
+};
+
+const CAREER_COLUMNS = (() => {
+  const cols = new Set();
+  for (const formats of Object.values(CAREER)) {
+    for (const [format, rec] of Object.entries(formats)) {
+      for (const [key, value] of Object.entries(rec)) {
+        if (typeof value === "object") for (const field of Object.keys(value)) cols.add(`career.${format}.${key}.${field}`);
+        else cols.add(`career.${format}.${key}`);
+      }
+    }
+  }
+  return [...cols];
+})();
+
+function careerCell(name, column) {
+  const [, format, key, field] = column.split(".");
+  const rec = CAREER[name]?.[format];
+  const value = field === undefined ? rec?.[key] : rec?.[key]?.[field];
+  return value === undefined ? "" : `"${value}"`;
+}
+
 export function seasonCsv() {
-  const rows = PLAYERS.map((p) => [p.name, p.country, p.role, p.tags.join(";"), p.basePrice, p.set, p.providerId].join(","));
-  return "name,country,role,tags,base_price,set,provider_id\n" + rows.join("\n") + "\n";
+  const rows = PLAYERS.map((p) =>
+    [p.name, p.country, p.role, p.tags.join(";"), p.basePrice, p.set, p.providerId, ...CAREER_COLUMNS.map((c) => careerCell(p.name, c))].join(","),
+  );
+  return ["name,country,role,tags,base_price,set,provider_id", ...CAREER_COLUMNS].join(",") + "\n" + rows.join("\n") + "\n";
 }

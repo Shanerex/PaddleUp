@@ -440,7 +440,8 @@ final class AuctionRunner {
               p.tags(),
               p.set(),
               p.position(),
-              p.basePrice()));
+              p.basePrice(),
+              p.stats()));
     }
     d.lots().insertAll(roomId, lots);
 
