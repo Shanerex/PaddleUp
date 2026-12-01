@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.paddleup.packs.dto.CareerFieldDto;
 import com.paddleup.packs.dto.CareerFormatDto;
 import com.paddleup.packs.dto.CareerGroupDto;
+import com.paddleup.packs.dto.CareerPlayedDto;
 import com.paddleup.packs.dto.CareerStatsBlockDto;
 import com.paddleup.packs.exception.PackViolation;
 import com.paddleup.packs.service.PackDisplayRules;
@@ -15,9 +16,9 @@ import java.util.regex.Pattern;
 
 /**
  * Reads the optional {@code careerStats} section of a pack: formats in priority order, groups of
- * fields in display order and the empty-state line. Every problem is a {@code career-stats}
- * violation whose message names the field, such as {@code careerStats.groups[1].fields[0].id}; a
- * broken block reads as absent.
+ * fields in display order, the empty-state line, the panel heading and how games played are named.
+ * Every problem is a {@code career-stats} violation whose message names the field, such as {@code
+ * careerStats.groups[1].fields[0].id}; a broken block reads as absent.
  */
 final class CareerStatsParser {
 
@@ -25,14 +26,17 @@ final class CareerStatsParser {
   static final int LABEL_MAX = 24;
   static final int FIELD_LABEL_MAX = 16;
   static final int EMPTY_STATE_MAX = 80;
+  static final int HEADING_MAX = 40;
+  static final int PLAYED_MAX = 24;
+  static final String FORMAT_PLACEHOLDER = "{format}";
+  static final String COUNT_PLACEHOLDER = "{n}";
 
   /** Ids appear in import column names joined by dots, so they stay lower-case words. */
   static final Pattern ID = Pattern.compile("[a-z0-9_]{1,24}");
 
-  /** The import column that holds a format's games played; a group may not take its name. */
-  static final String RESERVED_GROUP = "matches";
-
-  private static final Set<String> BLOCK_KEYS = Set.of("formats", "groups", "emptyState");
+  private static final Set<String> BLOCK_KEYS =
+      Set.of("formats", "groups", "emptyState", "heading", "played");
+  private static final Set<String> PLAYED_KEYS = Set.of("id", "one", "other");
   private static final Set<String> ID_LABEL_KEYS = Set.of("id", "label");
   private static final Set<String> GROUP_KEYS = Set.of("id", "label", "fields");
 
@@ -67,7 +71,45 @@ final class CareerStatsParser {
     var formats = formats(node.get("formats"));
     var groups = groups(node.get("groups"));
     var emptyState = text(node.get("emptyState"), at + ".emptyState", EMPTY_STATE_MAX);
-    return problems > 0 ? null : new CareerStatsBlockDto(formats, groups, emptyState);
+    var heading = template(node.get("heading"), at + ".heading", HEADING_MAX, FORMAT_PLACEHOLDER);
+    var played = played(node.get("played"), groups);
+    return problems > 0
+        ? null
+        : new CareerStatsBlockDto(formats, groups, emptyState, heading, played);
+  }
+
+  /** Games played: its column id, which no group may share, and its singular and plural lines. */
+  private CareerPlayedDto played(JsonNode node, List<CareerGroupDto> groups) {
+    var at = "careerStats.played";
+    if (node == null) {
+      problem(at, "must be an object");
+      return null;
+    }
+    if (!objectAt(node, at)) {
+      return null;
+    }
+    unknownKeys(node, PLAYED_KEYS, at);
+    var id = id(node.get("id"), at + ".id", new HashSet<>());
+    if (id != null && groups.stream().anyMatch(g -> id.equals(g.id()))) {
+      problem(at + ".id", "'" + id + "' is also a group id");
+    }
+    var one = template(node.get("one"), at + ".one", PLAYED_MAX, COUNT_PLACEHOLDER);
+    var other = template(node.get("other"), at + ".other", PLAYED_MAX, COUNT_PLACEHOLDER);
+    return new CareerPlayedDto(id, one, other);
+  }
+
+  /** Plain text that holds the placeholder once. */
+  private String template(JsonNode node, String at, int max, String placeholder) {
+    var value = text(node, at, max);
+    if (value == null) {
+      return null;
+    }
+    int first = value.indexOf(placeholder);
+    if (first < 0 || first != value.lastIndexOf(placeholder)) {
+      problem(at, "must hold " + placeholder + " once");
+      return null;
+    }
+    return value;
   }
 
   private List<CareerFormatDto> formats(JsonNode node) {
@@ -100,9 +142,6 @@ final class CareerStatsParser {
       }
       unknownKeys(entry, GROUP_KEYS, path);
       var id = id(entry.get("id"), path + ".id", ids);
-      if (RESERVED_GROUP.equals(id)) {
-        problem(path + ".id", "'" + RESERVED_GROUP + "' is reserved for games played");
-      }
       var label = text(entry.get("label"), path + ".label", LABEL_MAX);
       out.add(new CareerGroupDto(id, label, fields(entry.get("fields"), path + ".fields")));
     }

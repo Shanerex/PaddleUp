@@ -158,13 +158,16 @@ public final class DatasetFileReader {
         csvCareer(record));
   }
 
-  /** Cells of the optional {@code career.<format>.<...>} columns; blank cells are left out. */
+  /**
+   * Cells of the optional {@code career.<format>.<...>} columns, the prefix matched in any case so
+   * a {@code Career.} header is judged rather than dropped; blank cells are left out.
+   */
   private static Map<String, String> csvCareer(Map<String, String> record) {
     var career = new LinkedHashMap<String, String>();
     record.forEach(
         (column, value) -> {
           if (column != null
-              && column.startsWith(CAREER_PREFIX)
+              && column.regionMatches(true, 0, CAREER_PREFIX, 0, CAREER_PREFIX.length())
               && value != null
               && !value.isBlank()) {
             career.put(column.substring(CAREER_PREFIX.length()), value);
@@ -217,12 +220,22 @@ public final class DatasetFileReader {
         jsonCareer(player.get("career")));
   }
 
-  /** The leaves of the optional {@code career} object by dotted path; nulls are left out. */
+  /**
+   * The leaves of the optional {@code career} object by dotted path; nulls and blank text are left
+   * out. Text and numbers keep their text; any other leaf (a boolean or an array) has a null value,
+   * and a {@code career} that is not an object is kept whole under {@link
+   * PlayerInput#CAREER_NOT_OBJECT}, so the rules report both instead of dropping them.
+   */
   private static Map<String, String> jsonCareer(JsonNode node) {
     var career = new LinkedHashMap<String, String>();
-    if (node != null && node.isObject()) {
-      flatten("", node, career);
+    if (node == null || node.isNull()) {
+      return career;
     }
+    if (!node.isObject()) {
+      career.put(PlayerInput.CAREER_NOT_OBJECT, node.toString());
+      return career;
+    }
+    flatten("", node, career);
     return career;
   }
 
@@ -234,8 +247,12 @@ public final class DatasetFileReader {
               JsonNode value = e.getValue();
               if (value.isObject()) {
                 flatten(path, value, out);
-              } else if (!value.isNull() && !(value.isTextual() && value.asText().isBlank())) {
-                out.put(path, value.isContainerNode() ? value.toString() : value.asText());
+              } else if (value.isTextual() || value.isNumber()) {
+                if (!value.asText().isBlank()) {
+                  out.put(path, value.asText());
+                }
+              } else if (!value.isNull()) {
+                out.put(path, null);
               }
             });
   }

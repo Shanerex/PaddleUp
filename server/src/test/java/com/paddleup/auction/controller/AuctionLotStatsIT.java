@@ -143,6 +143,27 @@ class AuctionLotStatsIT extends AbstractAuctionIT {
   }
 
   @Test
+  void anEditedPlayerKeepsItsSourceStatsOnlyWhileItKeepsTheSourceName() {
+    Room room = room(2, 6);
+    giveCareer(room, "Player 1", ONLY_BATTING_IN_T20I);
+    giveCareer(room, "Player 2", BOTH_GROUPS_IN_IPL);
+    UUID id = UUID.fromString(room.id());
+    jdbc.update(
+        "UPDATE room_pool_players SET origin = 'edited', base_price = 40"
+            + " WHERE room_id = ? AND name = 'Player 1'",
+        id);
+    jdbc.update(
+        "UPDATE room_pool_players SET origin = 'edited', name = 'Someone Else'"
+            + " WHERE room_id = ? AND name = 'Player 2'",
+        id);
+    goLive(room);
+
+    String sql = "SELECT career_stats IS NULL FROM auction_lots WHERE room_id = ? AND name = ?";
+    assertThat(jdbc.queryForObject(sql, Boolean.class, id, "Player 1")).isFalse();
+    assertThat(jdbc.queryForObject(sql, Boolean.class, id, "Someone Else")).isTrue();
+  }
+
+  @Test
   void theRoomsPackLabelsCarryTheCareerStatsVocabularyForTheClient() {
     Room room = liveRoom();
 
@@ -152,5 +173,8 @@ class AuctionLotStatsIT extends AbstractAuctionIT {
     assertThat(block.get("formats").findValuesAsText("id")).containsExactly("ipl", "t20i", "t20");
     assertThat(block.get("groups").findValuesAsText("label")).contains("Batting", "Bowling");
     assertThat(block.get("emptyState").asText()).isEqualTo("No stats available for player");
+    assertThat(block.get("heading").asText()).isEqualTo("{format} career");
+    assertThat(block.get("played").get("id").asText()).isEqualTo("matches");
+    assertThat(block.get("played").get("one").asText()).isEqualTo("{n} match");
   }
 }

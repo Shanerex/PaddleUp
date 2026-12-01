@@ -293,6 +293,8 @@ class PlayerRowRulesTest {
     "ipl.batting.runs.extra, 10, not a career column",
     "ipl.matches, many, whole number",
     "ipl.matches, -1, whole number",
+    "ipl.matches, 41.5, whole number",
+    "ipl.batting.runs, 1 412, letters or digits",
     "ipl.batting.runs, <b>9</b>, letters or digits",
     "ipl.batting.runs, 1234567890123, at most 12",
     "ipl.batting.hs, '[1, 2]', letters or digits"
@@ -308,6 +310,57 @@ class PlayerRowRulesTest {
     assertThat(result.errors().get(0).field()).isEqualTo("career." + path);
     assertThat(result.errors().get(0).message())
         .contains(why.split(" ", 2)[1].replace("a declared ", ""));
+  }
+
+  @Test
+  void gamesPlayedFromAJsonNumberWithAZeroFractionIsAWholeNumber() {
+    var rules = PlayerRowRules.forPack(RoomsTestSupport.cricket());
+    var career = new java.util.LinkedHashMap<String, String>();
+    career.put("ipl.matches", "41.0");
+    career.put("ipl.batting.runs", "900");
+
+    var result = rules.check(withCareer(career));
+
+    assertThat(result.errors()).isEmpty();
+    assertThat(result.player().career().get("ipl").played()).isEqualTo(41);
+  }
+
+  @Test
+  void gamesPlayedWithNoStatValueForThatFormatRejectsTheRow() {
+    var rules = PlayerRowRules.forPack(RoomsTestSupport.cricket());
+    var career = new java.util.LinkedHashMap<String, String>();
+    career.put("ipl.matches", "50");
+    career.put("t20.batting.runs", "900");
+
+    var result = rules.check(withCareer(career));
+
+    assertThat(result.errors()).extracting(FieldError::field).containsExactly("career.ipl.matches");
+    assertThat(result.errors().get(0).message()).contains("at least one stat value");
+  }
+
+  @Test
+  void aCareerValueThatIsNeitherTextNorANumberRejectsTheRow() {
+    var rules = PlayerRowRules.forPack(RoomsTestSupport.cricket());
+    var career = new java.util.LinkedHashMap<String, String>();
+    career.put("ipl.batting.hs", null);
+
+    var result = rules.check(withCareer(career));
+
+    assertThat(result.errors())
+        .extracting(FieldError::field)
+        .containsExactly("career.ipl.batting.hs");
+    assertThat(result.errors().get(0).message()).contains("text or a number");
+  }
+
+  @Test
+  void aCareerThatIsNotAnObjectRejectsTheRowNamingTheCareerField() {
+    var rules = PlayerRowRules.forPack(RoomsTestSupport.cricket());
+
+    var result =
+        rules.check(withCareer(java.util.Map.of(PlayerInput.CAREER_NOT_OBJECT, "[\"ipl\"]")));
+
+    assertThat(result.errors()).extracting(FieldError::field).containsExactly("career");
+    assertThat(result.errors().get(0).message()).contains("object of career stats");
   }
 
   @Test

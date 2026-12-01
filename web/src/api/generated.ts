@@ -1277,10 +1277,17 @@ export interface components {
             label: string;
             fields: components["schemas"]["CareerFieldDto"][];
         };
+        CareerPlayedDto: {
+            id: string;
+            one: string;
+            other: string;
+        };
         CareerStatsBlockDto: {
             formats: components["schemas"]["CareerFormatDto"][];
             groups: components["schemas"]["CareerGroupDto"][];
             emptyState: string;
+            heading: string;
+            played: components["schemas"]["CareerPlayedDto"];
         };
         PackLabelsDto: {
             packId: string;

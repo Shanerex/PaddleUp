@@ -11,6 +11,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.paddleup.packs.dto.CareerFieldDto;
 import com.paddleup.packs.dto.CareerFormatDto;
 import com.paddleup.packs.dto.CareerGroupDto;
+import com.paddleup.packs.dto.CareerPlayedDto;
 import com.paddleup.packs.dto.CareerStatsBlockDto;
 import com.paddleup.packs.exception.PackLoadException;
 import java.nio.file.Files;
@@ -34,7 +35,9 @@ class CareerStatsBlockTest {
       {"formats":[{"id":"a","label":"Alpha"},{"id":"b","label":"Beta"}],
        "groups":[{"id":"g1","label":"First","fields":[{"id":"x","label":"X"},{"id":"y","label":"Y"}]},
                  {"id":"g2","label":"Second","fields":[{"id":"x","label":"X"}]}],
-       "emptyState":"Nothing on file"}""";
+       "emptyState":"Nothing on file",
+       "heading":"Record in {format}",
+       "played":{"id":"games","one":"{n} game","other":"{n} games"}}""";
 
   private ObjectNode stubWith(String block) throws Exception {
     var root = (ObjectNode) mapper.readTree(STUB_DIR.resolve("stub-football.json").toFile());
@@ -76,7 +79,9 @@ class CareerStatsBlockTest {
                                       new CareerFieldDto("x", "X"), new CareerFieldDto("y", "Y"))),
                               new CareerGroupDto(
                                   "g2", "Second", List.of(new CareerFieldDto("x", "X")))),
-                          "Nothing on file"));
+                          "Nothing on file",
+                          "Record in {format}",
+                          new CareerPlayedDto("games", "{n} game", "{n} games")));
             });
   }
 
@@ -104,7 +109,16 @@ class CareerStatsBlockTest {
     "format label blank, careerStats.formats[1].label",
     "format id duplicate, careerStats.formats[1].id",
     "group id duplicate, careerStats.groups[1].id",
-    "group id reserved, careerStats.groups[0].id",
+    "group id is the played id, careerStats.played.id",
+    "heading missing, careerStats.heading",
+    "heading without placeholder, careerStats.heading",
+    "heading with placeholder twice, careerStats.heading",
+    "played missing, careerStats.played",
+    "played not an object, careerStats.played",
+    "played id bad, careerStats.played.id",
+    "played one without placeholder, careerStats.played.one",
+    "played other missing, careerStats.played.other",
+    "played unknown key, careerStats.played.zero",
     "group label blank, careerStats.groups[0].label",
     "group fields empty, careerStats.groups[1].fields",
     "field id bad, careerStats.groups[0].fields[1].id",
@@ -130,7 +144,18 @@ class CareerStatsBlockTest {
                 case "format label blank" -> ((ObjectNode) formats.get(1)).put("label", "");
                 case "format id duplicate" -> ((ObjectNode) formats.get(1)).put("id", "a");
                 case "group id duplicate" -> ((ObjectNode) groups.get(1)).put("id", "g1");
-                case "group id reserved" -> ((ObjectNode) groups.get(0)).put("id", "matches");
+                case "group id is the played id" -> ((ObjectNode) groups.get(0)).put("id", "games");
+                case "heading missing" -> block.remove("heading");
+                case "heading without placeholder" -> block.put("heading", "Career");
+                case "heading with placeholder twice" ->
+                    block.put("heading", "{format} and {format}");
+                case "played missing" -> block.remove("played");
+                case "played not an object" -> block.put("played", "games");
+                case "played id bad" -> ((ObjectNode) block.get("played")).put("id", "Games");
+                case "played one without placeholder" ->
+                    ((ObjectNode) block.get("played")).put("one", "game");
+                case "played other missing" -> ((ObjectNode) block.get("played")).remove("other");
+                case "played unknown key" -> ((ObjectNode) block.get("played")).put("zero", "none");
                 case "group label blank" -> ((ObjectNode) groups.get(0)).put("label", " ");
                 case "group fields empty" -> ((ArrayNode) groups.get(1).get("fields")).removeAll();
                 case "field id bad" ->

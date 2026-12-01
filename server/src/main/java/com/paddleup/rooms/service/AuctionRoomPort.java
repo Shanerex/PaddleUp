@@ -8,6 +8,7 @@ import com.paddleup.packs.dto.RestrictedCategoryDto;
 import com.paddleup.packs.service.CareerStatsPicker;
 import com.paddleup.packs.service.SeasonDatasetService;
 import com.paddleup.rooms.dto.AuctionInputsDto;
+import com.paddleup.rooms.dto.PoolOrigin;
 import com.paddleup.rooms.dto.RoomAccessDto;
 import com.paddleup.rooms.dto.RoomState;
 import com.paddleup.rooms.exception.RoomNotFoundException;
@@ -141,7 +142,8 @@ public class AuctionRoomPort {
   /**
    * The career stats each pool player's card shows, chosen by the pack's priority list from the
    * room's snapshot. A player added by hand has no source player and so none; an edited player
-   * keeps the stats of the player it came from. Nothing is read when the pack has no career stats.
+   * keeps the stats of the player it came from only while it keeps that player's name, so a row
+   * edited into someone else shows none. Nothing is read when the pack has no career stats.
    */
   private Map<UUID, PickedStatsDto> careerStats(Room room, List<PoolPlayer> players) {
     CareerStatsBlockDto block = room.packSnapshot().careerStats();
@@ -151,14 +153,26 @@ public class AuctionRoomPort {
     List<UUID> sources =
         players.stream().map(PoolPlayer::sourcePlayerId).filter(Objects::nonNull).toList();
     Map<UUID, Map<String, CareerRecordDto>> held = datasets.careerStats(sources);
+    List<UUID> edited =
+        players.stream()
+            .filter(p -> p.sourcePlayerId() != null && p.origin() == PoolOrigin.EDITED)
+            .map(PoolPlayer::sourcePlayerId)
+            .toList();
+    Map<UUID, String> sourceNames = datasets.names(edited);
     Map<UUID, PickedStatsDto> picked = new HashMap<>();
     for (PoolPlayer p : players) {
-      if (p.sourcePlayerId() != null) {
+      if (p.sourcePlayerId() != null
+          && (p.origin() != PoolOrigin.EDITED
+              || sameName(p.name(), sourceNames.get(p.sourcePlayerId())))) {
         CareerStatsPicker.pick(block, held.get(p.sourcePlayerId()))
             .ifPresent(stats -> picked.put(p.id(), stats));
       }
     }
     return picked;
+  }
+
+  private static boolean sameName(String name, String source) {
+    return source != null && name != null && name.strip().equalsIgnoreCase(source.strip());
   }
 
   /**

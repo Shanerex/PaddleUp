@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.paddleup.packs.dto.CareerFieldDto;
 import com.paddleup.packs.dto.CareerFormatDto;
 import com.paddleup.packs.dto.CareerGroupDto;
+import com.paddleup.packs.dto.CareerPlayedDto;
 import com.paddleup.packs.dto.CareerRecordDto;
 import com.paddleup.packs.dto.CareerStatsBlockDto;
 import java.util.LinkedHashMap;
@@ -27,7 +28,9 @@ class CareerStatsPickerTest {
                   "First",
                   List.of(new CareerFieldDto("a", "A"), new CareerFieldDto("b", "B"))),
               new CareerGroupDto("g2", "Second", List.of(new CareerFieldDto("a", "A")))),
-          "none");
+          "none",
+          "{format}",
+          new CareerPlayedDto("p", "{n}", "{n}"));
 
   private static CareerRecordDto record(Integer played, Map<String, Map<String, String>> groups) {
     return new CareerRecordDto(played, groups);

@@ -158,6 +158,12 @@ public class SeasonDatasetService {
     return datasets.careerStats(playerIds);
   }
 
+  /** The names of dataset players by season player id, in one query. */
+  @Transactional(readOnly = true)
+  public java.util.Map<UUID, String> names(java.util.Collection<UUID> playerIds) {
+    return datasets.names(playerIds);
+  }
+
   /** The pack a dataset version belongs to; empty for an unknown dataset. */
   @Transactional(readOnly = true)
   public Optional<String> packId(UUID datasetId) {

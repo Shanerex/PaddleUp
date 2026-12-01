@@ -6,10 +6,16 @@ type Block = NonNullable<Room["packLabels"]["careerStats"]>;
 
 /**
  * The career-stats panel of the lot card (Auction A Spotlight, `lot-stats`; Explorations 3ab-3ae).
- * The server has already chosen the one format to show and dropped empty groups; every label and the
- * empty-state line come from the room's pack, so this file names no format, group or stat. A pack
+ * The server has already chosen the one format to show and dropped empty groups; every label, the
+ * heading, the games-played line and the empty-state line come from the room's pack, so this file
+ * names no format, group, stat or word for a game. A pack
  * without a career-stats block shows no panel.
  */
+/** Fills a pack template's placeholder, such as `{format} career` or `{n} matches`. */
+function fill(template: string, placeholder: string, value: string): string {
+  return template.split(placeholder).join(value);
+}
+
 export function LotStats({ lot, block }: { lot: AuctionLot; block: Block | null | undefined }) {
   if (!block) return null;
   const stats = lot.stats;
@@ -19,11 +25,17 @@ export function LotStats({ lot, block }: { lot: AuctionLot; block: Block | null 
       <div className={s.statsHead}>
         {stats ? (
           <span className={s.statsTitle} data-testid="stats-title">
-            {format?.label ?? stats.format} career
+            {fill(block.heading, "{format}", format?.label ?? stats.format)}
             {stats.played != null && (
               <>
                 {" · "}
-                <span className={s.statsPlayed}>{stats.played} matches</span>
+                <span className={s.statsPlayed}>
+                  {fill(
+                    stats.played === 1 ? block.played.one : block.played.other,
+                    "{n}",
+                    String(stats.played),
+                  )}
+                </span>
               </>
             )}
           </span>

@@ -2,6 +2,7 @@ package com.paddleup.rooms.repository;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.paddleup.packs.dto.AppearanceRuleDto;
+import com.paddleup.packs.dto.CareerStatsBlockDto;
 import com.paddleup.rooms.dto.PackLabelsDto;
 import com.paddleup.rooms.dto.RoomConfigDto;
 import com.paddleup.rooms.dto.RoomState;
@@ -114,6 +115,33 @@ public class RoomRepository {
                 WHERE id = ? AND pack_snapshot ->> 'appearanceRule' IS NULL
                 """)
             .params(json.write(rule), id)
+            .update()
+        == 1;
+  }
+
+  /** Rooms not yet live whose career-stats snapshot is absent or lacks a part the card needs. */
+  private static final String CAREER_STATS_INCOMPLETE =
+      """
+      state IN ('setup', 'retention', 'auction_scheduled')
+        AND (jsonb_typeof(pack_snapshot -> 'careerStats') IS DISTINCT FROM 'object'
+             OR jsonb_typeof(pack_snapshot -> 'careerStats' -> 'heading') IS DISTINCT FROM 'string'
+             OR jsonb_typeof(pack_snapshot -> 'careerStats' -> 'played') IS DISTINCT FROM 'object')
+      """;
+
+  /** Ids and pack ids of the rooms, not yet live, with no complete career-stats snapshot. */
+  public List<Map.Entry<UUID, String>> withoutCareerStats() {
+    return jdbc.sql("SELECT id, pack_id FROM rooms WHERE " + CAREER_STATS_INCOMPLETE)
+        .query((rs, n) -> Map.entry(rs.getObject("id", UUID.class), rs.getString("pack_id")))
+        .list();
+  }
+
+  /** Writes the career-stats block into the room's snapshot, only if it is still not live. */
+  public boolean setCareerStats(UUID id, CareerStatsBlockDto block) {
+    return jdbc.sql(
+                "UPDATE rooms SET pack_snapshot = jsonb_set(pack_snapshot, '{careerStats}',"
+                    + " ?::jsonb) WHERE id = ? AND "
+                    + CAREER_STATS_INCOMPLETE)
+            .params(json.write(block), id)
             .update()
         == 1;
   }

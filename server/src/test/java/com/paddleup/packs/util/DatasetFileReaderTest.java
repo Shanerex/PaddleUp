@@ -3,6 +3,7 @@ package com.paddleup.packs.util;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.paddleup.packs.dto.PlayerInput;
 import com.paddleup.packs.exception.DatasetFileException;
 import com.paddleup.packs.exception.DatasetFileException.Reason;
 import com.paddleup.packs.util.DatasetFileReader.Format;
@@ -10,6 +11,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** AC-1: a CSV and its equivalent JSON read to the same rows. */
 class DatasetFileReaderTest {
@@ -187,6 +190,42 @@ class DatasetFileReaderTest {
   void aFileWithoutCareerColumnsReadsWithNoCareer() {
     assertThat(DatasetFileReader.read(Format.CSV, bytes(CSV)))
         .allSatisfy(r -> assertThat(r.input().career()).isEmpty());
+  }
+
+  @Test
+  void aJsonCareerLeafThatIsNeitherTextNorANumberKeepsItsPathWithNoValue() {
+    var json =
+        "{\"players\":[{\"name\":\"A\",\"country\":\"C\",\"role\":\"r\",\"base_price\":1,\"set\":\"s\","
+            + "\"career\":{\"ipl\":{\"matches\":41.0,\"batting\":{\"hs\":true}}}}]}";
+
+    var career = DatasetFileReader.read(Format.JSON, bytes(json)).get(0).input().career();
+
+    assertThat(career).containsEntry("ipl.matches", "41.0").containsEntry("ipl.batting.hs", null);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"[\"ipl\"]", "\"ipl\"", "41"})
+  void aJsonCareerThatIsNotAnObjectIsKeptWholeSoTheRulesCanRejectIt(String career) {
+    var json =
+        "{\"players\":[{\"name\":\"A\",\"country\":\"C\",\"role\":\"r\",\"base_price\":1,\"set\":\"s\","
+            + "\"career\":"
+            + career
+            + "}]}";
+
+    assertThat(DatasetFileReader.read(Format.JSON, bytes(json)).get(0).input().career())
+        .containsExactly(java.util.Map.entry(PlayerInput.CAREER_NOT_OBJECT, career));
+  }
+
+  @Test
+  void aCareerHeaderInAnyCaseIsReadSoItIsJudgedNotDropped() {
+    var csv =
+        """
+        name,country,role,tags,base_price,set,Career.ipl.batting.runs,CAREER.IPL.matches
+        Ann Lee,Chile,BAT,,20,Marquee,900,41
+        """;
+
+    assertThat(DatasetFileReader.read(Format.CSV, bytes(csv)).get(0).input().career())
+        .containsOnlyKeys("ipl.batting.runs", "IPL.matches");
   }
 
   @Test

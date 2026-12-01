@@ -24,7 +24,9 @@
         {"id": "best", "label": "Best"}
       ]}
     ],
-    "emptyState": "No stats available for player"
+    "emptyState": "No stats available for player",
+    "heading": "{format} career",
+    "played": {"id": "matches", "one": "{n} match", "other": "{n} matches"}
   },
   "roles": [
     {"id": "BAT", "label": "Batter", "short": "BAT"},

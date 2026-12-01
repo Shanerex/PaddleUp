@@ -23,3 +23,4 @@ next: open a PR; a human merges
 - 2026-11-30 verify: rx:qa pass (AC-1..AC-5, no blockers); review.md final; asked for bump.
 - 2026-11-30 verify: bump minor; human skipped /code-review on the branch; close started.
 - 2026-12-01 close: learning 2026-11-30-agnostic-script-reads-comments (decision written in build); quick.md and state.md trimmed to caps; rx-check done green.
+- 2026-12-01 verify: /code-review medium on PR #22: 8 findings fixed (pack heading and games-played wording, import errors for non-object career, non-text leaves, any-case prefix, spaces, played-only formats, edited-row stats, startup snapshot backfill).

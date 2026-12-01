@@ -42,11 +42,10 @@ public final class PlayerRowRules {
   public static final int CAREER_VALUE_MAX = 12;
 
   private static final int CAREER_PLAYED_MAX = 9999;
-  private static final Pattern CAREER_VALUE = Pattern.compile("[0-9A-Za-z.,*/+\\- ]+");
-  private static final Pattern CAREER_PLAYED = Pattern.compile("\\d{1,4}");
+  private static final Pattern CAREER_VALUE = Pattern.compile("[0-9A-Za-z.,*/+\\-]+");
 
-  /** The path part after the format that names games played. */
-  private static final String PLAYED = "matches";
+  /** A whole number; a JSON number such as {@code 41.0} arrives with its zero fraction. */
+  private static final Pattern CAREER_PLAYED = Pattern.compile("(\\d{1,4})(?:\\.0+)?");
 
   /** The outcome for one row: its errors, or the cleaned player when there are none. */
   public record Result(List<FieldError> errors, ValidPlayer player) {
@@ -120,7 +119,11 @@ public final class PlayerRowRules {
     if (careerStats == null) {
       cells.forEach(
           (path, value) ->
-              errors.add(error("career." + path, value, packName + " has no career stats.")));
+              errors.add(
+                  error(
+                      path.equals(PlayerInput.CAREER_NOT_OBJECT) ? "career" : "career." + path,
+                      value,
+                      packName + " has no career stats.")));
       return Map.of();
     }
     var played = new LinkedHashMap<String, Integer>();
@@ -130,6 +133,14 @@ public final class PlayerRowRules {
       String[] parts = path.split("\\.", -1);
       String column = "career." + path;
       String raw = cell.getValue();
+      if (path.equals(PlayerInput.CAREER_NOT_OBJECT)) {
+        errors.add(error("career", raw, "Must be an object of career stats by format."));
+        continue;
+      }
+      if (raw == null) {
+        errors.add(error(column, null, "Must be text or a number."));
+        continue;
+      }
       if (parts.length < 2 || parts.length > 3) {
         errors.add(error(column, raw, "Not a career column."));
         continue;
@@ -144,18 +155,18 @@ public final class PlayerRowRules {
         continue;
       }
       if (parts.length == 2) {
-        if (!PLAYED.equals(parts[1])) {
+        if (!careerStats.played().id().equals(parts[1])) {
           errors.add(error(column, raw, "Not a career column."));
         } else {
-          String text = raw == null ? "" : raw.trim();
-          if (!CAREER_PLAYED.matcher(text).matches()) {
+          var text = CAREER_PLAYED.matcher(raw.trim());
+          if (!text.matches()) {
             errors.add(
                 error(
                     column,
                     raw,
                     "Games played must be a whole number up to " + CAREER_PLAYED_MAX + "."));
           } else {
-            played.put(format, Integer.parseInt(text));
+            played.put(format, Integer.parseInt(text.group(1)));
           }
         }
         continue;
@@ -190,7 +201,7 @@ public final class PlayerRowRules {
                     + "."));
         continue;
       }
-      String text = raw == null ? "" : raw.trim();
+      String text = raw.trim();
       if (text.isEmpty()
           || text.length() > CAREER_VALUE_MAX
           || !CAREER_VALUE.matcher(text).matches()) {
@@ -208,6 +219,18 @@ public final class PlayerRowRules {
           .computeIfAbsent(group.id(), g -> new LinkedHashMap<>())
           .put(parts[2], text);
     }
+    // A card shows a format only for its values, so games played alone would never be seen.
+    played.forEach(
+        (format, games) -> {
+          if (!values.containsKey(format)) {
+            String column = "career." + format + "." + careerStats.played().id();
+            errors.add(
+                error(
+                    column,
+                    String.valueOf(games),
+                    "Needs at least one stat value for " + format + " as well."));
+          }
+        });
     var records = new LinkedHashMap<String, CareerRecordDto>();
     for (var format : careerStats.formats()) {
       var groups = new LinkedHashMap<String, Map<String, String>>();

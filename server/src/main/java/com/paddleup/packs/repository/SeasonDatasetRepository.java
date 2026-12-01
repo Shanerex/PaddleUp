@@ -326,6 +326,25 @@ public class SeasonDatasetRepository {
     return stats;
   }
 
+  /** The names of the given dataset players, in one query. An unknown id is not in the result. */
+  public Map<UUID, String> names(Collection<UUID> playerIds) {
+    var names = new HashMap<UUID, String>();
+    if (playerIds.isEmpty()) {
+      return names;
+    }
+    template.query(
+        con -> {
+          PreparedStatement ps =
+              con.prepareStatement("SELECT id, name FROM season_players WHERE id = ANY (?)");
+          ps.setArray(1, con.createArrayOf("uuid", playerIds.toArray()));
+          return ps;
+        },
+        rs -> {
+          names.put(rs.getObject("id", UUID.class), rs.getString("name"));
+        });
+    return names;
+  }
+
   /** The pack a dataset version belongs to. */
   public Optional<String> packId(UUID datasetId) {
     return jdbc.sql("SELECT pack_id FROM season_datasets WHERE id = ?")

@@ -99,6 +99,8 @@ describe("LotCard", () => {
           { id: "g2", label: "Second group", fields: [{ id: "a", label: "Ee" }, { id: "b", label: "Ff" }] },
         ],
         emptyState: "Nothing on file for this player",
+        heading: "Record in {format}",
+        played: { id: "games", one: "{n} game", other: "{n} games" },
       },
     } as unknown as Room["packLabels"];
     const four = ["a", "b", "c", "d"].map((id, i) => ({ id, value: ["1,412", "31.4", "139.8", "92*"][i] }));
@@ -108,7 +110,7 @@ describe("LotCard", () => {
       const both = stats({ groups: [{ id: "g1", values: four }, { id: "g2", values: [{ id: "a", value: "52" }, { id: "b", value: "8.21" }] }] });
       render(<LotCard lot={both} labels={withStats} config={config} />);
       const panel = within(screen.getByTestId("lot-stats"));
-      expect(screen.getByTestId("stats-title").textContent).toBe("Alpha career · 41 matches");
+      expect(screen.getByTestId("stats-title").textContent).toBe("Record in Alpha · 41 games");
       expect(panel.getByText("LOT 3")).toBeTruthy();
       expect(panel.getByText("First group")).toBeTruthy();
       expect(panel.getByText("Second group")).toBeTruthy();
@@ -129,7 +131,12 @@ describe("LotCard", () => {
 
     it("shows the fallback format the server chose, and leaves out the games when the data had none", () => {
       render(<LotCard lot={stats({ format: "f2", played: null, groups: [{ id: "g1", values: four }] })} labels={withStats} config={config} />);
-      expect(screen.getByTestId("stats-title").textContent).toBe("Beta career");
+      expect(screen.getByTestId("stats-title").textContent).toBe("Record in Beta");
+    });
+
+    it("takes the heading and the singular games line from the pack", () => {
+      render(<LotCard lot={stats({ played: 1, groups: [{ id: "g1", values: four }] })} labels={withStats} config={config} />);
+      expect(screen.getByTestId("stats-title").textContent).toBe("Record in Alpha · 1 game");
     });
 
     it("shows the pack's empty-state line and the LOT badge when the lot has no stats", () => {
@@ -146,7 +153,7 @@ describe("LotCard", () => {
 
     it("names no format, group or stat itself", () => {
       render(<LotCard lot={stats({ groups: [{ id: "g1", values: four }] })} labels={withStats} config={config} />);
-      expect(screen.getByTestId("lot-card").textContent).not.toMatch(/bat|bowl|wicket|cricket|ipl|t20|runs|wkts/i);
+      expect(screen.getByTestId("lot-card").textContent).not.toMatch(/bat|bowl|wicket|cricket|ipl|t20|runs|wkts|career|match/i);
     });
   });
 
