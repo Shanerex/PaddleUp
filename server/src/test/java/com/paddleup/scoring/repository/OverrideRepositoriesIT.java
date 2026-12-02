@@ -115,4 +115,43 @@ class OverrideRepositoriesIT extends AbstractPostgresIT {
     assertThat(rest.get(0).occurredAt()).isEqualTo(NOW.plusSeconds(2));
     assertThat(log.page(UUID.randomUUID(), 0, 10)).isEmpty();
   }
+
+  @Test
+  void playerSourcesSaysPerMatchWhetherTheProviderTheRoomOrBothHaveThePlayer() {
+    var fx = new ScoringFixtures(jdbc);
+    UUID room = fx.room();
+    UUID dataset = fx.dataset();
+    UUID season = fx.seasonPlayer(dataset);
+    UUID other = fx.seasonPlayer(dataset);
+    UUID pool = UUID.randomUUID();
+    for (String m : List.of("a", "b", "c", "d")) {
+      stats.upsertMatch(dataset, m, NOW, null);
+    }
+    stats.replaceProviderValues(
+        dataset,
+        "a",
+        List.of(new com.paddleup.scoring.model.ProviderValue(season, "s", "", BigDecimal.ONE)));
+    stats.replaceProviderValues(
+        dataset,
+        "b",
+        List.of(new com.paddleup.scoring.model.ProviderValue(season, "s", "", BigDecimal.ONE)));
+    stats.replaceProviderValues(
+        dataset,
+        "d",
+        List.of(new com.paddleup.scoring.model.ProviderValue(other, "s", "", BigDecimal.ONE)));
+    stats.upsertOverride(room, "b", value(pool, "s", "", "5"));
+    stats.upsertOverride(room, "c", value(pool, "s", "", "5"));
+    stats.upsertOverride(room, "d", value(UUID.randomUUID(), "s", "", "5"));
+
+    var sources = stats.playerSources(room, dataset, pool, season);
+
+    assertThat(sources.keySet()).containsExactly("a", "b", "c");
+    assertThat(sources.get("a"))
+        .isEqualTo(new com.paddleup.scoring.model.PlayerSource(true, false));
+    assertThat(sources.get("b")).isEqualTo(new com.paddleup.scoring.model.PlayerSource(true, true));
+    assertThat(sources.get("c"))
+        .isEqualTo(new com.paddleup.scoring.model.PlayerSource(false, true));
+    assertThat(stats.playerSources(room, dataset, pool, null).keySet()).containsExactly("b", "c");
+    assertThat(stats.playerSources(room, null, pool, season)).isEmpty();
+  }
 }

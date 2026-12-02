@@ -23,4 +23,14 @@ final class MatchChips {
     }
     return match.overridePlayers() > 0 ? PROVIDER_MANUAL : PROVIDER;
   }
+
+  /**
+   * The chip of one player in a match; null when neither the provider nor a manual value has it.
+   */
+  static String ofPlayer(boolean provider, boolean manual) {
+    if (!provider && !manual) {
+      return null;
+    }
+    return provider && manual ? PROVIDER_MANUAL : manual ? MANUAL : PROVIDER;
+  }
 }

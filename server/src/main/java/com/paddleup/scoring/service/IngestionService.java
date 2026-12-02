@@ -195,7 +195,7 @@ public class IngestionService {
       executor.submit(
           () -> runner.execute(new IngestionRunner.RunRequest(id, datasetId, trigger, matchIds)));
     } catch (RuntimeException e) {
-      // Not handed over (the executor is shutting down): end the run so it cannot block the dataset.
+      // The executor is shutting down: end the run so it cannot block the dataset.
       log.error("ingestion run {} could not be started: {}", id, e.getClass().getSimpleName());
       runs.finish(id, IngestRun.Outcome.FAILED, clock.instant(), List.of(), null);
       throw e;

@@ -4,12 +4,15 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.paddleup.scoring.dto.PointsLineDto;
 import com.paddleup.scoring.model.PointsRow;
+import com.paddleup.scoring.model.PointsTotal;
 import com.paddleup.scoring.util.Sql;
 import com.paddleup.scoring.util.StoredJson;
 import java.sql.Array;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -111,5 +114,41 @@ public class PointsRepository {
                     rs.getInt("rule_set_version"),
                     Sql.instant(rs, "computed_at")))
         .list();
+  }
+
+  /** Every stored total of the room, one per match and player, without rule lines. */
+  public List<PointsTotal> totalsByRoom(UUID roomId) {
+    return jdbc.sql(
+            "SELECT match_id, pool_player_id, total FROM scoring_points WHERE room_id = ?"
+                + " ORDER BY match_id, pool_player_id")
+        .params(roomId)
+        .query(
+            (rs, n) ->
+                new PointsTotal(
+                    rs.getString("match_id"),
+                    rs.getObject("pool_player_id", UUID.class),
+                    rs.getBigDecimal("total")))
+        .list();
+  }
+
+  /** One player's stored rows in the room by match id, with their rule lines. */
+  public Map<String, PointsRow> forPlayer(UUID roomId, UUID poolPlayerId) {
+    Map<String, PointsRow> rows = new LinkedHashMap<>();
+    jdbc.sql(
+            "SELECT * FROM scoring_points WHERE room_id = ? AND pool_player_id = ?"
+                + " ORDER BY match_id")
+        .params(roomId, poolPlayerId)
+        .query(
+            (rs, n) ->
+                rows.put(
+                    rs.getString("match_id"),
+                    new PointsRow(
+                        rs.getObject("pool_player_id", UUID.class),
+                        rs.getBigDecimal("total"),
+                        json.read(rs.getString("lines"), LINES),
+                        rs.getInt("rule_set_version"),
+                        Sql.instant(rs, "computed_at"))))
+        .list();
+    return rows;
   }
 }

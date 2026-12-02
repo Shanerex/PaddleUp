@@ -17,6 +17,7 @@ vi.mock("../../../../api/client", async (importOriginal) => ({
   getMembers: vi.fn(),
   getPool: vi.fn(),
   getAuction: vi.fn(),
+  getPlayerSeason: vi.fn().mockRejectedValue(new Error("no season points in this test")),
   getTicket: vi.fn(),
 }));
 // The real live feed runs; only the socket is a fake the test drives.
@@ -31,7 +32,7 @@ vi.mock("../../../../auction/live", async (importOriginal) => ({
   },
 }));
 
-import { getAuction, getMembers, getPool, getRoom, getTicket, type AuctionState, type Member, type Pool, type Room } from "../../../../api/client";
+import { getAuction, getMembers, getPlayerSeason, getPool, getRoom, getTicket, type AuctionState, type Member, type Pool, type Room } from "../../../../api/client";
 import { startText } from "./squad-panel";
 import { FALLBACK_MS, SquadsView } from "./squads-view";
 
@@ -417,5 +418,45 @@ describe("SquadsView before the first hammer and offline", () => {
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.queryByTestId("squads-offline")).toBeNull());
     expect(screen.getAllByTestId("squad-player")).toHaveLength(3);
+  });
+});
+
+describe("SquadsView season points", () => {
+  it("adds the SEASON PTS tile and each player's PTS, which add up, and links the row to the player's matches", async () => {
+    setup();
+    vi.mocked(getPlayerSeason).mockResolvedValue([
+      { poolPlayerId: "p1", total: 12.5, matches: 2 },
+      { poolPlayerId: "p2", total: 30, matches: 3 },
+      { poolPlayerId: "p3", total: 99, matches: 1 },
+    ]);
+    render(<SquadsView roomId="room-1" />);
+
+    expect((await screen.findByTestId("squad-season-points")).textContent).toBe("42.5");
+    const rows = screen.getAllByTestId("squad-player");
+    expect(rows.map((r) => within(r).getByTestId("squad-player-points").textContent)).toEqual(["12.5", "30"]);
+    expect(rows.map((r) => r.getAttribute("href"))).toEqual(["/rooms/room-1/players/p1", "/rooms/room-1/players/p2"]);
+  });
+
+  it("shows 0 for a player with no stored points and leaves the tile out when the read failed", async () => {
+    setup();
+    vi.mocked(getPlayerSeason).mockResolvedValue([]);
+    const { unmount } = render(<SquadsView roomId="room-1" />);
+
+    expect((await screen.findByTestId("squad-season-points")).textContent).toBe("0");
+    expect(screen.getAllByTestId("squad-player-points").map((n) => n.textContent)).toEqual(["0", "0"]);
+    unmount();
+
+    vi.mocked(getPlayerSeason).mockRejectedValue(new Error("down"));
+    render(<SquadsView roomId="room-1" />);
+    await screen.findByTestId("squad-panel");
+    expect(screen.queryByTestId("squad-season-points")).toBeNull();
+    expect(screen.getAllByTestId("squad-player")[0].getAttribute("href")).toBeNull();
+  });
+
+  it("opens on the franchise named in the link", async () => {
+    setup();
+    render(<SquadsView roomId="room-1" initialFranchise="fb" />);
+
+    expect((await screen.findByTestId("squad-panel")).getAttribute("data-franchise")).toBe("fb");
   });
 });

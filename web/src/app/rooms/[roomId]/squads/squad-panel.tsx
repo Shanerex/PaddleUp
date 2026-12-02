@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { RoomConfig } from "../../../../api/client";
 import type { FranchiseSquad, SquadPlayer } from "../../../../auction/squads";
+import { formatPoints } from "../../../../rooms/leaderboard";
 import { formatMoney } from "../../../../rooms/money";
 import { Monogram } from "../../../../ui/kit";
 import s from "./squads.module.css";
@@ -32,8 +34,13 @@ export function pillText(phase: SquadPhase, startsAt: string | null): string {
   return phase === "scheduled" && startsAt ? `AUCTION ${startShort(startsAt)}` : "NOT SCHEDULED";
 }
 
+/** Season points per pool player id, and the room they link into (the page variant only). */
+export type SquadSeason = { roomId: string; points: ReadonlyMap<string, number> };
+
 type Common = {
   squad: FranchiseSquad;
+  /** Adds the SEASON PTS tile, each player's PTS and the link to their matches. */
+  season?: SquadSeason;
   who: SquadWho;
   config: RoomConfig;
   phase: SquadPhase;
@@ -84,8 +91,9 @@ function Money({ n, config }: { n: number; config: RoomConfig }) {
   return <>{formatMoney(n, config)}</>;
 }
 
-function PageBody({ squad, who, config, phase, startsAt, firstHammer }: Common) {
+function PageBody({ squad, who, config, phase, startsAt, firstHammer, season }: Common) {
   const live = phase === "live";
+  const seasonTotal = season ? squad.groups.reduce((sum, g) => g.players.reduce((n, p) => n + (season.points.get(p.playerId) ?? 0), sum), 0) : 0;
   const empty = squad.empty;
   return (
     <div className={s.panel} data-testid="squad-panel" data-franchise={squad.franchiseId}>
@@ -130,6 +138,14 @@ function PageBody({ squad, who, config, phase, startsAt, firstHammer }: Common) 
               </span>
             </span>
           </div>
+          {season && (
+            <div className={s.tile}>
+              <span className={s.tileLabel}>SEASON PTS</span>
+              <span className={`${s.tileValue} num`} data-testid="squad-season-points">
+                {formatPoints(seasonTotal)}
+              </span>
+            </div>
+          )}
           {squad.restricted.map((c) => (
             <div className={s.tile} key={c.id}>
               <span className={s.tileLabel}>{c.label.toUpperCase()}</span>
@@ -185,10 +201,13 @@ function PageBody({ squad, who, config, phase, startsAt, firstHammer }: Common) 
               <span className={s.groupRole} style={roleStyle(g.slot)} title={g.label}>
                 {g.short}
               </span>
-              <span className={s.groupPaid}>PAID</span>
+              <span className={s.groupCols}>
+                <span className={s.groupPaid}>PAID</span>
+                {season && <span className={`${s.groupPaid} ${s.ptsCol}`}>PTS</span>}
+              </span>
             </div>
             {g.players.map((p) => (
-              <PlayerRow key={`${p.lot}-${p.playerId}`} p={p} config={config} />
+              <PlayerRow key={`${p.lot}-${p.playerId}`} p={p} config={config} season={season} />
             ))}
           </section>
         ))}
@@ -197,9 +216,9 @@ function PageBody({ squad, who, config, phase, startsAt, firstHammer }: Common) 
   );
 }
 
-function PlayerRow({ p, config }: { p: SquadPlayer; config: RoomConfig }) {
-  return (
-    <div className={`${s.row} ${p.justBought ? s.rowNew : ""}`} data-testid="squad-player">
+function PlayerRow({ p, config, season }: { p: SquadPlayer; config: RoomConfig; season?: SquadSeason }) {
+  const body = (
+    <>
       <div className={s.rowText}>
         <span className={s.rowName}>
           {p.name}
@@ -214,6 +233,21 @@ function PlayerRow({ p, config }: { p: SquadPlayer; config: RoomConfig }) {
       <span className={`${s.rowPrice} num`}>
         <Money n={p.price} config={config} />
       </span>
+      {season && (
+        <span className={`${s.rowPts} num`} data-testid="squad-player-points">
+          {formatPoints(season.points.get(p.playerId) ?? 0)}
+        </span>
+      )}
+    </>
+  );
+  const cls = `${s.row} ${p.justBought ? s.rowNew : ""}`;
+  return season ? (
+    <Link href={`/rooms/${season.roomId}/players/${encodeURIComponent(p.playerId)}`} className={`${cls} ${s.rowLink}`} data-testid="squad-player">
+      {body}
+    </Link>
+  ) : (
+    <div className={cls} data-testid="squad-player">
+      {body}
     </div>
   );
 }

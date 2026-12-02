@@ -564,6 +564,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/scoring/standings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["standings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{roomId}/scoring/rules/log": {
         parameters: {
             query?: never;
@@ -572,6 +588,86 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ruleLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/scoring/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["results"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/scoring/results/{matchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["result"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/scoring/results/{matchId}/players/{poolPlayerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["breakdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/scoring/players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["players"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/scoring/players/{poolPlayerId}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["playerMatches"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1587,6 +1683,26 @@ export interface components {
             chip?: string | null;
             total?: number | null;
         };
+        StandingRowDto: {
+            /** Format: uuid */
+            franchiseId: string;
+            name: string;
+            shortName: string;
+            colour: string;
+            /** Format: int32 */
+            rank: number;
+            total: number;
+            last: number;
+            trend: number[];
+            /** Format: int32 */
+            movement?: number | null;
+            mine: boolean;
+        };
+        StandingsDto: {
+            /** Format: int32 */
+            matchesScored: number;
+            rows: components["schemas"]["StandingRowDto"][];
+        };
         RuleDiffDto: {
             added: string[];
             removed: string[];
@@ -1606,6 +1722,84 @@ export interface components {
             before: components["schemas"]["RuleSetDto"];
             after: components["schemas"]["RuleSetDto"];
             diff: components["schemas"]["RuleDiffDto"];
+        };
+        MatchRefDto: {
+            matchId: string;
+            /** Format: int32 */
+            n: number;
+            label?: string | null;
+            /** Format: date-time */
+            startsAt: string;
+            chip: string;
+        };
+        ScoredMatchDto: {
+            match: components["schemas"]["MatchRefDto"];
+            myPoints?: number | null;
+            /** Format: int32 */
+            myRank?: number | null;
+        };
+        MatchFranchiseDto: {
+            /** Format: uuid */
+            franchiseId: string;
+            name: string;
+            shortName: string;
+            colour: string;
+            /** Format: int32 */
+            rank: number;
+            points: number;
+            /** Format: int32 */
+            scorers: number;
+            mine: boolean;
+        };
+        MatchPlayerPointsDto: {
+            /** Format: uuid */
+            poolPlayerId: string;
+            name: string;
+            role: string;
+            points: number;
+        };
+        MatchViewDto: {
+            match: components["schemas"]["MatchRefDto"];
+            franchises: components["schemas"]["MatchFranchiseDto"][];
+            mine: components["schemas"]["MatchPlayerPointsDto"][];
+        };
+        BreakdownDto: {
+            match: components["schemas"]["MatchRefDto"];
+            player: components["schemas"]["PlayerRefDto"];
+            owner?: components["schemas"]["OwnerDto"];
+            total?: number | null;
+            lines: components["schemas"]["PointsLineDto"][];
+            chip?: string | null;
+        };
+        PlayerRefDto: {
+            /** Format: uuid */
+            poolPlayerId: string;
+            name: string;
+            role: string;
+        };
+        PointsLineDto: {
+            ruleId: string;
+            label: string;
+            points: number;
+        };
+        PlayerSeasonDto: {
+            /** Format: uuid */
+            poolPlayerId: string;
+            total: number;
+            /** Format: int32 */
+            matches: number;
+        };
+        PlayerMatchRowDto: {
+            match: components["schemas"]["MatchRefDto"];
+            points: number;
+            /** @description PROVIDER, MANUAL or PROVIDER_MANUAL; null when no source is recorded */
+            chip?: string | null;
+        };
+        PlayerMatchesDto: {
+            player: components["schemas"]["PlayerRefDto"];
+            owner?: components["schemas"]["OwnerDto"];
+            seasonTotal: number;
+            rows: components["schemas"]["PlayerMatchRowDto"][];
         };
         OverrideLogEntryDto: {
             /** Format: int64 */
@@ -1636,11 +1830,6 @@ export interface components {
              * @description The rule set version the points came from
              */
             ruleSetVersion: number;
-        };
-        PointsLineDto: {
-            ruleId: string;
-            label: string;
-            points: number;
         };
         AuctionEventDto: {
             /** Format: int64 */
@@ -2870,6 +3059,28 @@ export interface operations {
             };
         };
     };
+    standings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StandingsDto"];
+                };
+            };
+        };
+    };
     ruleLog: {
         parameters: {
             query?: never;
@@ -2888,6 +3099,120 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RuleLogEntryDto"][];
+                };
+            };
+        };
+    };
+    results: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScoredMatchDto"][];
+                };
+            };
+        };
+    };
+    result: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+                matchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MatchViewDto"];
+                };
+            };
+        };
+    };
+    breakdown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+                matchId: string;
+                poolPlayerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BreakdownDto"];
+                };
+            };
+        };
+    };
+    players: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlayerSeasonDto"][];
+                };
+            };
+        };
+    };
+    playerMatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+                poolPlayerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlayerMatchesDto"];
                 };
             };
         };

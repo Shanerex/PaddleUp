@@ -49,6 +49,19 @@ export type SheetField = components["schemas"]["SheetFieldDto"];
 export type SheetFieldError = { stat: string; eventType: string; min?: number | null; max?: number | null; reason: string };
 export type SheetResult = components["schemas"]["SheetResultDto"];
 export type StatOwner = components["schemas"]["OwnerDto"];
+export type Standings = components["schemas"]["StandingsDto"];
+export type StandingRow = components["schemas"]["StandingRowDto"];
+export type ScoredMatch = components["schemas"]["ScoredMatchDto"];
+export type MatchRef = components["schemas"]["MatchRefDto"];
+export type MatchView = components["schemas"]["MatchViewDto"];
+export type MatchFranchise = components["schemas"]["MatchFranchiseDto"];
+export type MatchPlayerPoints = components["schemas"]["MatchPlayerPointsDto"];
+export type PlayerSeason = components["schemas"]["PlayerSeasonDto"];
+export type PlayerRef = components["schemas"]["PlayerRefDto"];
+export type PlayerMatches = components["schemas"]["PlayerMatchesDto"];
+export type PlayerMatchRow = components["schemas"]["PlayerMatchRowDto"];
+export type Breakdown = components["schemas"]["BreakdownDto"];
+export type PointsLine = components["schemas"]["PointsLineDto"];
 /** What a Commissioner control can be: the server's action names. */
 export type ControlAction =
   | "pause"
@@ -382,4 +395,36 @@ export async function clearStatFields(
   fields: { stat: string; eventType: string }[],
 ): Promise<SheetResult> {
   return (await send("POST", `${statPlayer(id, matchId, playerId)}/clear`, { fields })).json();
+}
+
+const scoring = (id: string) => `${room(id)}/scoring`;
+
+/** Every franchise ranked by season total, with last, trend and movement. Any member reads. */
+export async function getStandings(id: string): Promise<Standings> {
+  return (await request(`${scoring(id)}/standings`)).json();
+}
+
+/** The scored matches, newest first, with the caller's points and rank in each. */
+export async function getResults(id: string): Promise<ScoredMatch[]> {
+  return (await request(`${scoring(id)}/results`)).json();
+}
+
+/** One match: every franchise's points best first, and the caller's players. 404 `unknown_match`. */
+export async function getResult(id: string, matchId: string): Promise<MatchView> {
+  return (await request(`${scoring(id)}/results/${encodeURIComponent(matchId)}`)).json();
+}
+
+/** Season points of every player with a stored row (the squad screen's PTS). */
+export async function getPlayerSeason(id: string): Promise<PlayerSeason[]> {
+  return (await request(`${scoring(id)}/players`)).json();
+}
+
+/** One player's scored matches, newest first, with the season total. 404 `unknown_player`. */
+export async function getPlayerMatches(id: string, playerId: string): Promise<PlayerMatches> {
+  return (await request(`${scoring(id)}/players/${encodeURIComponent(playerId)}/matches`)).json();
+}
+
+/** One player in one match, rule line by rule line. `total` is null when no points are stored. */
+export async function getBreakdown(id: string, matchId: string, playerId: string): Promise<Breakdown> {
+  return (await request(`${scoring(id)}/results/${encodeURIComponent(matchId)}/players/${encodeURIComponent(playerId)}`)).json();
 }

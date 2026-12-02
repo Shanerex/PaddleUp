@@ -3,12 +3,15 @@ package com.paddleup.scoring.repository;
 import com.paddleup.scoring.model.FieldKey;
 import com.paddleup.scoring.model.MatchSummary;
 import com.paddleup.scoring.model.OverrideValue;
+import com.paddleup.scoring.model.PlayerSource;
 import com.paddleup.scoring.model.ProviderValue;
 import com.paddleup.scoring.util.Sql;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
@@ -228,5 +231,41 @@ public class MatchStatsRepository {
         .params(roomId, datasetId)
         .query(String.class)
         .list();
+  }
+
+  /**
+   * For each dataset match where the player has a provider row or a manual value of this room, who
+   * supplied it, in one query. {@code sourcePlayerId} is null for a hand-added player, which never
+   * has provider rows.
+   */
+  public Map<String, PlayerSource> playerSources(
+      UUID roomId, UUID datasetId, UUID poolPlayerId, UUID sourcePlayerId) {
+    Map<String, PlayerSource> out = new LinkedHashMap<>();
+    if (datasetId == null) {
+      return out;
+    }
+    jdbc.sql(
+            """
+            SELECT match_id, provider, manual FROM (
+              SELECT m.match_id,
+                     EXISTS (SELECT 1 FROM scoring_stat_values v
+                              WHERE v.dataset_id = m.dataset_id AND v.match_id = m.match_id
+                                AND v.season_player_id = ?::uuid) AS provider,
+                     EXISTS (SELECT 1 FROM scoring_stat_overrides o
+                              WHERE o.room_id = ? AND o.match_id = m.match_id
+                                AND o.pool_player_id = ?) AS manual
+                FROM scoring_matches m
+               WHERE m.dataset_id = ?) s
+            WHERE provider OR manual
+            ORDER BY match_id
+            """)
+        .params(sourcePlayerId, roomId, poolPlayerId, datasetId)
+        .query(
+            (rs, n) ->
+                out.put(
+                    rs.getString("match_id"),
+                    new PlayerSource(rs.getBoolean("provider"), rs.getBoolean("manual"))))
+        .list();
+    return out;
   }
 }

@@ -252,10 +252,7 @@ public class ManualStatsService {
     for (ScoringPlayerDto p : pool) {
       boolean provider = p.sourcePlayerId() != null && withProvider.contains(p.sourcePlayerId());
       boolean manual = withManual.contains(p.poolPlayerId());
-      String chip =
-          !provider && !manual
-              ? null
-              : provider && manual ? "PROVIDER_MANUAL" : manual ? "MANUAL" : "PROVIDER";
+      String chip = MatchChips.ofPlayer(provider, manual);
       var row =
           new StatMatchPlayerDto(
               p.poolPlayerId(),
