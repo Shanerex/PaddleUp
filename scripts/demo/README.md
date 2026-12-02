@@ -19,6 +19,11 @@ You play as `cara@paddleup.test` (also an app admin, so `/admin/import` works).
 | Sunday Smashers | auction ended | squads, stat entry, points for 3 matches (one manual override) |
 | Demo Cup | scheduled | the live simulation: you vs Alex, Bea, Chen, Dev and Esha |
 
+Career stats: the season file also carries `career.<format>.<group>.<field>` columns for a few
+players, so the lot card shows every state: Virat Kohli and Rashid Khan (IPL, Rashid with both
+groups), Jasprit Bumrah (bowling only), Hardik Pandya (no IPL record, so T20I shows), Jos Buttler
+(T20 only) and Pat Cummins. Every other player shows the "no stats" line. Figures are illustrative.
+
 Bot styles: Alex splurger, Bea shrewd, Chen balanced, Dev star hunter, Esha depth. Options:
 `--start-in <sec>`, `--no-start`, `--human <email>` (leave a seat to a second browser window, for
 example `--human alex@paddleup.test` and sign Alex in from a private window).

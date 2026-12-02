@@ -175,25 +175,111 @@
   box-shadow: var(--shadow);
 }
 
-.photo {
-  position: relative;
-  height: 180px;
+/* Career stats panel (Auction A Spotlight, lot-stats): replaces the player photo, below the name. */
+.statsPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
   border-radius: 20px;
-  background-color: var(--surface-2);
-  background-size: cover;
-  background-position: center;
+  background: var(--surface-2);
 }
 
-.lotTag {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
+.statsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.statsTitle {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--ink-2);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.statsPlayed {
+  font-family: var(--font-num);
+  font-weight: 500;
+}
+
+.lotBadge {
+  flex-shrink: 0;
   padding: 4px 8px;
   border-radius: 8px;
   background: var(--surface);
   font-family: var(--font-num);
   font-size: 12px;
   font-weight: 500;
+}
+
+.statGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.statGroupLabel {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+  text-transform: uppercase;
+}
+
+.statCells {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.statCell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.statKey {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--ink-2);
+  text-transform: uppercase;
+}
+
+.statVal {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.statsEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 88px;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.statsEmptyIcon {
+  color: var(--ink-3);
+}
+
+.statsEmptyText {
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .chips {

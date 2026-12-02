@@ -18,6 +18,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -25,15 +26,17 @@ import java.util.Map;
 /**
  * Reads a season dataset file into raw rows without judging them. A CSV has the header {@code
  * name,country,role,tags,base_price,set,provider_id} (tags separated by {@code ;}); a JSON file is
- * {@code {"players":[...]}} with the same keys and tags as an array. Both give the same rows. It
- * has its own Jackson readers, so the app-wide request limit does not apply, with limits of its
- * own.
+ * {@code {"players":[...]}} with the same keys and tags as an array. Optional career stats are CSV
+ * columns {@code career.<format>.matches} and {@code career.<format>.<group>.<field>}, or a JSON
+ * {@code career} object nested the same way. Both give the same rows. It has its own Jackson
+ * readers, so the app-wide request limit does not apply, with limits of its own.
  */
 public final class DatasetFileReader {
 
   public static final int MAX_BYTES = 1024 * 1024;
   public static final int MAX_ROWS = 2000;
 
+  private static final String CAREER_PREFIX = "career.";
   private static final int JSON_DEPTH_MAX = 8;
   private static final int JSON_STRING_MAX = 10_000;
   private static final List<String> REQUIRED_COLUMNS =
@@ -151,7 +154,26 @@ public final class DatasetFileReader {
         splitTags(record.get("tags")),
         record.get("base_price"),
         record.get("set"),
-        blankToNull(record.get("provider_id")));
+        blankToNull(record.get("provider_id")),
+        csvCareer(record));
+  }
+
+  /**
+   * Cells of the optional {@code career.<format>.<...>} columns, the prefix matched in any case so
+   * a {@code Career.} header is judged rather than dropped; blank cells are left out.
+   */
+  private static Map<String, String> csvCareer(Map<String, String> record) {
+    var career = new LinkedHashMap<String, String>();
+    record.forEach(
+        (column, value) -> {
+          if (column != null
+              && column.regionMatches(true, 0, CAREER_PREFIX, 0, CAREER_PREFIX.length())
+              && value != null
+              && !value.isBlank()) {
+            career.put(column.substring(CAREER_PREFIX.length()), value);
+          }
+        });
+    return career;
   }
 
   private static List<RawRow> json(String text) {
@@ -194,7 +216,45 @@ public final class DatasetFileReader {
         tags(player.get("tags")),
         scalar(player.get("base_price")),
         scalar(player.get("set")),
-        blankToNull(scalar(player.get("provider_id"))));
+        blankToNull(scalar(player.get("provider_id"))),
+        jsonCareer(player.get("career")));
+  }
+
+  /**
+   * The leaves of the optional {@code career} object by dotted path; nulls and blank text are left
+   * out. Text and numbers keep their text; any other leaf (a boolean or an array) has a null value,
+   * and a {@code career} that is not an object is kept whole under {@link
+   * PlayerInput#CAREER_NOT_OBJECT}, so the rules report both instead of dropping them.
+   */
+  private static Map<String, String> jsonCareer(JsonNode node) {
+    var career = new LinkedHashMap<String, String>();
+    if (node == null || node.isNull()) {
+      return career;
+    }
+    if (!node.isObject()) {
+      career.put(PlayerInput.CAREER_NOT_OBJECT, node.toString());
+      return career;
+    }
+    flatten("", node, career);
+    return career;
+  }
+
+  private static void flatten(String prefix, JsonNode node, Map<String, String> out) {
+    node.fields()
+        .forEachRemaining(
+            e -> {
+              String path = prefix.isEmpty() ? e.getKey() : prefix + "." + e.getKey();
+              JsonNode value = e.getValue();
+              if (value.isObject()) {
+                flatten(path, value, out);
+              } else if (value.isTextual() || value.isNumber()) {
+                if (!value.asText().isBlank()) {
+                  out.put(path, value.asText());
+                }
+              } else if (!value.isNull()) {
+                out.put(path, null);
+              }
+            });
   }
 
   private static String scalar(JsonNode node) {

@@ -67,16 +67,94 @@ describe("LotCard", () => {
     expect(screen.getByTestId("lot-card").textContent).not.toMatch(/bat|bowl|wicket|cricket|overseas|₹|cr\b/i);
   });
 
-  it("leaves no gap when the photo and last-season points are missing, and shows them when present", () => {
+  it("has no photo slot, and leaves no gap when last-season points are missing", () => {
     const { container, rerender } = render(<LotCard lot={lot} labels={labels} config={config} />);
     expect(container.querySelector('[role="img"]')).toBeNull();
     expect(screen.queryByText("LAST SEASON")).toBeNull();
     expect(screen.getAllByText("BASE")).toHaveLength(1);
 
-    rerender(<LotCard lot={lot} labels={labels} config={config} photoUrl="/p.png" lastSeasonPoints={410} />);
-    expect(container.querySelector('[role="img"]')).not.toBeNull();
+    rerender(<LotCard lot={lot} labels={labels} config={config} lastSeasonPoints={410} />);
     expect(screen.getByText("410 pts")).toBeTruthy();
-    expect(screen.getByText("LOT 3")).toBeTruthy();
+  });
+
+  describe("career stats panel", () => {
+    const withStats = {
+      ...labels,
+      careerStats: {
+        formats: [
+          { id: "f1", label: "Alpha" },
+          { id: "f2", label: "Beta" },
+        ],
+        groups: [
+          {
+            id: "g1",
+            label: "First group",
+            fields: [
+              { id: "a", label: "Aa" },
+              { id: "b", label: "Bb" },
+              { id: "c", label: "Cc" },
+              { id: "d", label: "Dd" },
+            ],
+          },
+          { id: "g2", label: "Second group", fields: [{ id: "a", label: "Ee" }, { id: "b", label: "Ff" }] },
+        ],
+        emptyState: "Nothing on file for this player",
+        heading: "Record in {format}",
+        played: { id: "games", one: "{n} game", other: "{n} games" },
+      },
+    } as unknown as Room["packLabels"];
+    const four = ["a", "b", "c", "d"].map((id, i) => ({ id, value: ["1,412", "31.4", "139.8", "92*"][i] }));
+    const stats = (over: object) => ({ ...lot, stats: { format: "f1", played: 41, groups: [], ...over } });
+
+    it("shows the format title with games played, the LOT badge and both groups as four-cell rows", () => {
+      const both = stats({ groups: [{ id: "g1", values: four }, { id: "g2", values: [{ id: "a", value: "52" }, { id: "b", value: "8.21" }] }] });
+      render(<LotCard lot={both} labels={withStats} config={config} />);
+      const panel = within(screen.getByTestId("lot-stats"));
+      expect(screen.getByTestId("stats-title").textContent).toBe("Record in Alpha · 41 games");
+      expect(panel.getByText("LOT 3")).toBeTruthy();
+      expect(panel.getByText("First group")).toBeTruthy();
+      expect(panel.getByText("Second group")).toBeTruthy();
+      const first = within(screen.getByTestId("stat-group-g1"));
+      expect(first.getByText("Aa")).toBeTruthy();
+      expect(first.getByText("1,412")).toBeTruthy();
+      expect(first.getByText("92*")).toBeTruthy();
+      // Labels come from the pack per group: the same field id reads differently in each group.
+      expect(within(screen.getByTestId("stat-group-g2")).getByText("Ee")).toBeTruthy();
+      expect(panel.queryByTestId("stats-empty")).toBeNull();
+    });
+
+    it("renders only the group the server sent when the other had no values", () => {
+      render(<LotCard lot={stats({ groups: [{ id: "g1", values: four }] })} labels={withStats} config={config} />);
+      expect(screen.getByTestId("stat-group-g1")).toBeTruthy();
+      expect(screen.queryByTestId("stat-group-g2")).toBeNull();
+    });
+
+    it("shows the fallback format the server chose, and leaves out the games when the data had none", () => {
+      render(<LotCard lot={stats({ format: "f2", played: null, groups: [{ id: "g1", values: four }] })} labels={withStats} config={config} />);
+      expect(screen.getByTestId("stats-title").textContent).toBe("Record in Beta");
+    });
+
+    it("takes the heading and the singular games line from the pack", () => {
+      render(<LotCard lot={stats({ played: 1, groups: [{ id: "g1", values: four }] })} labels={withStats} config={config} />);
+      expect(screen.getByTestId("stats-title").textContent).toBe("Record in Alpha · 1 game");
+    });
+
+    it("shows the pack's empty-state line and the LOT badge when the lot has no stats", () => {
+      render(<LotCard lot={lot} labels={withStats} config={config} />);
+      expect(screen.getByTestId("stats-empty").textContent).toBe("query_statsNothing on file for this player");
+      expect(screen.queryByTestId("stats-title")).toBeNull();
+      expect(within(screen.getByTestId("lot-stats")).getByText("LOT 3")).toBeTruthy();
+    });
+
+    it("shows no panel when the pack declares no career stats", () => {
+      render(<LotCard lot={stats({ groups: [{ id: "g1", values: four }] })} labels={labels} config={config} />);
+      expect(screen.queryByTestId("lot-stats")).toBeNull();
+    });
+
+    it("names no format, group or stat itself", () => {
+      render(<LotCard lot={stats({ groups: [{ id: "g1", values: four }] })} labels={withStats} config={config} />);
+      expect(screen.getByTestId("lot-card").textContent).not.toMatch(/bat|bowl|wicket|cricket|ipl|t20|runs|wkts|career|match/i);
+    });
   });
 
   it("stamps SOLD with the buyer and amount, and UNSOLD with the note", () => {

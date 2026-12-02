@@ -153,4 +153,30 @@ class AuctionRepositoriesIT extends AbstractPostgresIT {
 
     assertThat(lots.byRoom(room)).containsExactly(lot);
   }
+
+  @Test
+  void aLotsPickedCareerStatsRoundTrip() {
+    UUID by = user();
+    UUID room = room(by);
+    var stats =
+        new com.paddleup.packs.dto.PickedStatsDto(
+            "f1",
+            41,
+            List.of(
+                new com.paddleup.packs.dto.PickedGroupDto(
+                    "g1",
+                    List.of(
+                        new com.paddleup.packs.dto.PickedValueDto("a", "1,412"),
+                        new com.paddleup.packs.dto.PickedValueDto("b", "9.6")))));
+    Lot withStats =
+        new Lot(1, UUID.randomUUID(), "Ann", "Chile", "r1", List.of("a"), "S", 0, 20, stats);
+    Lot without = new Lot(2, UUID.randomUUID(), "Bo", "Chile", "r1", List.of(), "S", 1, 20);
+    lots.insertAll(room, List.of(withStats, without));
+
+    var read = lots.byRoom(room);
+
+    assertThat(read).containsExactly(withStats, without);
+    assertThat(read.get(0).stats().groups().get(0).values()).hasSize(2);
+    assertThat(read.get(1).stats()).isNull();
+  }
 }

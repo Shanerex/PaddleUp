@@ -1,8 +1,14 @@
 package com.paddleup.rooms.service;
 
 import com.paddleup.accounts.dto.UserId;
+import com.paddleup.packs.dto.CareerRecordDto;
+import com.paddleup.packs.dto.CareerStatsBlockDto;
+import com.paddleup.packs.dto.PickedStatsDto;
 import com.paddleup.packs.dto.RestrictedCategoryDto;
+import com.paddleup.packs.service.CareerStatsPicker;
+import com.paddleup.packs.service.SeasonDatasetService;
 import com.paddleup.rooms.dto.AuctionInputsDto;
+import com.paddleup.rooms.dto.PoolOrigin;
 import com.paddleup.rooms.dto.RoomAccessDto;
 import com.paddleup.rooms.dto.RoomState;
 import com.paddleup.rooms.exception.RoomNotFoundException;
@@ -15,7 +21,10 @@ import com.paddleup.rooms.repository.RoomPoolRepository;
 import com.paddleup.rooms.repository.RoomRepository;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -34,18 +43,21 @@ public class AuctionRoomPort {
   private final FranchiseRepository franchises;
   private final RoomPoolRepository pools;
   private final RoomLifecycle lifecycle;
+  private final SeasonDatasetService datasets;
 
   AuctionRoomPort(
       MembershipGuard guard,
       RoomRepository rooms,
       FranchiseRepository franchises,
       RoomPoolRepository pools,
-      RoomLifecycle lifecycle) {
+      RoomLifecycle lifecycle,
+      SeasonDatasetService datasets) {
     this.guard = guard;
     this.rooms = rooms;
     this.franchises = franchises;
     this.pools = pools;
     this.lifecycle = lifecycle;
+    this.datasets = datasets;
   }
 
   /**
@@ -103,6 +115,7 @@ public class AuctionRoomPort {
     List<PoolPlayer> players = new ArrayList<>(pools.players(roomId));
     // Stable sort: players already come ordered by position, then id, within a set.
     players.sort(Comparator.comparingInt(p -> setIndex(setOrder, p.set())));
+    Map<UUID, PickedStatsDto> stats = careerStats(room, players);
     return new AuctionInputsDto(
         room.config(),
         franchises.findByRoom(roomId).stream()
@@ -120,9 +133,46 @@ public class AuctionRoomPort {
                         List.copyOf(p.tags()),
                         p.basePrice(),
                         p.set(),
-                        p.position()))
+                        p.position(),
+                        stats.get(p.id())))
             .toList(),
         quotas(room));
+  }
+
+  /**
+   * The career stats each pool player's card shows, chosen by the pack's priority list from the
+   * room's snapshot. A player added by hand has no source player and so none; an edited player
+   * keeps the stats of the player it came from only while it keeps that player's name, so a row
+   * edited into someone else shows none. Nothing is read when the pack has no career stats.
+   */
+  private Map<UUID, PickedStatsDto> careerStats(Room room, List<PoolPlayer> players) {
+    CareerStatsBlockDto block = room.packSnapshot().careerStats();
+    if (block == null) {
+      return Map.of();
+    }
+    List<UUID> sources =
+        players.stream().map(PoolPlayer::sourcePlayerId).filter(Objects::nonNull).toList();
+    Map<UUID, Map<String, CareerRecordDto>> held = datasets.careerStats(sources);
+    List<UUID> edited =
+        players.stream()
+            .filter(p -> p.sourcePlayerId() != null && p.origin() == PoolOrigin.EDITED)
+            .map(PoolPlayer::sourcePlayerId)
+            .toList();
+    Map<UUID, String> sourceNames = datasets.names(edited);
+    Map<UUID, PickedStatsDto> picked = new HashMap<>();
+    for (PoolPlayer p : players) {
+      if (p.sourcePlayerId() != null
+          && (p.origin() != PoolOrigin.EDITED
+              || sameName(p.name(), sourceNames.get(p.sourcePlayerId())))) {
+        CareerStatsPicker.pick(block, held.get(p.sourcePlayerId()))
+            .ifPresent(stats -> picked.put(p.id(), stats));
+      }
+    }
+    return picked;
+  }
+
+  private static boolean sameName(String name, String source) {
+    return source != null && name != null && name.strip().equalsIgnoreCase(source.strip());
   }
 
   /**

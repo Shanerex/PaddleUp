@@ -133,6 +133,7 @@ public class PackParser {
     }
 
     var display = readDisplay(root, file, packId, violations);
+    var careerStats = CareerStatsParser.read(root, file, packId, violations);
 
     var pack =
         new PackDto(
@@ -149,7 +150,8 @@ public class PackParser {
             adapterKey,
             terminology,
             aiContext,
-            display);
+            display,
+            careerStats);
     return new Parsed<>(pack, violations, in.partial);
   }
 

@@ -192,4 +192,52 @@ class SeasonDatasetServiceIT extends AbstractPostgresIT {
     assertThat(report.version()).isEqualTo(dataset.version());
     assertThat(datasets.providerIndex(UUID.randomUUID())).isEmpty();
   }
+
+  @Test
+  void anImportKeepsCareerStatsPerFormatAndSkipsARowNamingAnUndeclaredFormatOrField() {
+    String header =
+        "name,country,role,tags,base_price,set,career.ipl.matches,career.ipl.batting.runs,"
+            + "career.ipl.bowling.wkts,career.odi.batting.runs,career.ipl.batting.balls\n";
+    byte[] file =
+        (header
+                + "Ann Lee,Chile,BAT,capped,20,Marquee,41,\"1,412\",,,\n"
+                + "No Stats,Peru,BOWL,capped,20,Marquee,,,,,\n"
+                + "Odi Guy,Peru,AR,capped,20,Marquee,,,,55,\n"
+                + "Ball Guy,Peru,AR,capped,20,Marquee,,,,,12\n")
+            .getBytes(StandardCharsets.UTF_8);
+
+    var report = datasets.importFile(admin(), PACK, Format.CSV, file);
+
+    assertThat(report.imported()).isEqualTo(2);
+    assertThat(report.skipped()).isEqualTo(2);
+    assertThat(report.rows())
+        .extracting(r -> r.row() + ":" + r.field() + ":" + r.message().substring(0, 10))
+        .containsExactly(
+            "3:career.odi.batting.runs:Not a Cric", "4:career.ipl.batting.balls:Not a Cric");
+    var players = datasets.latest(PACK).orElseThrow().players();
+    assertThat(players).extracting(SeasonPlayerDto::name).containsExactly("Ann Lee", "No Stats");
+    var career = players.get(0).career().get("ipl");
+    assertThat(career.played()).isEqualTo(41);
+    assertThat(career.groups()).containsOnlyKeys("batting");
+    assertThat(career.groups().get("batting")).containsEntry("runs", "1,412");
+    assertThat(players.get(1).career()).isEmpty();
+  }
+
+  @Test
+  void aJsonImportKeepsCareerStatsToo() {
+    byte[] file =
+        """
+        {"players":[{"name":"Jay Kay","country":"Chile","role":"BOWL","tags":["capped"],"base_price":20,
+          "set":"Marquee","career":{"t20i":{"matches":9,"bowling":{"wkts":"12","best":"3/22"}}}}]}
+        """
+            .getBytes(StandardCharsets.UTF_8);
+
+    datasets.importFile(admin(), PACK, Format.JSON, file);
+
+    var career = datasets.latest(PACK).orElseThrow().players().get(0).career().get("t20i");
+    assertThat(career.played()).isEqualTo(9);
+    assertThat(career.groups().get("bowling"))
+        .containsEntry("wkts", "12")
+        .containsEntry("best", "3/22");
+  }
 }

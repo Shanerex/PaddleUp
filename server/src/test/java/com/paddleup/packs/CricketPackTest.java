@@ -80,6 +80,26 @@ class CricketPackTest {
   }
 
   @Test
+  void careerStatsBlockListsThreeFormatsInPriorityOrderAndBattingAndBowlingGroups() {
+    withPack(
+        pack -> {
+          var block = pack.careerStats();
+          assertThat(block).isNotNull();
+          assertThat(block.formats())
+              .extracting(f -> f.id() + ":" + f.label())
+              .containsExactly("ipl:IPL", "t20i:T20I", "t20:T20");
+          assertThat(block.groups()).extracting(g -> g.id()).containsExactly("batting", "bowling");
+          assertThat(block.groups().get(0).fields())
+              .extracting(f -> f.id())
+              .containsExactly("runs", "avg", "sr", "hs");
+          assertThat(block.groups().get(1).fields())
+              .extracting(f -> f.id())
+              .containsExactly("wkts", "econ", "avg", "best");
+          assertThat(block.emptyState()).isEqualTo("No stats available for player");
+        });
+  }
+
+  @Test
   void tagsAreExactlyCappedUncappedOverseas() {
     withPack(
         pack -> {
