@@ -8,7 +8,7 @@ export function formatPoints(n: number): string {
 
 /** A points change with its sign: "+142", "−3", "0". */
 export function signedPoints(n: number): string {
-  if (n === 0) return "0";
+  if (Math.round(n * 100) === 0) return "0";
   return n > 0 ? `+${formatPoints(n)}` : `−${formatPoints(Math.abs(n))}`;
 }
 
@@ -127,4 +127,13 @@ export function listChip(chip: string | null | undefined): { label: string; tone
   if (chip === "PROVIDER") return null;
   if (chip === "PROVIDER_MANUAL") return { label: "MANUAL", tone: "warn" };
   return sourceChip(chip);
+}
+
+/** A route param as the server knows it: Next passes it still %-escaped; a malformed escape stays raw. */
+export function routeParam(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
 }
