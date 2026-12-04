@@ -223,7 +223,8 @@ public final class AuctionReducer {
             card.tags(),
             card.set(),
             card.position(),
-            card.basePrice()));
+            card.basePrice(),
+            card.stats()));
     return no;
   }
 
@@ -284,7 +285,8 @@ public final class AuctionReducer {
               card.tags(),
               card.set(),
               card.position(),
-              card.basePrice()));
+              card.basePrice(),
+              card.stats()));
     }
     b.lots = lots;
     b.lotsByPrice = byPrice(lots);

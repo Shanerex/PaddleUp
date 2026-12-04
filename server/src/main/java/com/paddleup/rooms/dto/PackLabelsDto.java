@@ -3,6 +3,7 @@ package com.paddleup.rooms.dto;
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import com.paddleup.packs.dto.AppearanceRuleDto;
+import com.paddleup.packs.dto.CareerStatsBlockDto;
 import com.paddleup.packs.dto.RestrictedCategoryDto;
 import com.paddleup.packs.dto.RoleDto;
 import com.paddleup.packs.dto.StatDto;
@@ -28,7 +29,12 @@ public record PackLabelsDto(
     @Schema(
             nullable = true,
             description = "The pack's appearance rule at creation; absent on rooms made before it")
-        AppearanceRuleDto appearanceRule) {
+        AppearanceRuleDto appearanceRule,
+    @Schema(
+            nullable = true,
+            description =
+                "The pack's career-stats vocabulary at creation; absent when the pack has none")
+        CareerStatsBlockDto careerStats) {
 
   public PackLabelsDto {
     roles = roles == null ? List.of() : List.copyOf(roles);
@@ -48,7 +54,17 @@ public record PackLabelsDto(
       List<RestrictedCategoryDto> restrictedCategories,
       List<StatDto> stats,
       Map<String, String> terminology) {
-    this(packId, packVersion, roles, tags, restrictedCategories, stats, terminology, null, null);
+    this(
+        packId,
+        packVersion,
+        roles,
+        tags,
+        restrictedCategories,
+        stats,
+        terminology,
+        null,
+        null,
+        null);
   }
 
   /** The constructor from before the appearance rule was snapshotted. */
@@ -62,6 +78,39 @@ public record PackLabelsDto(
       Map<String, String> terminology,
       String packName) {
     this(
-        packId, packVersion, roles, tags, restrictedCategories, stats, terminology, packName, null);
+        packId,
+        packVersion,
+        roles,
+        tags,
+        restrictedCategories,
+        stats,
+        terminology,
+        packName,
+        null,
+        null);
+  }
+
+  /** The constructor from before the career-stats vocabulary was snapshotted. */
+  public PackLabelsDto(
+      String packId,
+      String packVersion,
+      List<RoleDto> roles,
+      List<TagDto> tags,
+      List<RestrictedCategoryDto> restrictedCategories,
+      List<StatDto> stats,
+      Map<String, String> terminology,
+      String packName,
+      AppearanceRuleDto appearanceRule) {
+    this(
+        packId,
+        packVersion,
+        roles,
+        tags,
+        restrictedCategories,
+        stats,
+        terminology,
+        packName,
+        appearanceRule,
+        null);
   }
 }

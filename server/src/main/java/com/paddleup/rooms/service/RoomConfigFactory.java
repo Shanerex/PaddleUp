@@ -72,6 +72,7 @@ class RoomConfigFactory {
         pack.statSchema(),
         pack.terminology(),
         pack.display().name(),
-        pack.appearanceRule());
+        pack.appearanceRule(),
+        pack.careerStats());
   }
 }

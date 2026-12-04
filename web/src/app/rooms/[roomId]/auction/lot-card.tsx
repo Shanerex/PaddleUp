@@ -4,20 +4,21 @@ import type { AuctionLot, RoomConfig } from "../../../../api/client";
 import { formatMoney } from "../../../../rooms/money";
 import { roleLabel, roleSlot, tagLabel, type PackLabels } from "../../../../rooms/pool";
 import s from "./auction.module.css";
+import { LotStats } from "./lot-stats";
 import { ResultStamp, type Who } from "./notices";
 
 export type LotResult = { sold: boolean; who: Who | null; amount: number; youWon: boolean };
 
 /**
  * The lot card (Auction A Spotlight): role, tags, name, country and the facts. Labels and money come
- * from the room's pack and config, never from this file (R-5). Photo and last-season points are in
- * no data today; they render only when given, so their absence leaves no gap (AC-4).
+ * from the room's pack and config, never from this file (R-5). The career-stats panel replaces the
+ * player photo; last-season points are in no data today and render only when given, so their absence
+ * leaves no gap.
  */
 export function LotCard({
   lot,
   labels,
   config,
-  photoUrl,
   lastSeasonPoints,
   result,
   pickedBy,
@@ -25,7 +26,6 @@ export function LotCard({
   lot: AuctionLot;
   labels: PackLabels;
   config: Pick<RoomConfig, "currencyCode" | "displayUnit">;
-  photoUrl?: string | null;
   lastSeasonPoints?: number | null;
   result?: LotResult | null;
   /** Accelerated round only: how many franchises picked this lot (mock 3y tag). */
@@ -36,11 +36,6 @@ export function LotCard({
   if (lastSeasonPoints != null) facts.push({ label: "LAST SEASON", value: `${lastSeasonPoints} pts` });
   return (
     <section className={s.lotCard} aria-label="Lot" data-testid="lot-card">
-      {photoUrl && (
-        <div className={s.photo} style={{ backgroundImage: `url(${JSON.stringify(photoUrl)})` }} role="img" aria-label={lot.name}>
-          <span className={s.lotTag}>LOT {lot.no}</span>
-        </div>
-      )}
       <div className={s.chips}>
         <span className={s.roleChip} style={{ background: `var(--role${slot}-bg)`, color: `var(--role${slot}-ink)` }}>
           {roleLabel(labels, lot.role)}
@@ -62,6 +57,7 @@ export function LotCard({
         </div>
         <div className={s.country}>{lot.country}</div>
       </div>
+      <LotStats lot={lot} block={labels.careerStats} />
       <div className={s.facts} style={{ "--cells": facts.length } as React.CSSProperties}>
         {facts.map((f) => (
           <div key={f.label} className={s.fact}>

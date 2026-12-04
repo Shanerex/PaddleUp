@@ -255,4 +255,139 @@ class PlayerRowRulesTest {
     assertThat(result.errors().get(1).message())
         .isEqualTo("\"local\" is not a " + cricket.display().name() + " tag.");
   }
+
+  private static PlayerInput withCareer(java.util.Map<String, String> career) {
+    return new PlayerInput(
+        "Ann", "Chile", "BAT", List.of(), "20", "S", null, new java.util.LinkedHashMap<>(career));
+  }
+
+  @Test
+  void careerStatsAreKeptAsRecordsPerFormatInTheOrderThePackDeclares() {
+    var rules = PlayerRowRules.forPack(RoomsTestSupport.cricket());
+    var career = new java.util.LinkedHashMap<String, String>();
+    career.put("t20.batting.sr", "140.5");
+    career.put("ipl.bowling.best", "4/19");
+    career.put("ipl.matches", "41");
+    career.put("ipl.batting.runs", " 1,412 ");
+    career.put("ipl.batting.hs", "92*");
+
+    var result = rules.check(withCareer(career));
+
+    assertThat(result.errors()).isEmpty();
+    var stored = result.player().career();
+    assertThat(stored.keySet()).containsExactly("ipl", "t20");
+    assertThat(stored.get("ipl").played()).isEqualTo(41);
+    assertThat(stored.get("ipl").groups().get("batting"))
+        .containsExactly(java.util.Map.entry("runs", "1,412"), java.util.Map.entry("hs", "92*"));
+    assertThat(stored.get("ipl").groups().get("bowling")).containsEntry("best", "4/19");
+    assertThat(stored.get("t20").played()).isNull();
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest(name = "{0} = {1}")
+  @org.junit.jupiter.params.provider.CsvSource({
+    "odi.batting.runs, 10, not a declared format",
+    "ipl.fielding.catches, 10, not a declared group",
+    "ipl.batting.balls, 10, not a declared field",
+    "ipl.batting, 10, not a career column",
+    "ipl, 10, not a career column",
+    "ipl.batting.runs.extra, 10, not a career column",
+    "ipl.matches, many, whole number",
+    "ipl.matches, -1, whole number",
+    "ipl.matches, 41.5, whole number",
+    "ipl.batting.runs, 1 412, letters or digits",
+    "ipl.batting.runs, <b>9</b>, letters or digits",
+    "ipl.batting.runs, 1234567890123, at most 12",
+    "ipl.batting.hs, '[1, 2]', letters or digits"
+  })
+  void aCareerEntryTheRowCannotKeepRejectsTheRowNamingTheColumn(
+      String path, String value, String why) {
+    var rules = PlayerRowRules.forPack(RoomsTestSupport.cricket());
+
+    var result = rules.check(withCareer(java.util.Map.of(path, value)));
+
+    assertThat(result.valid()).isFalse();
+    assertThat(result.errors()).hasSize(1);
+    assertThat(result.errors().get(0).field()).isEqualTo("career." + path);
+    assertThat(result.errors().get(0).message())
+        .contains(why.split(" ", 2)[1].replace("a declared ", ""));
+  }
+
+  @Test
+  void gamesPlayedFromAJsonNumberWithAZeroFractionIsAWholeNumber() {
+    var rules = PlayerRowRules.forPack(RoomsTestSupport.cricket());
+    var career = new java.util.LinkedHashMap<String, String>();
+    career.put("ipl.matches", "41.0");
+    career.put("ipl.batting.runs", "900");
+
+    var result = rules.check(withCareer(career));
+
+    assertThat(result.errors()).isEmpty();
+    assertThat(result.player().career().get("ipl").played()).isEqualTo(41);
+  }
+
+  @Test
+  void gamesPlayedWithNoStatValueForThatFormatRejectsTheRow() {
+    var rules = PlayerRowRules.forPack(RoomsTestSupport.cricket());
+    var career = new java.util.LinkedHashMap<String, String>();
+    career.put("ipl.matches", "50");
+    career.put("t20.batting.runs", "900");
+
+    var result = rules.check(withCareer(career));
+
+    assertThat(result.errors()).extracting(FieldError::field).containsExactly("career.ipl.matches");
+    assertThat(result.errors().get(0).message()).contains("at least one stat value");
+  }
+
+  @Test
+  void aCareerValueThatIsNeitherTextNorANumberRejectsTheRow() {
+    var rules = PlayerRowRules.forPack(RoomsTestSupport.cricket());
+    var career = new java.util.LinkedHashMap<String, String>();
+    career.put("ipl.batting.hs", null);
+
+    var result = rules.check(withCareer(career));
+
+    assertThat(result.errors())
+        .extracting(FieldError::field)
+        .containsExactly("career.ipl.batting.hs");
+    assertThat(result.errors().get(0).message()).contains("text or a number");
+  }
+
+  @Test
+  void aCareerThatIsNotAnObjectRejectsTheRowNamingTheCareerField() {
+    var rules = PlayerRowRules.forPack(RoomsTestSupport.cricket());
+
+    var result =
+        rules.check(withCareer(java.util.Map.of(PlayerInput.CAREER_NOT_OBJECT, "[\"ipl\"]")));
+
+    assertThat(result.errors()).extracting(FieldError::field).containsExactly("career");
+    assertThat(result.errors().get(0).message()).contains("object of career stats");
+  }
+
+  @Test
+  void careerStatsOnAPackWithNoBlockRejectTheRow() {
+    var stub =
+        PlayerRowRules.forPack(RoomsTestSupport.load(PackTestSupport.STUB_DIR, "stub-football"));
+
+    var result =
+        stub.check(
+            new PlayerInput(
+                "Ann",
+                "Chile",
+                "gk",
+                List.of(),
+                "500000",
+                "S",
+                null,
+                java.util.Map.of("a.b.c", "1")));
+
+    assertThat(result.errors()).extracting(FieldError::field).containsExactly("career.a.b.c");
+    assertThat(result.errors().get(0).message()).contains("no career stats");
+  }
+
+  @Test
+  void aRowWithNoCareerHasAnEmptyCareer() {
+    var rules = PlayerRowRules.forPack(RoomsTestSupport.cricket());
+
+    assertThat(rules.check(withCareer(java.util.Map.of())).player().career()).isEmpty();
+  }
 }

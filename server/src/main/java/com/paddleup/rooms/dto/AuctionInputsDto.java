@@ -1,5 +1,6 @@
 package com.paddleup.rooms.dto;
 
+import com.paddleup.packs.dto.PickedStatsDto;
 import java.util.List;
 import java.util.UUID;
 
@@ -23,7 +24,7 @@ public record AuctionInputsDto(
   /** A franchise that takes part. */
   public record Franchise(UUID id, String name) {}
 
-  /** One pool player as the auction shows it. */
+  /** One pool player as the auction shows it; {@code stats} is null without career stats. */
   public record Player(
       UUID id,
       String name,
@@ -32,5 +33,20 @@ public record AuctionInputsDto(
       List<String> tags,
       long basePrice,
       String set,
-      int position) {}
+      int position,
+      PickedStatsDto stats) {
+
+    /** A player with no career stats. */
+    public Player(
+        UUID id,
+        String name,
+        String country,
+        String role,
+        List<String> tags,
+        long basePrice,
+        String set,
+        int position) {
+      this(id, name, country, role, tags, basePrice, set, position, null);
+    }
+  }
 }

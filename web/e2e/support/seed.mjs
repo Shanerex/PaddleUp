@@ -143,3 +143,62 @@ export const auctionState = async (fx, cookie = fx.commissioner) => must(await c
 export async function bidAs(fx, who, lot, amount) {
   return call(who.cookie, "POST", `/api/rooms/${fx.roomId}/auction/bids`, { intentId: crypto.randomUUID(), lot, amount });
 }
+
+// ---------------------------------------------------------------------------------------------
+// Lot-card career stats (spec 2026-11-24-lot-stats). The stub football pack declares no career
+// stats, so this room uses the cricket pack, which the server must hold beside the stub.
+const STATS_PACK = "cricket-t20";
+const STATS_COLUMNS = [
+  "ipl.matches", "ipl.batting.runs", "ipl.batting.avg", "ipl.batting.sr", "ipl.batting.hs", "ipl.bowling.wkts", "ipl.bowling.econ", "ipl.bowling.avg", "ipl.bowling.best",
+  "t20i.matches", "t20i.batting.runs", "t20i.batting.avg", "t20i.batting.sr", "t20i.batting.hs", "t20i.bowling.wkts", "t20i.bowling.econ", "t20i.bowling.avg", "t20i.bowling.best",
+].map((c) => `career.${c}`);
+
+/** The four lot-card states of the mock, in lot order: both groups, one group, fallback format, none. */
+export const STATS_PLAYERS = [
+  { name: "Jaden Okoro", country: "South Africa", role: "BOWL", tags: "capped;overseas", base: 200, career: { "ipl.matches": "41", "ipl.batting.runs": "86", "ipl.batting.avg": "9.6", "ipl.batting.sr": "118.1", "ipl.batting.hs": "21*", "ipl.bowling.wkts": "52", "ipl.bowling.econ": "8.21", "ipl.bowling.avg": "24.3", "ipl.bowling.best": "4/19" } },
+  { name: "Ravi Teja Nair", country: "India", role: "WK", tags: "capped", base: 150, career: { "ipl.matches": "58", "ipl.batting.runs": "1,412", "ipl.batting.avg": "31.4", "ipl.batting.sr": "139.8", "ipl.batting.hs": "92" } },
+  { name: "Mitchell Harrow", country: "Australia", role: "AR", tags: "capped;overseas", base: 200, career: { "t20i.matches": "37", "t20i.batting.runs": "804", "t20i.batting.avg": "28.7", "t20i.batting.sr": "146.2", "t20i.batting.hs": "77*", "t20i.bowling.wkts": "29", "t20i.bowling.econ": "7.94", "t20i.bowling.avg": "23.1", "t20i.bowling.best": "3/22" } },
+  { name: "Arnav Kulkarni", country: "India", role: "BAT", tags: "uncapped", base: 30, career: {} },
+];
+
+function statsCsv() {
+  const rows = STATS_PLAYERS.map((p, i) =>
+    [p.name, p.country, p.role, p.tags, p.base, "Marquee", `stats:${i + 1}`, ...STATS_COLUMNS.map((c) => (p.career[c.slice("career.".length)] ? `"${p.career[c.slice("career.".length)]}"` : ""))].join(","),
+  );
+  return ["name,country,role,tags,base_price,set,provider_id", ...STATS_COLUMNS].join(",") + "\n" + rows.join("\n") + "\n";
+}
+
+/**
+ * A scheduled room on the cricket pack whose four lots show every lot-card state, with long timers
+ * so a spec can look at a lot and then have the Commissioner skip to the next. Everyone is fresh.
+ */
+export async function seedStatsRoom({ startInSec = 600, tag = Date.now().toString(36) } = {}) {
+  const admin = await signIn(ADMIN_EMAIL);
+  const form = new FormData();
+  form.append("packId", STATS_PACK);
+  form.append("file", new Blob([statsCsv()], { type: "text/csv" }), "stats-season.csv");
+  const imported = must(await call(admin, "POST", "/api/admin/datasets", form), "import stats season");
+  const commissioner = await signIn(`e2e-stats-commish-${tag}@example.test`);
+  const room = must(await call(commissioner, "POST", "/api/rooms", { packId: STATS_PACK, presetId: "standard", name: `Stats ${tag}` }), "create room");
+  const config = { ...room.config, squadMin: 1, squadMax: 5, roleMinimums: {}, openSeconds: 120, bidSeconds: 30, gapSeconds: 2 };
+  must(await call(commissioner, "PUT", `/api/rooms/${room.id}/config`, { version: room.configVersion, config }), "save config");
+  const pool = must(await call(commissioner, "GET", `/api/rooms/${room.id}/pool`), "read pool");
+  must(await call(commissioner, "POST", `/api/rooms/${room.id}/pool/reset`, { version: pool.version }), "reset pool");
+  const invite = must(await call(commissioner, "POST", `/api/rooms/${room.id}/invite`, {}), "invite");
+  const managers = [];
+  for (let i = 0; i < 2; i++) {
+    const email = `e2e-stats-mgr${i + 1}-${tag}@example.test`;
+    const cookie = await signIn(email);
+    must(await call(cookie, "POST", "/api/join", { code: invite.code, franchise: { name: `Club ${i + 1}`, monogram: `C${i + 1}`, colour: COLOURS[i] } }), "join");
+    managers.push({ email, cookie, franchiseId: null });
+  }
+  must(await call(commissioner, "POST", `/api/rooms/${room.id}/transitions`, { to: "auction_scheduled" }), "schedule room");
+  const startsAt = new Date(Date.now() + startInSec * 1000).toISOString();
+  must(await call(commissioner, "PUT", `/api/rooms/${room.id}/auction/schedule`, { startsAt }), "schedule auction");
+  return { roomId: room.id, commissioner, managers, startsAt, tag, datasetVersion: imported.version };
+}
+
+/** The Commissioner skips the open lot (no bids yet); the next lot opens after the gap. */
+export async function skipLot(fx) {
+  return call(fx.commissioner, "POST", `/api/rooms/${fx.roomId}/auction/controls`, { intentId: crypto.randomUUID(), action: "skip" });
+}

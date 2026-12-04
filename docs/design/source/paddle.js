@@ -71,27 +71,27 @@
     { name: 'Shreyas Gaitonde', role: 'AR', price: 300, tags: 'Capped' }
   ];
   const LOTS = [
-    { name: 'Jaden Okoro', country: 'South Africa', style: 'Right-arm fast', role: 'BOWL', tags: ['Overseas', 'Capped'], base: 200, last: 612, m: 14, set: 'Set 3 · Fast bowlers', cap: 960, fans: ['CC', 'BB', 'HH', 'SS'],
+    { name: 'Jaden Okoro', stats: { fmt: 'IPL', m: 41, bat: { RUNS: '86', AVG: '9.6', SR: '118.1', HS: '21*' }, bowl: { WKTS: '52', ECON: '8.21', AVG: '24.3', BEST: '4/19' } }, country: 'South Africa', style: 'Right-arm fast', role: 'BOWL', tags: ['Overseas', 'Capped'], base: 200, last: 612, m: 14, set: 'Set 3 · Fast bowlers', cap: 960, fans: ['CC', 'BB', 'HH', 'SS'],
       fit: { ceil: 900, delta: '+31 pts', value: '74 pts / Cr' }, ai: {
         coach: ['GO', 'ok', 'Death-over pace is the hardest thing to buy later, and you have none. Get him.'],
         analyst: ['STOP AT ₹9 CR', 'warn', 'Above ₹9 Cr his value drops below your squad average, and he costs an overseas slot.'],
         bottom: 'Bid, but walk away past ₹9 Cr.' } },
-    { name: 'Ravi Teja Nair', country: 'India', style: 'Keeper-batter', role: 'WK', tags: ['Capped'], base: 150, last: 488, m: 13, set: 'Set 4 · Wicketkeepers', cap: 720, fans: ['CC', 'BB', 'DD', 'SS', 'HH'],
+    { name: 'Ravi Teja Nair', stats: { fmt: 'IPL', m: 58, bat: { RUNS: '1,412', AVG: '31.4', SR: '139.8', HS: '92' }, bowl: null }, country: 'India', style: 'Keeper-batter', role: 'WK', tags: ['Capped'], base: 150, last: 488, m: 13, set: 'Set 4 · Wicketkeepers', cap: 720, fans: ['CC', 'BB', 'DD', 'SS', 'HH'],
       fit: { ceil: 820, delta: '+27 pts', value: '66 pts / Cr' }, ai: {
         coach: ['GO', 'ok', 'You need two keepers and this is the one who also bats in the top four. Scarcity is real.'],
         analyst: ['GO TO ₹8.2 CR', 'ok', 'Fills a role minimum you can\'t skip. Paying a premium here is cheaper than a forced buy later.'],
         bottom: 'Strong buy. Push to ₹8.2 Cr.' } },
-    { name: 'Mitchell Harrow', country: 'Australia', style: 'Batting all-rounder', role: 'AR', tags: ['Overseas', 'Capped'], base: 200, last: 540, m: 12, set: 'Set 5 · All-rounders', cap: 1180, fans: ['BB', 'HH', 'KK'],
+    { name: 'Mitchell Harrow', stats: { fmt: 'T20I', m: 37, bat: { RUNS: '804', AVG: '28.7', SR: '146.2', HS: '77*' }, bowl: { WKTS: '29', ECON: '7.94', AVG: '23.1', BEST: '3/22' } }, country: 'Australia', style: 'Batting all-rounder', role: 'AR', tags: ['Overseas', 'Capped'], base: 200, last: 540, m: 12, set: 'Set 5 · All-rounders', cap: 1180, fans: ['BB', 'HH', 'KK'],
       fit: { ceil: 700, delta: '+18 pts', value: '51 pts / Cr' }, ai: {
         coach: ['MAYBE', 'warn', 'Useful, but you already have Pollard doing this job. He\'d be a luxury.'],
         analyst: ['NO-GO', 'bad', 'Burns overseas slot 6 for a modest gain. Your WK gap matters more.'],
         bottom: 'Let this one go unless it stalls near base.' } },
-    { name: 'Arnav Kulkarni', country: 'India', style: 'Top-order batter', role: 'BAT', tags: ['Uncapped'], base: 30, last: 0, m: 0, set: 'Set 6 · Uncapped', cap: 140, fans: ['GG', 'KK', 'CC'],
+    { name: 'Arnav Kulkarni', stats: null, country: 'India', style: 'Top-order batter', role: 'BAT', tags: ['Uncapped'], base: 30, last: 0, m: 0, set: 'Set 6 · Uncapped', cap: 140, fans: ['GG', 'KK', 'CC'],
       fit: { ceil: 120, delta: '+9 pts', value: '82 pts / Cr' }, ai: {
         coach: ['GO', 'ok', 'Cheap depth from a domestic standout. Low risk at this price.'],
         analyst: ['GO TO ₹1.2 CR', 'ok', 'Fills a squad slot cheaply and protects your reserve.'],
         bottom: 'Cheap filler. Go up to ₹1.2 Cr.' } },
-    { name: 'Sami Qadir', country: 'Afghanistan', style: 'Leg-spin', role: 'BOWL', tags: ['Overseas', 'Capped'], base: 150, last: 571, m: 14, set: 'Set 7 · Spinners', cap: 1050, fans: ['CC', 'SS', 'BB', 'GG'],
+    { name: 'Sami Qadir', stats: { fmt: 'IPL', m: 47, bat: { RUNS: '112', AVG: '8.0', SR: '121.7', HS: '18' }, bowl: { WKTS: '61', ECON: '6.88', AVG: '20.4', BEST: '4/16' } }, country: 'Afghanistan', style: 'Leg-spin', role: 'BOWL', tags: ['Overseas', 'Capped'], base: 150, last: 571, m: 14, set: 'Set 7 · Spinners', cap: 1050, fans: ['CC', 'SS', 'BB', 'GG'],
       fit: { ceil: 950, delta: '+29 pts', value: '70 pts / Cr' }, ai: {
         coach: ['GO', 'ok', 'Wicket-taker in the middle overs on any surface. Pairs well with Webb.'],
         analyst: ['STOP AT ₹9.5 CR', 'warn', 'Good value to ₹9.5 Cr. Past that, the overseas slot costs more than he adds.'],
@@ -198,6 +198,10 @@
     if (scene === 'accelNominate' || scene === 'accelCommish') { s.phase = 'nominate'; s.lotN = 120; s.frozenLeft = 102000; s.picks = [0, 2]; }
     // Main pool done (R-14, R-15): the Commissioner chooses; managers wait.
     if (scene === 'mainDoneCommish' || scene === 'mainDone') { s.phase = 'mainDone'; s.lotN = 119; }
+    // lot-stats: the stats panel that replaces the photo. live = both groups, one group only, a fallback format, none.
+    if (scene === 'lotStatsOne') { s.lotIdx = 1; s.lotN = 41; s.frozenLeft = 24000; }
+    if (scene === 'lotStatsFallback') { s.lotIdx = 2; s.lotN = 43; s.frozenLeft = 24000; }
+    if (scene === 'lotNoStats') { s.lotIdx = 3; s.lotN = 44; s.frozenLeft = 24000; }
     if (scene === 'accelLive') { s.lotIdx = 2; s.lotN = 123; s.accel = { n: 3, of: 11, picks: 3 }; placeBid('KK', 210); s.frozenLeft = 8000; }
 
     function step() {
@@ -297,7 +301,7 @@
         sendLabel: s.picks.length ? `Send my ${s.picks.length} pick${s.picks.length > 1 ? 's' : ''}` : 'Pick at least one', queued: UNSOLD.filter((p) => p.picks > 0).length + 5,
         franchises: teams.map((x) => { const d = doneIds.includes(x.id) || (x.me && s.picksSent); return { id: x.id, bg: `oklch(0.56 0.15 ${x.hue})`, icon: d ? 'check_circle' : 'hourglass_top', ink: d ? 'var(--ok)' : 'var(--ink-3)', label: d ? 'Picked' : 'Picking' }; }) };
       return {
-        lot: { n: s.lotN, name: l.name, country: l.country, style: l.style, role: l.role, roleBg: `var(--role${ROLE_SLOT[l.role]}-bg)`, roleInk: `var(--role${ROLE_SLOT[l.role]}-ink)`, tags: l.tags.map((x) => ({ t: x })).concat(s.accel ? [{ t: 'Picked by ' + s.accel.picks }] : []), base: fmt(l.base), last: l.last ? l.last + ' pts' : 'New', matches: l.m || '–', set: s.accel ? 'ACCELERATED ROUND' : l.set.toUpperCase(), setRaw: s.accel ? 'Accelerated round' : l.set },
+        lot: { n: s.lotN, name: l.name, country: l.country, style: l.style, role: l.role, roleBg: `var(--role${ROLE_SLOT[l.role]}-bg)`, roleInk: `var(--role${ROLE_SLOT[l.role]}-ink)`, tags: l.tags.map((x) => ({ t: x })).concat(s.accel ? [{ t: 'Picked by ' + s.accel.picks }] : []), base: fmt(l.base), last: l.last ? l.last + ' pts' : 'New', matches: l.m || '–', hasStats: !!l.stats, noStats: !l.stats, statsTitle: l.stats ? l.stats.fmt + ' career' : '', statsMatches: l.stats ? l.stats.m + ' matches' : '', statGroups: l.stats ? [((label, o) => o ? { label, cells: Object.keys(o).map((k) => ({ k, v: o[k] })) } : null)('BATTING', l.stats.bat), ((label, o) => o ? { label, cells: Object.keys(o).map((k) => ({ k, v: o[k] })) } : null)('BOWLING', l.stats.bowl)].filter(Boolean) : [], set: s.accel ? 'ACCELERATED ROUND' : l.set.toUpperCase(), setRaw: s.accel ? 'Accelerated round' : l.set },
         accelSub: s.accel ? `Accelerated round · ${s.accel.n} of ${s.accel.of}` : '', isAccel: !!s.accel,
         isCommish: s.commish, isPausedCommish: paused && s.commish, isPausedMgr: paused && !s.commish, isAdjournedCommish: s.phase === 'adjourned' && s.commish,
         isNominate: s.phase === 'nominate', isNominateCommish: s.phase === 'nominate' && s.commish, isMainDone: s.phase === 'mainDone', isMainDoneCommish: s.phase === 'mainDone' && s.commish, isMainDoneMgr: s.phase === 'mainDone' && !s.commish, main: { sold: 11, unsold: UNSOLD.length + 15, franchises: teams.length }, controls, lastLot, nom,
