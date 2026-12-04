@@ -25,4 +25,4 @@ shown in the audit log. Design refs: App Screens 9k-9n (Room `summary`, `summary
 - [x] T-3 (AC-4, AC-5): `FLAG_WAIVED` event kind with reason: validation, reducer, replay test, audit entry.
 - [x] T-4 (AC-2): Summary page on the Auction tab (9k, 9m, 9n), Report Card link hidden; regenerate API types.
 - [x] T-5 (AC-3, AC-4): Resolve sheet (9l) with assign and waive, refresh after success, error on refusal.
-- [x] T-6 (AC-2..AC-5): e2e: close, resolve both ways, new tab and stale sheet, 390 and 1440 beside the mocks.
+- [x] T-6 (AC-2, AC-3, AC-4, AC-5): e2e: close, resolve both ways, new tab and stale sheet, 390 and 1440 beside the mocks.
