@@ -70,6 +70,16 @@ A nightly job and an on-demand trigger pull completed matches through the pack's
 - Daily quota: when the provider answers that the day's hits are gone (`hits`/`limit` in its reason) the run stops at once. That answer is not retried, no further call is made, the matches the run did not reach are listed as not fetched and use up no nightly attempt, and the next run tries them again. A transient 429, 5xx or timeout is still retried with backoff.
 - Fixtures: `make test` never calls the provider. The adapter is tested on responses recorded once by `CRICKETDATA_API_KEY=<your free key> ./scripts/record-provider-fixtures.sh`, which saves them under `server/src/test/resources/adapters/cricketdata/` with the key and account fields stripped and refuses to save if the key text remains. It costs 3 of the day's 100 free hits. `rate-limited.json` and `malformed-body.json` beside them are hand-made.
 
+## Standings and match results
+
+Every season screen is built at read time from the stored points rows (`scoring_points`) and the auction's owners, so nothing is aggregated or cached: a recompute, a manual save or clear, or a rule edit shows on the next read, and no provider is called (standings work with ingestion off). A match counts once it has stored rows. A franchise total is the sum of its squad's rows; a pool player nobody owns counts for nobody. Equal totals share a rank (1, 1, 3) and list by franchise name. All routes are read-only, under `/api/rooms/{roomId}/scoring` (any member reads, a Commissioner without a franchise included; a non-member gets 404):
+
+- `GET /standings` every franchise with `rank`, `total`, `last`, `trend` (its last 6 scored matches, oldest first) and `movement` (rank before the latest scored match minus the rank now; null until two matches are scored). With no stored points every franchise is on 0 at rank 1; the web app shows its Standings tab only once `matchesScored` is above 0.
+- `GET /results` the scored matches newest first, each with its number, label, start, source chip and the caller's franchise points and rank (null without a franchise); `GET /results/{matchId}` one match: every franchise's points best first with how many of its players scored, and the caller's players (404 `unknown_match`).
+- `GET /players` season points per player with a stored row; `GET /players/{poolPlayerId}/matches` that player's scored matches newest first with the season total (404 `unknown_player`).
+- `GET /results/{matchId}/players/{poolPlayerId}` one player in one match: the rule lines, their total and the source chip; a player with no stored row has a null total and no lines.
+- The drill-down is standings > franchise squad > player's matches > breakdown, and each number is the sum of the next hop's numbers. Labels, roles and stats come from the room's pack, and amounts use the pack's currency and unit.
+
 ## Layout
 
 - `server/` Spring Boot modular monolith: modules `accounts`, `rooms`, `auction`, `scoring`, `packs`, `advisor` under `com.paddleup`, each split into `controller`, `service`, `repository`, `model`, `dto`, `exception`, `config` and `util` packages (see `docs/knowledge/architecture.md`)

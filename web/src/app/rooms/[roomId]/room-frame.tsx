@@ -2,13 +2,29 @@
 
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import type { Franchise, RoomState } from "../../../api/client";
+import { getStandings, type Franchise, type RoomState } from "../../../api/client";
 import { HOME } from "../../../auth/redirect";
+import { useScoringRead } from "../../../rooms/use-scoring-read";
 import { Icon } from "../../../ui/Icon";
 import { Monogram, StateChip } from "../../../ui/kit";
 import s from "./room.module.css";
 
-export type RoomNav = "room" | "pool" | "sets" | "squads";
+export type RoomNav = "room" | "pool" | "sets" | "squads" | "standings" | "matches";
+
+/**
+ * The Standings and Matches items (Room `standings`, `matches`). Standings shows once the room has
+ * any stored points, in any room state, and follows the server on focus; Matches always shows,
+ * its empty state says why there is nothing yet. A failed read leaves Standings hidden.
+ */
+function SeasonNav({ roomId, item }: { roomId: string; item: (key: RoomNav, href: string, icon: string, label: string) => ReactNode }) {
+  const { data } = useScoringRead(`${roomId}:tab`, () => getStandings(roomId));
+  return (
+    <>
+      {data && data.matchesScored > 0 && item("standings", `/rooms/${roomId}/standings`, "leaderboard", "Standings")}
+      {item("matches", `/rooms/${roomId}/matches`, "scoreboard", "Matches")}
+    </>
+  );
+}
 
 /**
  * The team-coloured room page frame (docs/design Room `setup*`, `pool*`, `sets*`): header, the
@@ -22,6 +38,7 @@ export function RoomFrame({
   state,
   chip,
   sub,
+  subOverride,
   mine,
   loaded,
   commish,
@@ -35,6 +52,8 @@ export function RoomFrame({
   hue: number;
   roomName: string;
   state?: RoomState;
+  /** Replaces the header's second line on every screen, the squads ones included (a player's season). */
+  subOverride?: string;
   /** Replaces the state chip's words (the lobby shows when the auction starts). */
   chip?: string;
   sub: string;
@@ -65,7 +84,7 @@ export function RoomFrame({
             <h1 className={s.roomName}>{roomName}</h1>
             {loaded && state && <StateChip state={state} onTeam label={chip} />}
           </div>
-          <span className={s.headerSub}>{active === "pool" ? "Player pool" : active === "sets" ? "Set order" : active === "squads" ? "Squads" : sub}</span>
+          <span className={s.headerSub}>{subOverride ?? (active === "pool" ? "Player pool" : active === "sets" ? "Set order" : active === "squads" ? "Squads" : sub)}</span>
         </div>
         {loaded &&
           (mine ? (
@@ -94,6 +113,7 @@ export function RoomFrame({
           {item("room", `/rooms/${roomId}`, "home", "Room")}
           {loaded && item("pool", `/rooms/${roomId}/pool`, "groups", "Player pool")}
           {loaded && item("squads", `/rooms/${roomId}/squads`, "groups", "Squad")}
+          {loaded && <SeasonNav roomId={roomId} item={item} />}
           {loaded && item("sets", `/rooms/${roomId}/sets`, "format_list_numbered", "Set order")}
           {commish && pre && (
             <Link href={`/rooms/${roomId}/setup?section=basics`} className={s.navItem}>

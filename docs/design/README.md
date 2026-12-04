@@ -41,6 +41,7 @@ Source of truth for UI. Build agents: read this file first, then open `design-sy
 | Post-auction | Report Card + private advice-vs-action | Room `report` | FR-126–127 |
 | Season | Overview, squads (all public), standings (+ offline), player leaderboard | Room `overview`, `squad`, `standings`, `offline`, `players` | FR-60, FR-90, FR-92, FR-111 |
 | Season | Matches (+ empty), match detail, point breakdown | Room `matches`, `matchesEmpty`, `match`, `breakdown` | FR-81–82, FR-91 |
+| Season (v1) | A player's matches: season total, scored matches newest first (MANUAL chip when hand-entered), each opening its breakdown; nothing scored yet (added 2026-12-01, approved) | Room `playerMatches`, `playerMatchesEmpty` | FR-82, FR-90 |
 | Records | Audit log with filters | Room `audit` | FR-48 |
 | Admin | Commissioner tools (unmapped players, minimums, manual stat entry, controls) | Room `commish` | FR-47, FR-81, FR-83 |
 | Home (v1) | Hub with pre-season rooms only | Home `hubNow` | FR-2 |

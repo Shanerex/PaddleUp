@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getAuction, type AuctionState, type Member } from "../../../../api/client";
+import { getAuction, getPlayerSeason, type AuctionState, type Member, type PlayerSeason } from "../../../../api/client";
 import { squadView } from "../../../../auction/squads";
 import { useLive } from "../../../../auction/useLive";
 import { HOME } from "../../../../auth/redirect";
+import { useScoringRead } from "../../../../rooms/use-scoring-read";
 import { AppShell, shell } from "../../../../ui/AppShell";
 import { Button, ButtonLink } from "../../../../ui/Button";
 import { Icon } from "../../../../ui/Icon";
@@ -49,14 +50,17 @@ function useFallbackState(roomId: string, active: boolean): AuctionState | null 
  * franchise's squad. The auction state's `standings` carry every franchise's squad and purse; the
  * live feed refreshes them on each hammer. Every room member sees every squad.
  */
-export function SquadsView({ roomId }: { roomId: string }) {
+export function SquadsView({ roomId, initialFranchise = null }: { roomId: string; initialFranchise?: string | null }) {
   const { data, missing, loadFailed, load } = usePoolData(roomId);
   const { live, snapshot } = useLive(roomId);
   // A lost or stale connection falls back to fetching the state until the feed is back.
   const offline = snapshot.connection === "reconnecting";
   const fetched = useFallbackState(roomId, offline);
   const state = fetched && (!snapshot.state || fetched.lastSeq >= snapshot.state.lastSeq) ? fetched : snapshot.state;
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(initialFranchise);
+  // Season points follow the server on focus, like the standings they add up to.
+  const season = useScoringRead<PlayerSeason[]>(`${roomId}:players`, () => getPlayerSeason(roomId));
+  const seasonPoints = useMemo(() => (season.data ? new Map(season.data.map((p) => [p.poolPlayerId, p.total])) : null), [season.data]);
 
   // The room's own state (the header chip) changes when the auction goes live or ends: read it again.
   const phase0 = state?.phase ?? null;
@@ -187,6 +191,7 @@ export function SquadsView({ roomId }: { roomId: string }) {
                 phase={phase}
                 startsAt={state?.startsAt ?? null}
                 firstHammer={firstHammer}
+                season={seasonPoints ? { roomId, points: seasonPoints } : undefined}
               />
             )}
           </>
