@@ -176,6 +176,102 @@ class AuctionRecoveryIT extends AbstractAuctionIT {
     }
   }
 
+  /**
+   * 19-auction-summary AC-5: an assign and a waive are in the log, so a restarted server rebuilds
+   * the same summary, and the intent ids they were sent with still answer with their first outcome.
+   */
+  @Test
+  void anAssignAndAWaiveSurviveARestartAndTheirIntentsStillAnswer() {
+    Room room = room(3, 3);
+    ObjectNode config =
+        (ObjectNode) body(get(room.commissioner(), "/api/rooms/" + room.id())).get("config");
+    config.put("squadMin", 1).put("squadMax", 2);
+    var saved =
+        put(
+            room.commissioner(),
+            "/api/rooms/" + room.id() + "/config",
+            Map.of("version", configVersion(room.commissioner(), room.id()), "config", config));
+    assertThat(saved.getStatusCode()).as(saved.getBody()).isEqualTo(HttpStatus.OK);
+    goLive(room);
+    // Manager 0 buys lot 1; lots 2 and 3 go unsold; managers 1 and 2 hold nobody.
+    assertThat(outcome(bid(room, room.manager(0), 1, 20))).isEqualTo("accepted");
+    for (int lot = 1; lot <= 3; lot++) {
+      advance(lot == 1 ? 10 : 20);
+      tick();
+      advance(5);
+      tick();
+    }
+    assertThat(outcome(control(room, "end_auction"))).isEqualTo("accepted");
+    UUID assignIntent = UUID.randomUUID();
+    UUID waiveIntent = UUID.randomUUID();
+    var assigned =
+        post(
+            room.commissioner(),
+            auction(room, "/summary/assignments"),
+            Map.of(
+                "intentId",
+                assignIntent.toString(),
+                "franchiseId",
+                room.franchise(1).toString(),
+                "lot",
+                2));
+    assertThat(outcome(assigned)).isEqualTo("accepted");
+    var waived =
+        post(
+            room.commissioner(),
+            auction(room, "/summary/waivers"),
+            Map.of(
+                "intentId",
+                waiveIntent.toString(),
+                "franchiseId",
+                room.franchise(2).toString(),
+                "reason",
+                "Away for the season"));
+    assertThat(outcome(waived)).isEqualTo("accepted");
+    JsonNode before = body(get(room.manager(0), auction(room, "/summary")));
+    long seq = lastSeq(room);
+    assertThat(before.get("openFlags").asInt()).isZero();
+
+    try (Server restarted = new Server(clock.instant())) {
+      var response = restarted.call(HttpMethod.GET, room, "/summary", room.manager(2), null);
+      assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.OK);
+      assertThat(body(response)).isEqualTo(before);
+      assertThat(lastSeq(room)).isEqualTo(seq);
+
+      var resent =
+          restarted.call(
+              HttpMethod.POST,
+              room,
+              "/summary/assignments",
+              room.commissioner(),
+              Map.of(
+                  "intentId",
+                  assignIntent.toString(),
+                  "franchiseId",
+                  room.franchise(1).toString(),
+                  "lot",
+                  2));
+      assertThat(outcome(resent)).isEqualTo("accepted");
+      assertThat(body(resent).get("seq").asLong()).isEqualTo(body(assigned).get("seq").asLong());
+      assertThat(lastSeq(room)).isEqualTo(seq);
+      var stale =
+          restarted.call(
+              HttpMethod.POST,
+              room,
+              "/summary/waivers",
+              room.commissioner(),
+              Map.of(
+                  "intentId",
+                  UUID.randomUUID().toString(),
+                  "franchiseId",
+                  room.franchise(2).toString(),
+                  "reason",
+                  "again"));
+      assertThat(outcome(stale)).isEqualTo("rejected:not_flagged");
+      assertThat(lastSeq(room)).isEqualTo(seq);
+    }
+  }
+
   @Test
   void aRoomWhoseLogCannotBeReplayedDoesNotStopTheServerOrTheOtherRooms() {
     Room broken = room(2, 6);

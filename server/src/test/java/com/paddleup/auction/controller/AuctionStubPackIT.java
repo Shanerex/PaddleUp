@@ -261,6 +261,99 @@ class AuctionStubPackIT extends AbstractAuctionIT {
     assertThat(outcome(bid(exact, exact.manager(0), 1, 300_000))).isEqualTo("accepted");
   }
 
+  /**
+   * 19-auction-summary AC-6 on the second pack: the summary names the stub pack's own role ids, the
+   * unsold players who fill the gap are the ones of that role, and assign and waive work with no
+   * core change.
+   */
+  @Test
+  void theSummaryFlagsAndFixesWorkOnTheStubPack() throws Exception {
+    Room room = stubRoom(2, 6, 100_000_000, 4);
+    ObjectNode config =
+        (ObjectNode) body(get(room.commissioner(), "/api/rooms/" + room.id())).get("config");
+    config.putObject("roleMinimums").put("gk", 1);
+    var saved =
+        put(
+            room.commissioner(),
+            "/api/rooms/" + room.id() + "/config",
+            Map.of("version", configVersion(room.commissioner(), room.id()), "config", config));
+    assertThat(saved.getStatusCode()).as(saved.getBody()).isEqualTo(HttpStatus.OK);
+    goLive(room);
+    // Manager 0 takes lots 1 (a keeper) and 2; the other 18 lots go unsold.
+    for (int lot = 1; lot <= 2; lot++) {
+      long base = state(room, room.commissioner()).get("lot").get("basePrice").asLong();
+      assertThat(outcome(bid(room, room.manager(0), lot, base))).isEqualTo("accepted");
+      advance(10);
+      tick();
+      advance(5);
+      tick();
+    }
+    for (int lot = 3; lot <= 20; lot++) {
+      skipLot();
+    }
+    advance(5);
+    tick();
+    assertThat(state(room, room.commissioner()).get("phase").asText()).isEqualTo("main_done");
+    assertThat(outcome(control(room, "end_auction"))).isEqualTo("accepted");
+
+    JsonNode summary = body(get(room.manager(1), auction(room, "/summary")));
+    assertThat(summary.get("lots").asInt()).isEqualTo(20);
+    assertThat(summary.get("sold").asInt()).isEqualTo(2);
+    assertThat(summary.get("openFlags").asInt()).isEqualTo(1);
+    JsonNode flagged = null;
+    for (JsonNode f : summary.get("franchises")) {
+      if (f.get("franchiseId").asText().equals(room.franchise(1).toString())) {
+        flagged = f;
+      } else {
+        assertThat(f.get("flag").asText()).isEqualTo("none");
+      }
+    }
+    assertThat(flagged.get("roleNeeds").get(0).get("role").asText()).isEqualTo("gk");
+    assertThat(flagged.get("squadShort").asInt()).isEqualTo(2);
+    // Only unsold keepers fill a missing-keeper gap.
+    assertThat(flagged.get("fixes")).hasSize(4);
+    for (JsonNode fix : flagged.get("fixes")) {
+      assertThat(fix.get("player").get("role").asText()).isEqualTo("gk");
+    }
+    int first = flagged.get("fixes").get(0).get("player").get("no").asInt();
+    int second = flagged.get("fixes").get(1).get("player").get("no").asInt();
+
+    var assigned =
+        post(
+            room.commissioner(),
+            auction(room, "/summary/assignments"),
+            Map.of(
+                "intentId",
+                UUID.randomUUID().toString(),
+                "franchiseId",
+                room.franchise(1).toString(),
+                "lot",
+                first));
+    assertThat(outcome(assigned)).isEqualTo("accepted");
+    var waived =
+        post(
+            room.commissioner(),
+            auction(room, "/summary/waivers"),
+            Map.of(
+                "intentId",
+                UUID.randomUUID().toString(),
+                "franchiseId",
+                room.franchise(1).toString(),
+                "reason",
+                "No second player to give"));
+    assertThat(outcome(waived)).isEqualTo("accepted");
+    JsonNode after = body(get(room.manager(0), auction(room, "/summary")));
+    assertThat(after.get("openFlags").asInt()).isZero();
+    for (JsonNode f : after.get("franchises")) {
+      if (f.get("franchiseId").asText().equals(room.franchise(1).toString())) {
+        assertThat(f.get("flag").asText()).isEqualTo("waived");
+        assertThat(f.get("squad").asInt()).isEqualTo(1);
+        assertThat(f.get("squadShort").asInt()).isEqualTo(1);
+      }
+    }
+    assertThat(second).isGreaterThan(first);
+  }
+
   private UUID franchise(String roomId, Person who) {
     return jdbc.queryForObject(
         "SELECT id FROM franchises WHERE room_id = ? AND owner_user_id = ?",

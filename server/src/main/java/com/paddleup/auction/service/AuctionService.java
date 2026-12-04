@@ -10,22 +10,27 @@ import com.paddleup.auction.dto.BidLockDto;
 import com.paddleup.auction.dto.BidRequest;
 import com.paddleup.auction.dto.ControlRequest;
 import com.paddleup.auction.dto.EventsDto;
+import com.paddleup.auction.dto.FixRequest;
 import com.paddleup.auction.dto.IntentResultDto;
 import com.paddleup.auction.dto.PassRequest;
 import com.paddleup.auction.dto.PicksRequest;
 import com.paddleup.auction.dto.PresenceDto;
 import com.paddleup.auction.dto.ReadyRequest;
 import com.paddleup.auction.dto.ScheduleRequest;
+import com.paddleup.auction.dto.SummaryDto;
 import com.paddleup.auction.dto.TicketDto;
 import com.paddleup.auction.exception.AuctionBusyException;
+import com.paddleup.auction.exception.AuctionConflictException;
 import com.paddleup.auction.exception.AuctionNotFoundException;
 import com.paddleup.auction.exception.AuctionRequestException;
 import com.paddleup.auction.model.AuctionEvent;
 import com.paddleup.auction.model.AuctionState;
 import com.paddleup.auction.model.Control;
+import com.paddleup.auction.model.Fix;
 import com.paddleup.auction.model.Intent;
 import com.paddleup.auction.model.Phase;
 import com.paddleup.auction.model.Picks;
+import com.paddleup.auction.model.Reason;
 import com.paddleup.auction.repository.AuctionEventRepository;
 import com.paddleup.rooms.dto.RoomAccessDto;
 import com.paddleup.rooms.exception.RoomForbiddenException;
@@ -224,6 +229,61 @@ public class AuctionService {
         new Control(
             action, request.intentId(), caller.value(), lot, request.reason(), request.resumeAt());
     return AuctionViews.result(await(registry.runner(roomId).control(control)), clock.instant());
+  }
+
+  /**
+   * The summary of an ended auction for any member: each franchise's squad, spend, purse left and
+   * unmet minimums. Refused with 409 {@code not_ended} before the auction has ended.
+   */
+  public SummaryDto summary(UserId caller, UUID roomId) {
+    port.access(roomId, caller);
+    AuctionState state = registry.runner(roomId).state();
+    if (state.phase() != Phase.ENDED) {
+      throw new AuctionConflictException(Reason.NOT_ENDED, "The auction has not ended");
+    }
+    return SummaryViews.summary(state);
+  }
+
+  /**
+   * Assigns an unsold player at base price to a flagged franchise. Commissioner only: a manager is
+   * refused with 403 before anything reaches the runner.
+   */
+  public IntentResultDto assign(UserId caller, UUID roomId, FixRequest request) {
+    if (request == null
+        || request.intentId() == null
+        || request.franchiseId() == null
+        || request.lot() == null) {
+      throw new AuctionRequestException("body", "intentId, franchiseId and lot are required");
+    }
+    if (request.lot() < 1) {
+      throw new AuctionRequestException("lot", "lot must be positive");
+    }
+    return fix(caller, roomId, Fix.Action.ASSIGN, request, request.lot());
+  }
+
+  /** Waives a flagged franchise's minimum with a reason. Commissioner only. */
+  public IntentResultDto waive(UserId caller, UUID roomId, FixRequest request) {
+    if (request == null || request.intentId() == null || request.franchiseId() == null) {
+      throw new AuctionRequestException("body", "intentId and franchiseId are required");
+    }
+    return fix(caller, roomId, Fix.Action.WAIVE, request, 0);
+  }
+
+  private IntentResultDto fix(
+      UserId caller, UUID roomId, Fix.Action action, FixRequest request, int lot) {
+    RoomAccessDto access = port.access(roomId, caller);
+    if (!access.commissioner()) {
+      throw new RoomForbiddenException("Only the Commissioner can do this");
+    }
+    var fix =
+        new Fix(
+            action,
+            request.intentId(),
+            caller.value(),
+            request.franchiseId(),
+            lot,
+            request.reason());
+    return AuctionViews.result(await(registry.runner(roomId).fix(fix)), clock.instant());
   }
 
   /** A franchise's accelerated-round picks; only a franchise owner may send them. */

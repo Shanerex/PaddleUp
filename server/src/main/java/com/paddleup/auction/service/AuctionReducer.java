@@ -83,6 +83,7 @@ public final class AuctionReducer {
       case AUCTION_ENDED -> {
         b.phase = Phase.ENDED;
         b.nextOpenAt = null;
+        b.endedAt = e.at();
       }
       case START_NOW -> {
         if (b.phase == Phase.SCHEDULED) {
@@ -123,6 +124,8 @@ public final class AuctionReducer {
       }
       case PICKS_SUBMITTED -> b.picks.put(e.franchiseId(), ints(e.payload().get("lots")));
       case ROUND_STARTED -> roundStarted(b, e);
+      case FLAG_ASSIGNED -> assigned(b, e);
+      case FLAG_WAIVED -> b.waivers.put(e.franchiseId(), e.text("reason"));
       case LIFELINE_SPENT, LIFELINE_REFUNDED -> {}
     }
     return b.build();
@@ -352,6 +355,18 @@ public final class AuctionReducer {
     b.squads.put(franchise, squad);
     b.lastResult = new LastResult(e.lot(), franchise, price);
     closed(b, e);
+  }
+
+  /** An unsold lot goes to a franchise at the price logged: its squad and purse change. */
+  private static void assigned(AuctionState.Builder b, AuctionEvent e) {
+    UUID franchise = e.franchiseId();
+    long price = e.number("amount");
+    Lot lot = b.lots.get(e.lot() - 1);
+    b.unsold.remove(Integer.valueOf(lot.no()));
+    b.purses.merge(franchise, -price, Long::sum);
+    List<SquadEntry> squad = new ArrayList<>(b.squads.getOrDefault(franchise, List.of()));
+    squad.add(new SquadEntry(lot.no(), lot.playerId(), price));
+    b.squads.put(franchise, squad);
   }
 
   /** A lot closed: no bid is live, and the next lot opens after the gap. */

@@ -1,0 +1,444 @@
+/*
+ * Auction summary: Room.dc.html `summary`, `summaryManager`, `summaryClear` and `summaryResolve`
+ * (App Screens 9k-9n). Team world: --team tokens come from the `.team` element. Colours only from
+ * tokens. Every number is DM Mono tabular (`.num`).
+ */
+.page {
+  max-width: 1040px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.lede {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 18px;
+}
+
+.bannerOpen {
+  background: var(--bad-tint);
+  color: var(--bad);
+}
+
+.bannerClear {
+  background: var(--ok-tint);
+  color: var(--ok);
+}
+
+.bannerText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ink);
+}
+
+.bannerTitle {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.bannerBody {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.resolve {
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.table {
+  padding: 6px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.cols {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--ink-2);
+}
+
+.colName {
+  flex: 1;
+}
+
+.colSquad {
+  width: 52px;
+  text-align: right;
+}
+
+.colSpent {
+  width: 96px;
+  text-align: right;
+}
+
+.colLeft {
+  width: 92px;
+  text-align: right;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border-radius: 16px;
+  color: inherit;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.rowMine {
+  background: var(--team-tint);
+}
+
+.rowOpen {
+  background: var(--bad-tint);
+}
+
+.rowWaived {
+  background: var(--warn-tint);
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.name {
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flag {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.flagOpen {
+  font-weight: 700;
+  color: var(--bad);
+}
+
+.flagWaived {
+  font-weight: 700;
+  color: var(--warn-ink);
+}
+
+.num {
+  font-family: var(--font-mono, "DM Mono", monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  text-align: right;
+}
+
+.numSquad {
+  width: 52px;
+}
+
+.numSquadShort {
+  color: var(--bad);
+}
+
+.numSpent {
+  display: none;
+  width: 96px;
+  color: var(--ink-2);
+}
+
+.numLeft {
+  width: 92px;
+  font-weight: 500;
+}
+
+@media (min-width: 640px) {
+  .numSpent {
+    display: block;
+  }
+
+  .colSpent {
+    display: block;
+  }
+}
+
+@media (max-width: 639px) {
+  .colSpent {
+    display: none;
+  }
+}
+
+.skeleton {
+  height: 360px;
+  border-radius: 24px;
+  background: var(--surface-2);
+}
+
+.fail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--bad-tint);
+}
+
+/* The resolve sheet (summaryResolve). */
+.fix {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.groupOn {
+  border: 2px solid var(--team);
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.groupOn > .choice {
+  background: var(--team-tint);
+}
+
+.radio {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  box-sizing: border-box;
+}
+
+.radioOn {
+  border: 6px solid var(--team);
+}
+
+.choiceText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.choiceTitle {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.choiceSub {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.pick:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  box-sizing: border-box;
+  color: var(--on-team);
+}
+
+.boxOn {
+  border-color: var(--team);
+  background: var(--team);
+}
+
+.pickSub {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.pickBlocked {
+  color: var(--bad);
+}
+
+/* A long unsold pool scrolls inside the group, so the actions stay on screen. */
+.picks {
+  max-height: 232px;
+  overflow-y: auto;
+}
+
+.none {
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.reasonField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 14px 12px;
+}
+
+.fieldLabel {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.fieldHint {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.input {
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--team);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  box-sizing: border-box;
+  resize: none;
+}
+
+.count {
+  align-self: flex-end;
+  font-family: var(--font-mono, "DM Mono", monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.after {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.afterLabel {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--ink-2);
+}
+
+.afterWho {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.afterNum {
+  font-family: var(--font-mono, "DM Mono", monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+}
+
+.error {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bad);
+}
+
+.stale {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--warn-tint);
+  color: var(--warn-ink);
+  font-size: 13px;
+  font-weight: 600;
+}

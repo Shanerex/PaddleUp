@@ -5,7 +5,9 @@ import java.util.Locale;
 
 /**
  * Every kind of change an auction can log. The lifeline kinds (FR-48) are reserved for the advisor
- * spec: they carry type, lot and time only, and nothing here writes them yet.
+ * spec: they carry type, lot and time only, and nothing here writes them yet. The flag kinds are
+ * the Commissioner's post-auction fixes (FR-52): an unsold player assigned at base, or a squad
+ * minimum waived with a reason.
  */
 public enum EventKind {
   SCHEDULED,
@@ -32,7 +34,9 @@ public enum EventKind {
   PICKS_SUBMITTED,
   ROUND_STARTED,
   LIFELINE_SPENT,
-  LIFELINE_REFUNDED;
+  LIFELINE_REFUNDED,
+  FLAG_ASSIGNED,
+  FLAG_WAIVED;
 
   /** The wire and database form, such as {@code bid_accepted}. */
   public String value() {
