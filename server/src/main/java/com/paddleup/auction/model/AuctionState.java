@@ -33,6 +33,10 @@ import java.util.UUID;
  * starts; a re-opened lot keeps those of the lot it replays) and {@code accelSize} how many lots
  * the round has. {@code lotsClosed} counts every lot that has closed, sold, unsold or skipped (a
  * main-round lot picked for the accelerated round stays counted; a re-opened lot is taken off).
+ *
+ * <p>{@code endedAt} is when the auction ended (null until then). {@code waivers} holds, by
+ * franchise, the reason the Commissioner gave for waiving its squad minimum after the auction
+ * ended; a franchise with an entry no longer has an open flag.
  */
 public record AuctionState(
     UUID roomId,
@@ -67,7 +71,9 @@ public record AuctionState(
     Map<UUID, List<Integer>> picks,
     Map<Integer, AccelSlot> accel,
     int accelSize,
-    int lotsClosed) {
+    int lotsClosed,
+    Instant endedAt,
+    Map<UUID, String> waivers) {
 
   public static final String MAIN = "main";
   public static final String ACCELERATED = "accelerated";
@@ -88,6 +94,7 @@ public record AuctionState(
     picks.forEach((id, nos) -> pickCopy.put(id, List.copyOf(nos)));
     picks = Collections.unmodifiableMap(pickCopy);
     accel = Collections.unmodifiableMap(new LinkedHashMap<>(accel));
+    waivers = Collections.unmodifiableMap(new LinkedHashMap<>(waivers));
   }
 
   /** A room with no auction yet. {@code catalog} may be empty until the lots are frozen. */
@@ -125,7 +132,9 @@ public record AuctionState(
         Map.of(),
         Map.of(),
         0,
-        0);
+        0,
+        null,
+        Map.of());
   }
 
   /** The lot being auctioned now, or the one that just closed; null before lot 1 opens. */
@@ -195,6 +204,8 @@ public record AuctionState(
     public Map<Integer, AccelSlot> accel;
     public int accelSize;
     public int lotsClosed;
+    public Instant endedAt;
+    public Map<UUID, String> waivers;
 
     private Builder(AuctionState s) {
       roomId = s.roomId;
@@ -230,6 +241,8 @@ public record AuctionState(
       accel = new LinkedHashMap<>(s.accel);
       accelSize = s.accelSize;
       lotsClosed = s.lotsClosed;
+      endedAt = s.endedAt;
+      waivers = new LinkedHashMap<>(s.waivers);
     }
 
     public AuctionState build() {
@@ -266,7 +279,9 @@ public record AuctionState(
           picks,
           accel,
           accelSize,
-          lotsClosed);
+          lotsClosed,
+          endedAt,
+          waivers);
     }
   }
 }

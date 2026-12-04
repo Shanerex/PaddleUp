@@ -76,6 +76,8 @@ final class AuditViews {
             EventKind.NOMINATING_OPENED,
             EventKind.PICKS_SUBMITTED,
             EventKind.ROUND_STARTED,
+            EventKind.FLAG_ASSIGNED,
+            EventKind.FLAG_WAIVED,
             EventKind.AUCTION_ENDED)) {
       CATEGORY.put(k, Filter.ADMIN);
     }
@@ -94,6 +96,8 @@ final class AuditViews {
     DETAIL.put(EventKind.RESUME_LOBBY_OPENED, List.of("liveAt"));
     DETAIL.put(EventKind.MAIN_DONE, List.of("pool"));
     DETAIL.put(EventKind.ROUND_STARTED, List.of("order"));
+    DETAIL.put(EventKind.FLAG_ASSIGNED, List.of("amount"));
+    DETAIL.put(EventKind.FLAG_WAIVED, List.of("reason"));
     DETAIL.put(EventKind.PICKS_SUBMITTED, List.of("lots"));
     PRIVATE.put(EventKind.PICKS_SUBMITTED, List.of("lots"));
   }

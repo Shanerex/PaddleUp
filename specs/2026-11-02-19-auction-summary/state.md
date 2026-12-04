@@ -1,12 +1,12 @@
 ---
 feature: 2026-11-02-19-auction-summary
-phase: requirements
+phase: build
 status: draft
 g1: none
-g2: none
+g2: approved:Shanerex:2026-12-04
 g3: none
 bump: none
-next: when deps are merged: git switch -c feature/2026-11-02-19-auction-summary main, write quick.md (quick lane, docs/roadmap.md), then /rx:next
+next: rx:dev builds quick.md tasks T-1..T-6
 ---
 # State: 2026-11-02-19-auction-summary
 
@@ -19,3 +19,5 @@ next: when deps are merged: git switch -c feature/2026-11-02-19-auction-summary 
 - 2026-11-02 intake: who: Commissioner (resolves flags); all Managers.
 - 2026-11-02 intake: done-when: at close a summary shows every squad, spend and purse left, and flags any franchise below the squad or a role minimum for Commissioner resolution.
 - 2026-11-17 intake: design refs drawn (P-1, approved 2026-11-17 by Shanerex): App Screens 9k-9n (Room `summary`, `summaryResolve`, `summaryManager`, `summaryClear`). Open: 19 ships before 25-report-card, so the Report Card link on the summary needs hiding until 25.
+- 2026-12-04 plan: quick.md drafted (6 ACs, 6 tasks); awaiting g2
+- 2026-12-04 plan: g2 approved by Shanerex; phase build
