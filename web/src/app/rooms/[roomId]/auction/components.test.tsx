@@ -16,7 +16,7 @@ import { buildView, type ViewInput } from "../../../../auction/view";
 import { BidDock } from "./bid-dock";
 import { Lobby } from "./lobby";
 import { LotCard } from "./lot-card";
-import { AdjournedCard, ClosedCard, Notices } from "./notices";
+import { AdjournedCard, Notices } from "./notices";
 
 afterEach(cleanup);
 
@@ -327,12 +327,9 @@ describe("Notices", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("adjourned says where it stopped, and closed links back to the room", () => {
+  it("adjourned says where it stopped", () => {
     render(<AdjournedCard lotsDone={86} squad={4} purse="€12 M" resumes={null} />);
     expect(screen.getByTestId("adjourned-card").textContent).toContain("Adjourned after 86 lots");
-    cleanup();
-    render(<ClosedCard roomHref="/rooms/r1" />);
-    expect(screen.getByRole("link", { name: /Back to room/ }).getAttribute("href")).toBe("/rooms/r1");
   });
 });
 

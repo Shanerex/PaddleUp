@@ -87,6 +87,10 @@ export function auditText(e: AuditEntry, n: Names): string {
       return `${who} sent picks for the accelerated round`;
     case "round_started":
       return `Accelerated round started · ${Array.isArray(d.order) ? d.order.length : 0} lots`;
+    case "flag_assigned":
+      return `Commissioner assigned${lotPlayer} to ${who} at base ${n.money(num(d.amount) ?? 0)}`;
+    case "flag_waived":
+      return `Commissioner waived the squad minimum for ${who}${str(d.reason) ? ` · "${d.reason}"` : ""}`;
     case "auction_ended":
       return "The auction ended";
     default:

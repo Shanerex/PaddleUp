@@ -23,6 +23,6 @@ shown in the audit log. Design refs: App Screens 9k-9n (Room `summary`, `summary
 - [x] T-1 (AC-1, AC-6): Summary query in the auction service over the replayed state and `SquadRules`; endpoint, DTO, tests on both packs.
 - [x] T-2 (AC-3, AC-5): `FLAG_ASSIGNED` event kind: guard (role, phase, purse, max, quota), reducer, replay test, audit entry.
 - [x] T-3 (AC-4, AC-5): `FLAG_WAIVED` event kind with reason: validation, reducer, replay test, audit entry.
-- [ ] T-4 (AC-2): Summary page on the Auction tab (9k, 9m, 9n), Report Card link hidden; regenerate API types.
-- [ ] T-5 (AC-3, AC-4): Resolve sheet (9l) with assign and waive, refresh after success, error on refusal.
-- [ ] T-6 (AC-2..AC-5): e2e: close, resolve both ways, new tab and stale sheet, 390 and 1440 beside the mocks.
+- [x] T-4 (AC-2): Summary page on the Auction tab (9k, 9m, 9n), Report Card link hidden; regenerate API types.
+- [x] T-5 (AC-3, AC-4): Resolve sheet (9l) with assign and waive, refresh after success, error on refusal.
+- [x] T-6 (AC-2..AC-5): e2e: close, resolve both ways, new tab and stale sheet, 390 and 1440 beside the mocks.

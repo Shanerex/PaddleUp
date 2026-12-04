@@ -284,23 +284,6 @@ export function AdjournedCard({
   );
 }
 
-/** A closed auction (Spotlight `closed`): no auction UI, only the way back to the room. */
-export function ClosedCard({ roomHref }: { roomHref: string }) {
-  return (
-    <div className={s.panelCard} data-testid="closed-card">
-      <span className={s.panelTile}>
-        <Icon name="flag" size={32} />
-      </span>
-      <div className={s.panelTitle}>That&apos;s a wrap</div>
-      <div className={s.panelBody}>The auction has ended and every squad is locked in. There&apos;s nothing left to bid on.</div>
-      <Link href={roomHref} className={s.panelAction}>
-        <Icon name="arrow_back" size={20} />
-        Back to room
-      </Link>
-    </div>
-  );
-}
-
 /** The room has no auction to show (Spotlight `noAuction`, 3m): the Commissioner can schedule from here. */
 export function NoAuctionCard({ roomHref, onSchedule }: { roomHref: string; onSchedule?: () => void }) {
   return (
