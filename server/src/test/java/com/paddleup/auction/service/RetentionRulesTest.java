@@ -101,7 +101,8 @@ class RetentionRulesTest {
   @Test
   void theSizeIsCheckedBeforeAnyPlayerLookup() {
     // Over the limit and every id unknown: the size answers first, with no lookup per id.
-    List<UUID> many = java.util.stream.IntStream.range(0, 50).mapToObj(i -> UUID.randomUUID()).toList();
+    List<UUID> many =
+        java.util.stream.IntStream.range(0, 50).mapToObj(i -> UUID.randomUUID()).toList();
     assertThat(RetentionRules.check(SLAB, A, many)).contains(Reason.RETENTION_LIMIT);
   }
 

@@ -156,15 +156,7 @@ public final class ControlRules {
       return accept(
           Events.rtmReversed(seq, now, of, buyer, price, c.actor(), c.intentId()),
           Events.lotReopened(
-              seq + 1,
-              now,
-              of,
-              s.lots().size() + 1,
-              reason,
-              buyer,
-              price,
-              c.actor(),
-              null));
+              seq + 1, now, of, s.lots().size() + 1, reason, buyer, price, c.actor(), null));
     }
     return accept(
         Events.lotReopened(
