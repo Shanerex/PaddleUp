@@ -609,7 +609,7 @@ export function RoomView({ roomId, note }: { roomId: string; note?: string }) {
                           {step.label}
                         </Button>
                       ))}
-                      {room.state === "setup" && (
+                      {(room.state === "setup" || room.state === "retention") && (
                         <ButtonLink href={`/rooms/${roomId}/previous-squads`} size="M48" variant="glass" icon="history">
                           Previous squads
                         </ButtonLink>

@@ -292,6 +292,17 @@ describe("RoomView as the Commissioner (Room `setup`, `setupReady`, `setupAdmin`
     expect(advanceRoom).not.toHaveBeenCalled();
   });
 
+  it("offers the Previous squads link in a legacy retention room too, where edits are still allowed", async () => {
+    vi.mocked(getRoom).mockResolvedValue(room("retention"));
+    render(<RoomView roomId="room-1" />);
+
+    await screen.findByRole("button", { name: "Schedule auction" });
+    // The hero button and the Commissioner's rail item, as in setup.
+    const links = screen.getAllByRole("link", { name: "Previous squads" });
+    expect(links.length).toBeGreaterThanOrEqual(2);
+    for (const l of links) expect(l.getAttribute("href")).toBe("/rooms/room-1/previous-squads");
+  });
+
   it("opens the schedule sheet, not the room advance, and lands in the lobby once the server accepts", async () => {
     vi.mocked(getRoom).mockResolvedValue(room("retention"));
     vi.mocked(scheduleAuction).mockResolvedValue({ phase: "scheduled" } as AuctionState);
