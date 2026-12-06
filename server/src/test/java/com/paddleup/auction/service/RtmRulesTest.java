@@ -380,6 +380,49 @@ class RtmRulesTest {
     assertThat(apply(invoked, resume).rtm().step()).isEqualTo(Rtm.RAISE);
   }
 
+  @Test
+  void aMatchCountsTowardTheTagLimitLikeARetentionAndAReopenGivesItBack() {
+    // "cap" is limited to 1 and A has used none of it: lot 1 (PC2, a "cap" player) is offered.
+    AuctionState live = live(940, 1, 0, 1);
+    assertThat(RtmRules.eligible(wonByB(live, 20), GUARDS)).contains(A);
+    AuctionState hammered =
+        apply(
+            wonByB(live, 20),
+            TimerRules.due(wonByB(live, 20), HAMMER, Duration.ofMinutes(2), GUARDS));
+    AuctionState invoked =
+        accept(
+            hammered,
+            decide(hammered, Intent.Kind.RTM_INVOKE, A, USER_A, 0, HAMMER.plusSeconds(2)));
+    AuctionState atMatch =
+        accept(invoked, decide(invoked, Intent.Kind.RTM_HOLD, B, USER_B, 0, HAMMER.plusSeconds(8)));
+
+    var matched =
+        accept(
+            atMatch, decide(atMatch, Intent.Kind.RTM_MATCH, A, USER_A, 0, HAMMER.plusSeconds(12)));
+
+    assertThat(matched.rtmSetup().tagUsed().get(A)).containsEntry("cap", 1);
+    // The limit is reached, so A is no longer offered another "cap" player.
+    assertThat(
+            matched.rtmSetup().tagUsed().get(A).get("cap")
+                >= matched.rtmSetup().tagLimits().get("cap"))
+        .isTrue();
+
+    var decision =
+        ControlRules.decide(
+            matched,
+            new com.paddleup.auction.model.Control(
+                com.paddleup.auction.model.Control.Action.REOPEN,
+                UUID.randomUUID(),
+                USER_A,
+                1,
+                "mistake",
+                null),
+            HAMMER.plusSeconds(20),
+            Duration.ofMinutes(2));
+    var reopened = apply(matched, ((Decision.Accepted) decision).events());
+    assertThat(reopened.rtmSetup().tagUsed().get(A)).containsEntry("cap", 0);
+  }
+
   // ---- AC-16: re-open of a matched lot ----
 
   @Test

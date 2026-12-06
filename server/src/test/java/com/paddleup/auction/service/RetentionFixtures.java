@@ -103,6 +103,11 @@ final class RetentionFixtures {
    * purseA} its purse; lot 1 is open with a 20 s deadline.
    */
   static AuctionState live(long purseA, int cardsA, int cappedUsedA) {
+    return live(purseA, cardsA, cappedUsedA, 2);
+  }
+
+  /** As {@link #live(long, int, int)} with the "cap" tag limited to {@code capLimit}. */
+  static AuctionState live(long purseA, int cardsA, int cappedUsedA, int capLimit) {
     AuctionState closed = windowClosed();
     long seq = closed.lastSeq() + 1;
     Map<String, Object> rtm = new LinkedHashMap<>();
@@ -111,7 +116,7 @@ final class RetentionFixtures {
     rtm.put("matchSeconds", 30);
     rtm.put("cards", Map.of(A.toString(), cardsA, B.toString(), 3));
     rtm.put("tagUsed", Map.of(A.toString(), Map.of("cap", cappedUsedA, "unc", 1)));
-    rtm.put("tagLimits", Map.of("cap", 2, "unc", 1));
+    rtm.put("tagLimits", Map.of("cap", capLimit, "unc", 1));
     rtm.put("prevFranchise", Map.of(PC2.toString(), A.toString(), PB1.toString(), B.toString()));
     Map<String, Object> extra = new LinkedHashMap<>();
     extra.put(

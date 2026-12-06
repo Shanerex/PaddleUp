@@ -194,24 +194,40 @@ public class AuctionService {
     AuditViews.Filter filter =
         AuditViews.Filter.fromValue(kind == null ? "all" : kind)
             .orElseThrow(() -> new AuctionRequestException("kind", "Unknown filter"));
-    if (after < 0) {
-      throw new AuctionRequestException("after", "Must be 0 or more");
-    }
     int max = props.eventsPageMax();
     int page = limit == null ? max : Math.max(1, Math.min(limit, max));
-    List<String> kinds = AuditViews.kinds(filter);
-    List<AuctionEvent> found =
-        kinds.isEmpty() ? List.of() : events.afterOfKinds(roomId, kinds, after, page + 1);
-    boolean more = found.size() > page;
-    AuctionState state = registry.runner(roomId).state();
-    List<AuditEntryDto> entries =
-        found.stream().limit(page).map(e -> AuditViews.entry(e, state, viewer)).toList();
-    long last = entries.isEmpty() ? after : entries.get(entries.size() - 1).seq();
-    if (after == 0 && (filter == AuditViews.Filter.ALL || filter == AuditViews.Filter.ADMIN)) {
-      List<AuditEntryDto> merged = new ArrayList<>(retentionEntries(roomId));
-      merged.addAll(entries);
-      entries = merged;
+    boolean withLog = filter == AuditViews.Filter.ALL || filter == AuditViews.Filter.ADMIN;
+    List<AuditEntryDto> log = withLog ? retentionEntries(roomId) : List.of();
+    // A negative cursor is the seq of a room log row; room log rows all come before the events.
+    int logFrom = 0;
+    long eventsAfter = after;
+    if (after < 0) {
+      int at = -1;
+      for (int i = 0; i < log.size(); i++) {
+        if (log.get(i).seq() == after) {
+          at = i;
+        }
+      }
+      if (at < 0) {
+        throw new AuctionRequestException("after", "Must be 0 or more");
+      }
+      logFrom = at + 1;
+      eventsAfter = 0;
+    } else if (after > 0) {
+      logFrom = log.size();
     }
+    List<AuditEntryDto> entries =
+        new ArrayList<>(log.subList(logFrom, Math.min(log.size(), logFrom + page)));
+    int room = page - entries.size();
+    List<String> kinds = AuditViews.kinds(filter);
+    boolean more = logFrom + entries.size() < log.size();
+    if (!kinds.isEmpty() && (room > 0 || !more)) {
+      List<AuctionEvent> found = events.afterOfKinds(roomId, kinds, eventsAfter, room + 1);
+      AuctionState state = registry.runner(roomId).state();
+      found.stream().limit(room).map(e -> AuditViews.entry(e, state, viewer)).forEach(entries::add);
+      more = found.size() > room;
+    }
+    long last = entries.isEmpty() ? after : entries.get(entries.size() - 1).seq();
     return new AuditDto(entries, last, more, clock.instant());
   }
 

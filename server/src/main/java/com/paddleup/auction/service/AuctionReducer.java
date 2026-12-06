@@ -161,12 +161,20 @@ public final class AuctionReducer {
       }
       case RTM_MATCHED -> {
         if (b.rtmSetup != null) {
-          b.rtmSetup = b.rtmSetup.withCardChange(e.franchiseId(), -1).withMatched(e.lot(), true);
+          b.rtmSetup =
+              b.rtmSetup
+                  .withCardChange(e.franchiseId(), -1)
+                  .withTagUsed(e.franchiseId(), b.lots.get(e.lot() - 1).tags(), 1)
+                  .withMatched(e.lot(), true);
         }
       }
       case RTM_REVERSED -> {
         if (b.rtmSetup != null) {
-          b.rtmSetup = b.rtmSetup.withCardChange(e.franchiseId(), 1).withMatched(e.lot(), false);
+          b.rtmSetup =
+              b.rtmSetup
+                  .withCardChange(e.franchiseId(), 1)
+                  .withTagUsed(e.franchiseId(), b.lots.get(e.lot() - 1).tags(), -1)
+                  .withMatched(e.lot(), false);
         }
       }
     }

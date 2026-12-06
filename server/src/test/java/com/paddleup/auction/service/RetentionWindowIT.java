@@ -320,6 +320,39 @@ class RetentionWindowIT extends RetentionSupport {
         .isEqualTo(HttpStatus.OK);
   }
 
+  @Test
+  void theFirstAuditPageStaysWithinItsSizeAndTheRoomLogRowsContinueUnderTheSameCursor() {
+    Room room = continueRoom(12);
+    clock.freeze(T0.minusSeconds(3600));
+    scheduleContinue(room, T0, T0.minusSeconds(600));
+    retain(room, room.manager(0), List.of(pool(room).get(0)));
+
+    List<String> all = new java.util.ArrayList<>();
+    long after = 0;
+    int pages = 0;
+    boolean more = true;
+    while (more) {
+      JsonNode page =
+          body(get(room.commissioner(), auction(room, "/audit?kind=admin&limit=2&after=" + after)));
+      assertThat(page.get("entries").size()).isLessThanOrEqualTo(2);
+      page.get("entries").forEach(e -> all.add(e.get("kind").asText()));
+      after = page.get("lastSeq").asLong();
+      more = page.get("more").asBoolean();
+      assertThat(++pages).isLessThan(10);
+    }
+
+    // The retention setting and two previous squads from the room log, then the event log.
+    assertThat(all)
+        .containsExactly(
+            "retention_config_saved",
+            "retention_squad_saved",
+            "retention_squad_saved",
+            "scheduled",
+            "retention_saved");
+    JsonNode whole = body(get(room.commissioner(), auction(room, "/audit?kind=admin")));
+    assertThat(whole.get("entries").findValuesAsText("kind")).containsExactlyElementsOf(all);
+  }
+
   // ---- AC-4, AC-5, AC-6: the close and go-live ----
 
   @Test
