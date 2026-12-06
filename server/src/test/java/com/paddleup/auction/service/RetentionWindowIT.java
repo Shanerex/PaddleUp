@@ -512,6 +512,29 @@ class RetentionWindowIT extends RetentionSupport {
   }
 
   @Test
+  void aRemovedFranchisesPicksDoNotCountAgainstThePoolSoTheCloseWarnsOfNothingFalse() {
+    Room room = room(3, 5);
+    retentionConfig(room, 4, 4, "custom");
+    previous(room, 0, pool(room).subList(0, 4), 10);
+    clock.freeze(T0.minusSeconds(3600));
+    scheduleContinue(room, T0, T0.minusSeconds(600));
+    retain(room, room.manager(0), pool(room).subList(0, 4));
+    jdbc.update("DELETE FROM franchises WHERE id = ?", room.franchise(0));
+
+    clock.freeze(T0.minusSeconds(600));
+    tick();
+
+    // The removed franchise keeps nothing at go-live, so all 5 players stay for the 2 left.
+    assertThat(eventCount(room, "retention_closed")).isEqualTo(1);
+    assertThat(eventCount(room, "pool_short")).isZero();
+    assertThat(state(room, room.commissioner()).get("retention").has("poolShort")).isFalse();
+    clock.freeze(T0);
+    tick();
+    assertThat(phase(room)).isEqualTo("live");
+    assertThat(eventCount(room, "start_refused")).isZero();
+  }
+
+  @Test
   void retainedPlayersFillSquadPlacesSoTheyCountTowardThePoolMinimum() {
     Room room = room(3, 6);
     retentionConfig(room, 4, 4, "custom");

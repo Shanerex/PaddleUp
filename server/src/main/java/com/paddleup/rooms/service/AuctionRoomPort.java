@@ -119,8 +119,9 @@ public class AuctionRoomPort {
 
   /**
    * Why the auction pool cannot fill every squad once the {@code retained} players (player id to
-   * the franchise that keeps it) are taken out of it, or empty when it can. A retained player takes
-   * a squad place, up to the squad minimum, so it counts toward what the pool must still supply.
+   * the franchise that keeps it) are taken out of it, or empty when it can. Only players of active
+   * franchises count: a removed franchise keeps nothing at go-live. A retained player takes a squad
+   * place, up to the squad minimum, so it counts toward what the pool must still supply.
    */
   @Transactional(readOnly = true)
   public Optional<String> poolRefusal(UUID roomId, Map<UUID, UUID> retained) {
@@ -132,11 +133,10 @@ public class AuctionRoomPort {
     Map<UUID, Integer> perFranchise = new HashMap<>();
     int present = 0;
     for (var e : retained.entrySet()) {
-      if (inPool.contains(e.getKey())) {
+      // Only an active franchise keeps a player at go-live; a removed one's picks stay in the pool.
+      if (inPool.contains(e.getKey()) && active.contains(e.getValue())) {
         present++;
-        if (active.contains(e.getValue())) {
-          perFranchise.merge(e.getValue(), 1, Integer::sum);
-        }
+        perFranchise.merge(e.getValue(), 1, Integer::sum);
       }
     }
     int squadMin = room.config().squadMin();
