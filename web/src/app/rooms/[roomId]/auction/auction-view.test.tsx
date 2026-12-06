@@ -1332,6 +1332,33 @@ describe("AuctionView right to match (AuctionRtm, Auction Explorations 3af-3ag)"
     expect(vi.mocked(sendRtm).mock.calls[0].slice(0, 4)).toEqual(["r1", 1, "raise", 2_000_000]);
   });
 
+  it("starts the next RTM's raise from its own next increment, not the stepper position of the last one", async () => {
+    feed.set(snap(offer("raise"), {}));
+    vi.mocked(getRoom).mockResolvedValue(room({ myFranchiseId: "fb" }));
+    render(<AuctionView roomId="r1" />);
+
+    expect((await screen.findByTestId("rtm-raise")).textContent).toBe("1.9 M");
+    await userEvent.click(screen.getByRole("button", { name: "Raise more" }));
+    await userEvent.click(screen.getByRole("button", { name: "Raise more" }));
+    expect(screen.getByTestId("rtm-raise").textContent).toBe("2.1 M");
+
+    // The RTM ends, then another lot's RTM reaches the raise step: back to its next increment.
+    act(() => feed.set(snap(live())));
+    act(() =>
+      feed.set(
+        snap(
+          offer("raise", {
+            lot: { ...lot, no: 2, name: "Fake 2", basePrice: 300_000 },
+            currentBid: 1_000_000,
+            rtm: { step: "raise", rtmFranchiseId: "fa", winnerFranchiseId: "fb", offered: 1_000_000, standing: 1_000_000, nextRaise: 1_100_000, stepSeconds: 20 },
+          }),
+          {},
+        ),
+      ),
+    );
+    expect((await screen.findByTestId("rtm-raise")).textContent).toBe("1.1 M");
+  });
+
   it("shows a waiting line to a franchise that has no decision to make", async () => {
     feed.set(snap(offer("raise")));
     render(<AuctionView roomId="r1" />);

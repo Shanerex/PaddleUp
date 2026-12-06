@@ -312,7 +312,12 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
   // Right to match: the winner's raise is set with the stepper (never below the next increment); each
   // decision is one intent. The settled line shows for a few seconds after the hammer falls.
   const rtmNow = state?.rtm ?? null;
-  const [raiseTo, setRaiseTo] = useState<number | null>(null);
+  // The stepper position belongs to one lot's one step: it is dropped when the RTM ends, the lot
+  // changes or the step changes, so a raise set for one lot is never carried to the next.
+  const rtmKey = rtmNow ? `${lotNo}:${rtmNow.step}` : null;
+  const [raiseSet, setRaiseSet] = useState<{ key: string; amount: number } | null>(null);
+  const raiseTo = raiseSet && raiseSet.key === rtmKey ? raiseSet.amount : null;
+  const setRaiseTo = (amount: number) => rtmKey && setRaiseSet({ key: rtmKey, amount });
   const raiseAmount = rtmNow ? Math.max(rtmNow.nextRaise, raiseTo ?? 0) : 0;
   const [rtmBusy, setRtmBusy] = useState(false);
   const rtmAct = async (action: RtmAction, amount?: number) => {
