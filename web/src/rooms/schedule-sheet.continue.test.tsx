@@ -82,6 +82,35 @@ describe("ScheduleSheet: Fresh or Continue (Room `sheetScheduleContinue`)", () =
     expect(onDone).not.toHaveBeenCalled();
   });
 
+  it("defaults the close to a day before the start, or halfway from now when the start is under a day away", () => {
+    open({ defaultMode: "continue" });
+    expect((screen.getByLabelText("Retention close date") as HTMLInputElement).value).toBe("2031-02-02");
+    expect((screen.getByLabelText("Retention close time") as HTMLInputElement).value).toBe("20:15");
+
+    // Now is 12:00 on the 2nd; a start at 08:00 on the 3rd leaves 20 h, so the close is 10 h on.
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2031-01-03" } });
+    fireEvent.change(screen.getByLabelText("Start time"), { target: { value: "08:00" } });
+    expect((screen.getByLabelText("Retention close date") as HTMLInputElement).value).toBe("2031-01-02");
+    expect((screen.getByLabelText("Retention close time") as HTMLInputElement).value).toBe("22:00");
+  });
+
+  it("tells a close in the past apart from a close that is not before the start, without sending", async () => {
+    const { onDone } = open({ defaultMode: "continue" });
+    const user = userEvent.setup();
+
+    fireEvent.change(screen.getByLabelText("Retention close date"), { target: { value: "2031-01-01" } });
+    await user.click(screen.getByRole("button", { name: "Schedule and open retention" }));
+    expect((await screen.findByTestId("schedule-late")).textContent).toBe("That retention close has already gone. Pick a later one.");
+
+    fireEvent.change(screen.getByLabelText("Retention close date"), { target: { value: "2031-02-03" } });
+    fireEvent.change(screen.getByLabelText("Retention close time"), { target: { value: "20:15" } });
+    await user.click(screen.getByRole("button", { name: "Schedule and open retention" }));
+    expect((await screen.findByTestId("schedule-late")).textContent).toBe("Retention has to close before bidding opens. Pick an earlier close or a later start.");
+
+    expect(scheduleAuction).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
   it("explains a Continue with no previous squads and links to assigning them", async () => {
     vi.mocked(scheduleAuction).mockRejectedValue(new ApiError(409, { error: "no_previous_squad", message: "no" }));
     const { onDone } = open({ defaultMode: "continue" });

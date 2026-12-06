@@ -66,10 +66,14 @@ class RetentionWindowIT extends RetentionSupport {
 
     retentionConfig(room, 2, 1, "slab");
     previous(room, 0, pool(room).subList(0, 2), 0);
-    for (Instant bad : List.of(T0, T0.plusSeconds(1), T0.minusSeconds(7200))) {
+    for (Instant bad : List.of(T0, T0.plusSeconds(1))) {
       var refused = scheduleContinue(room, T0, bad);
       assertThat(refused.getStatusCode()).as(bad.toString()).isEqualTo(HttpStatus.BAD_REQUEST);
+      assertThat(body(refused).get("message").asText()).contains("before the start");
     }
+    var gone = scheduleContinue(room, T0, T0.minusSeconds(7200));
+    assertThat(gone.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(body(gone).get("message").asText()).contains("in the past");
     var noClose =
         put(
             room.commissioner(),

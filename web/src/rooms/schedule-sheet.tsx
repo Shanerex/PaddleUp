@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ApiError, scheduleAuction, type AuctionState, type IntentResult } from "../api/client";
 import { useTicker } from "../auction/useLive";
 import { Button } from "../ui/Button";
@@ -29,6 +29,25 @@ export function pickedInstant(date: string, time: string): Date | null {
   return Number.isNaN(at.getTime()) ? null : at;
 }
 
+/**
+ * Where the retention close starts: a day before the start, else halfway between now and the start,
+ * so it is after now and before the start whenever the start is ahead. Blank without a start.
+ */
+function defaultClose(start: Date | null, now: number | null): { date: string; time: string } {
+  if (!start) return { date: "", time: "" };
+  let at = start.getTime() - DAY_MS;
+  if (now !== null && at <= now) at = now + Math.floor((start.getTime() - now) / 2);
+  return fields(new Date(at));
+}
+
+/** What is wrong with the retention close, or null: gone already, or not before the start. */
+function closeProblem(close: Date | null, start: Date, now: number | null): Problem | null {
+  if (!close) return { kind: "late", message: "Pick a date and time for the retention close." };
+  if (now !== null && close.getTime() <= now) return { kind: "late", message: PAST_CLOSE };
+  if (close.getTime() >= start.getTime()) return { kind: "late", message: LATE_CLOSE };
+  return null;
+}
+
 /** "in 5d 22h", "in 3h 14m", "in 12m". */
 export function untilLabel(ms: number): string {
   const mins = Math.max(0, Math.floor(ms / 60_000));
@@ -51,6 +70,9 @@ function zoneLine(): string {
   const where = [city, offset && `(${offset})`].filter(Boolean).join(" ");
   return `Your time${where ? ` · ${where}` : ""}. Every manager sees it in their own time.`;
 }
+
+const PAST_CLOSE = "That retention close has already gone. Pick a later one.";
+const LATE_CLOSE = "Retention has to close before bidding opens. Pick an earlier close or a later start.";
 
 type Problem =
   | { kind: "past"; message: string }
@@ -118,13 +140,9 @@ export function ScheduleSheet({
   const [date, setDate] = useState(initial.date);
   const [time, setTime] = useState(initial.time);
   const [cont, setCont] = useState(mode === "new" && defaultMode === "continue");
-  // The retention close starts a day before the start; the Commissioner moves it.
-  const [closeInitial] = useState(() => {
-    const first = pickedInstant(initial.date, initial.time);
-    return first ? fields(new Date(first.getTime() - DAY_MS)) : { date: "", time: "" };
-  });
-  const [closeDate, setCloseDate] = useState(closeInitial.date);
-  const [closeTime, setCloseTime] = useState(closeInitial.time);
+  // Until the Commissioner moves it, the retention close follows the start: a day before it, or
+  // halfway from now when the start is less than a day away, so it is always ahead of now.
+  const [closeEdit, setCloseEdit] = useState<{ date: string; time: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [zone] = useState(zoneLine);
@@ -134,6 +152,11 @@ export function ScheduleSheet({
   const resume = mode === "adjourn" || mode === "retime";
   const picked = pickedInstant(date, time);
   const now = serverNow();
+  const closeDefault = useMemo(() => defaultClose(picked, serverNow()), [picked?.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeDate = (closeEdit ?? closeDefault).date;
+  const closeTime = (closeEdit ?? closeDefault).time;
+  const setCloseDate = (date: string) => setCloseEdit({ date, time: closeTime });
+  const setCloseTime = (time: string) => setCloseEdit({ date: closeDate, time });
   const ahead = picked !== null && now !== null ? picked.getTime() - now : null;
   const showUntil = ahead !== null && ahead > 0 && problem?.kind !== "past";
   const when =
@@ -168,7 +191,14 @@ export function ScheduleSheet({
         }
         return;
       }
-      if (cont && !closePicked) return;
+      if (cont && showMode) {
+        // Said here, with the right advice, before anything is sent.
+        const bad = closeProblem(closePicked, picked, serverNow());
+        if (bad) {
+          setProblem(bad);
+          return;
+        }
+      }
       if (!showMode) {
         onDone(await scheduleAuction(roomId, picked.toISOString()));
       } else {
@@ -179,7 +209,7 @@ export function ScheduleSheet({
       if (e instanceof ApiError && e.status === 400 && body?.field === "startsAt") {
         setProblem({ kind: "past", message: "That time has already gone. Pick a later one." });
       } else if (e instanceof ApiError && e.status === 400 && body?.field === "retentionCloseAt") {
-        setProblem({ kind: "late", message: "Retention has to close before bidding opens. Pick an earlier close or a later start." });
+        setProblem(closeProblem(closePicked, picked, serverNow()) ?? { kind: "late", message: LATE_CLOSE });
       } else if (e instanceof ApiError && e.status === 409 && body?.error === "no_previous_squad") {
         setProblem({ kind: "noprev", message: "Continue needs at least one franchise with last season's players. Assign them, or pick Fresh auction. Nothing was saved." });
       } else if (e instanceof ApiError && e.status === 409 && body?.error === "not_ready" && body.message) {

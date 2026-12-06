@@ -433,9 +433,15 @@ final class AuctionRunner {
       Instant startsAt,
       Instant closeAt,
       RetentionInputsDto inputs) {
-    if (closeAt == null || !closeAt.isAfter(now) || !closeAt.isBefore(startsAt)) {
+    if (closeAt == null) {
+      throw new AuctionRequestException("retentionCloseAt", "A retention close is required");
+    }
+    if (!closeAt.isAfter(now)) {
+      throw new AuctionRequestException("retentionCloseAt", "The retention close is in the past");
+    }
+    if (!closeAt.isBefore(startsAt)) {
       throw new AuctionRequestException(
-          "retentionCloseAt", "The retention close must be in the future and before the start");
+          "retentionCloseAt", "The retention close must be before the start");
     }
     if (inputs.squads().stream().allMatch(sq -> sq.players().isEmpty())) {
       throw new AuctionConflictException(
