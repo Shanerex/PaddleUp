@@ -12,10 +12,10 @@ import java.util.Map;
 
 /**
  * The rules a room plays by, copied from a pack preset at creation and editable by the Commissioner
- * until the auction is live. The three timers are never null: a value that is absent (an older
- * stored config) reads as its default. Amounts are whole numbers of the currency's smallest unit;
- * the display unit says how to show them. Lists and maps are never null but may hold bad entries:
- * the validator reports those instead of the constructor throwing.
+ * until the auction is live. The six timers are never null: a value that is absent (an older stored
+ * config) reads as its default. Amounts are whole numbers of the currency's smallest unit; the
+ * display unit says how to show them. Lists and maps are never null but may hold bad entries: the
+ * validator reports those instead of the constructor throwing.
  */
 public record RoomConfigDto(
     @Schema(requiredMode = REQUIRED) String name,
@@ -50,7 +50,32 @@ public record RoomConfigDto(
                 "Seconds between one lot closing and the next opening; absent reads as "
                     + DEFAULT_GAP_SECONDS
                     + ", allowed 0 to 30")
-        Integer gapSeconds) {
+        Integer gapSeconds,
+    @Schema(
+            description =
+                "Seconds the previous franchise has to invoke or pass its right to match; absent"
+                    + " reads as "
+                    + DEFAULT_RTM_INVOKE_SECONDS
+                    + ", allowed 5 to 120")
+        Integer rtmInvokeSeconds,
+    @Schema(
+            description =
+                "Seconds the winner has to raise or hold after an invoke; absent reads as "
+                    + DEFAULT_RTM_RAISE_SECONDS
+                    + ", allowed 5 to 120")
+        Integer rtmRaiseSeconds,
+    @Schema(
+            description =
+                "Seconds the previous franchise has to match or decline; absent reads as "
+                    + DEFAULT_RTM_MATCH_SECONDS
+                    + ", allowed 5 to 120")
+        Integer rtmMatchSeconds) {
+
+  /** Right-to-match timer defaults, used when a stored config has no value. */
+  public static final int DEFAULT_RTM_INVOKE_SECONDS = 30;
+
+  public static final int DEFAULT_RTM_RAISE_SECONDS = 20;
+  public static final int DEFAULT_RTM_MATCH_SECONDS = 30;
 
   /** Auction timer defaults, used when a stored config has no value. */
   public static final int DEFAULT_OPEN_SECONDS = 20;
@@ -66,6 +91,9 @@ public record RoomConfigDto(
     openSeconds = openSeconds == null ? DEFAULT_OPEN_SECONDS : openSeconds;
     bidSeconds = bidSeconds == null ? DEFAULT_BID_SECONDS : bidSeconds;
     gapSeconds = gapSeconds == null ? DEFAULT_GAP_SECONDS : gapSeconds;
+    rtmInvokeSeconds = rtmInvokeSeconds == null ? DEFAULT_RTM_INVOKE_SECONDS : rtmInvokeSeconds;
+    rtmRaiseSeconds = rtmRaiseSeconds == null ? DEFAULT_RTM_RAISE_SECONDS : rtmRaiseSeconds;
+    rtmMatchSeconds = rtmMatchSeconds == null ? DEFAULT_RTM_MATCH_SECONDS : rtmMatchSeconds;
   }
 
   public RoomConfigDto withName(String newName, String newCompetition) {
@@ -87,7 +115,10 @@ public record RoomConfigDto(
         ai,
         openSeconds,
         bidSeconds,
-        gapSeconds);
+        gapSeconds,
+        rtmInvokeSeconds,
+        rtmRaiseSeconds,
+        rtmMatchSeconds);
   }
 
   /**
@@ -113,6 +144,9 @@ public record RoomConfigDto(
         ai,
         openSeconds,
         bidSeconds,
-        gapSeconds);
+        gapSeconds,
+        rtmInvokeSeconds,
+        rtmRaiseSeconds,
+        rtmMatchSeconds);
   }
 }

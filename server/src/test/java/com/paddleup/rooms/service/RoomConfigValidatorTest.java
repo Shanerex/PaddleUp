@@ -52,6 +52,28 @@ class RoomConfigValidatorTest {
     assertThat(fields(e -> e.bidSeconds = 61)).containsExactly("bidSeconds");
     assertThat(fields(e -> e.gapSeconds = -1)).containsExactly("gapSeconds");
     assertThat(fields(e -> e.gapSeconds = 31)).containsExactly("gapSeconds");
+    assertThat(fields(e -> e.rtmInvokeSeconds = 4)).containsExactly("rtmInvokeSeconds");
+    assertThat(fields(e -> e.rtmInvokeSeconds = 121)).containsExactly("rtmInvokeSeconds");
+    assertThat(fields(e -> e.rtmRaiseSeconds = 4)).containsExactly("rtmRaiseSeconds");
+    assertThat(fields(e -> e.rtmRaiseSeconds = 121)).containsExactly("rtmRaiseSeconds");
+    assertThat(fields(e -> e.rtmMatchSeconds = 4)).containsExactly("rtmMatchSeconds");
+    assertThat(fields(e -> e.rtmMatchSeconds = 121)).containsExactly("rtmMatchSeconds");
+    assertThat(
+            fields(
+                e -> {
+                  e.rtmInvokeSeconds = 5;
+                  e.rtmRaiseSeconds = 120;
+                  e.rtmMatchSeconds = 60;
+                }))
+        .isEmpty();
+    assertThat(
+            fields(
+                e -> {
+                  e.rtmInvokeSeconds = null;
+                  e.rtmRaiseSeconds = null;
+                  e.rtmMatchSeconds = null;
+                }))
+        .isEmpty();
   }
 
   @Test

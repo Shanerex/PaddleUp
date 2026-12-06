@@ -33,7 +33,16 @@
       "squadMin": 11,
       "squadMax": 18,
       "roleMinimums": {"gk": 1, "def": 3, "mid": 3, "fwd": 2},
-      "retention": {"maxRetentions": 2, "rtmCards": 1}
+      "retention": {
+        "maxRetentions": 2,
+        "rtmCards": 1,
+        "tagLimits": {"local": 1, "foreign": 1},
+        "slabs": [
+          {"tag": "local", "prices": [3000000]},
+          {"tag": "foreign", "prices": [2000000]}
+        ],
+        "defaultMode": "continue"
+      }
     }
   ],
   "statSchema": [

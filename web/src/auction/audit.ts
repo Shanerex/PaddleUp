@@ -54,7 +54,9 @@ export function auditText(e: AuditEntry, n: Names): string {
     case "lifeline_refunded":
       return `A lifeline was refunded (${str(d.type) ?? "unknown"})${lot}`;
     case "scheduled":
-      return `Commissioner scheduled the auction${str(d.startsAt) ? ` for ${n.local(String(d.startsAt))}` : ""}`;
+      return `Commissioner scheduled the auction${str(d.startsAt) ? ` for ${n.local(String(d.startsAt))}` : ""}${
+        d.mode === "continue" ? `, continuing with previous squads${str(d.closeAt) ? ` · retention closes ${n.local(String(d.closeAt))}` : ""}` : ""
+      }`;
     case "rescheduled":
       return `Commissioner moved the start${str(d.to) ? ` to ${n.local(String(d.to))}` : ""}`;
     case "start_refused":
@@ -89,6 +91,32 @@ export function auditText(e: AuditEntry, n: Names): string {
       return `Accelerated round started · ${Array.isArray(d.order) ? d.order.length : 0} lots`;
     case "auction_ended":
       return "The auction ended";
+    case "rtm_offered":
+      return `${who} may match${lotPlayer} at ${n.money(num(d.amount) ?? 0)}`;
+    case "rtm_invoked":
+      return `${who} played an RTM card${lot}`;
+    case "rtm_passed":
+      return `${who} ${d.timeout === true ? "timed out and passed on" : "passed on"} the right to match${lot}`;
+    case "rtm_raised":
+      return `${who} raised to ${n.money(num(d.amount) ?? 0)}${lot}`;
+    case "rtm_held":
+      return `${who} ${d.timeout === true ? "timed out and held" : "held"} at ${n.money(num(d.amount) ?? 0)}${lot}`;
+    case "rtm_matched":
+      return `${who} matched ${n.money(num(d.amount) ?? 0)}${lotPlayer}`;
+    case "rtm_declined":
+      return `${who} ${d.timeout === true ? "timed out and declined" : "declined"} to match${lot}`;
+    case "rtm_reversed":
+      return `The RTM card went back to ${who}${lotPlayer}`;
+    case "retention_saved":
+      return `${who} saved retention picks`;
+    case "retention_closed":
+      return d.early === true ? "Commissioner closed retention early" : "Retention closed";
+    case "pool_short":
+      return `The pool is short for this auction: ${str(d.reason) ?? "add players"}`;
+    case "retention_squad_saved":
+      return `Commissioner set ${who}'s previous squad${num(d.count) !== null ? ` · ${d.count} players` : ""}`;
+    case "retention_config_saved":
+      return "Commissioner changed the retention settings";
     default:
       return e.kind.replace(/_/g, " ");
   }

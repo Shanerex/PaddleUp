@@ -55,6 +55,7 @@ final class AuctionViews {
       Collection<UUID> ready,
       List<BidLockDto> bidLimits,
       UUID viewerFranchise,
+      boolean commissioner,
       Duration resumeLobby) {
     boolean started = s.phase() != Phase.NONE && s.phase() != Phase.SCHEDULED;
     AuctionConfigDto config =
@@ -73,7 +74,10 @@ final class AuctionViews {
                         e.getKey(),
                         e.getValue(),
                         s.squads().getOrDefault(e.getKey(), List.of()).stream()
-                            .map(x -> new SquadEntryDto(x.lot(), x.playerId(), x.price()))
+                            .map(
+                                x ->
+                                    new SquadEntryDto(
+                                        x.lot(), x.playerId(), x.price(), x.retained()))
                             .toList()))
             .toList();
     AccelSlot slot = s.lot() == null ? null : s.accel().get(s.lot().no());
@@ -84,7 +88,7 @@ final class AuctionViews {
         serverNow,
         s.lastSeq(),
         config,
-        s.lots().size(),
+        s.lots().size() - retainedCount(s),
         lot(s.lot()),
         s.lotOpen(),
         s.currentBid(),
@@ -124,7 +128,17 @@ final class AuctionViews {
         s.accelSize() > 0 ? s.accelSize() : null,
         slot == null ? null : slot.picks(),
         lobbySeconds(resumeLobby),
-        s.lotsClosed());
+        s.lotsClosed(),
+        RetentionViews.mode(s),
+        RetentionViews.retention(s, viewerFranchise, commissioner),
+        RetentionViews.rtm(s),
+        RetentionViews.cards(s));
+  }
+
+  /** Players kept before the auction: their lots are numbered after the ones that are played. */
+  private static int retainedCount(AuctionState s) {
+    return (int)
+        s.squads().values().stream().flatMap(List::stream).filter(x -> x.retained()).count();
   }
 
   /** Whole seconds, rounded up, so a lobby shorter than a second never reads as 0 seconds. */
@@ -173,7 +187,8 @@ final class AuctionViews {
     } else if (e.kind() == EventKind.BID_ACCEPTED) {
       payload = new LinkedHashMap<>(payload);
       payload.put("nextBid", Ladder.next(state.ladder(), e.number("amount")));
-    } else if (e.kind() == EventKind.PICKS_SUBMITTED && !isOwn(e, viewerFranchise)) {
+    } else if ((e.kind() == EventKind.PICKS_SUBMITTED || e.kind() == EventKind.RETENTION_SAVED)
+        && !isOwn(e, viewerFranchise)) {
       payload = Map.of();
     }
     return new AuctionEventDto(

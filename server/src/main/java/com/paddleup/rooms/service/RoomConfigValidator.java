@@ -48,6 +48,11 @@ class RoomConfigValidator {
   static final int GAP_SECONDS_MIN = 0;
   static final int GAP_SECONDS_MAX = 30;
 
+  /** The three right-to-match step timers, in seconds. */
+  static final int RTM_SECONDS_MIN = 5;
+
+  static final int RTM_SECONDS_MAX = 120;
+
   /** Largest list or map a config may carry, so a saved config stays small. */
   static final int COLLECTION_MAX = 50;
 
@@ -199,6 +204,9 @@ class RoomConfigValidator {
     timer("openSeconds", c.openSeconds(), OPEN_SECONDS_MIN, OPEN_SECONDS_MAX, out);
     timer("bidSeconds", c.bidSeconds(), BID_SECONDS_MIN, BID_SECONDS_MAX, out);
     timer("gapSeconds", c.gapSeconds(), GAP_SECONDS_MIN, GAP_SECONDS_MAX, out);
+    timer("rtmInvokeSeconds", c.rtmInvokeSeconds(), RTM_SECONDS_MIN, RTM_SECONDS_MAX, out);
+    timer("rtmRaiseSeconds", c.rtmRaiseSeconds(), RTM_SECONDS_MIN, RTM_SECONDS_MAX, out);
+    timer("rtmMatchSeconds", c.rtmMatchSeconds(), RTM_SECONDS_MIN, RTM_SECONDS_MAX, out);
   }
 
   /** A timer left out reads as its default, so only a given value is range-checked. */
@@ -263,6 +271,16 @@ class RoomConfigValidator {
     }
     if (r.rtmCards() < 0) {
       out.add(new Violation("retention.rtmCards", "Must be 0 or more"));
+    }
+    if (r.costMode() != null
+        && !PresetDto.Retention.SLAB.equals(r.costMode())
+        && !PresetDto.Retention.CUSTOM.equals(r.costMode())) {
+      out.add(new Violation("retention.costMode", "Must be slab or custom"));
+    }
+    if (r.defaultMode() != null
+        && !PresetDto.Retention.FRESH.equals(r.defaultMode())
+        && !PresetDto.Retention.CONTINUE.equals(r.defaultMode())) {
+      out.add(new Violation("retention.defaultMode", "Must be fresh or continue"));
     }
     Set<String> tags = snapshot.tags().stream().map(TagDto::id).collect(Collectors.toSet());
     if (tooMany(r.tagLimits().size(), COLLECTION_MAX, "retention.tagLimits", out)

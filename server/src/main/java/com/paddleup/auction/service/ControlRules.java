@@ -46,6 +46,8 @@ public final class ControlRules {
       case OPEN_ROUND -> openRound(s, c, now);
       case END_AUCTION -> endAuction(s, c, now);
       case END_ROUND -> endRound(s, c, now);
+      // The runner decides this one: closing the window also asks the room about the pool.
+      case CLOSE_RETENTION -> reject(Reason.WRONG_PHASE);
     };
   }
 
@@ -94,6 +96,9 @@ public final class ControlRules {
     if (c.lot() != 0 && c.lot() != s.currentLot()) {
       return reject(Reason.LOT_CLOSED);
     }
+    if (s.inRtm()) {
+      return reject(Reason.RTM_PENDING);
+    }
     if (s.leader() != null) {
       return reject(Reason.HAS_BID);
     }
@@ -103,6 +108,9 @@ public final class ControlRules {
   private static Decision reopen(AuctionState s, Control c, Instant now) {
     if (s.phase() != Phase.LIVE) {
       return reject(Reason.WRONG_PHASE);
+    }
+    if (s.inRtm()) {
+      return reject(Reason.RTM_PENDING);
     }
     if (ReasonText.oversized(c.reason())) {
       return reject(Reason.REASON_TOO_LONG);
@@ -129,6 +137,9 @@ public final class ControlRules {
     for (var squad : s.squads().entrySet()) {
       for (SquadEntry entry : squad.getValue()) {
         if (entry.lot() == of) {
+          if (entry.retained()) {
+            return reject(Reason.RETAINED);
+          }
           buyer = squad.getKey();
           price = entry.price();
         }
@@ -136,6 +147,22 @@ public final class ControlRules {
     }
     if (buyer == null && !s.unsold().contains(of)) {
       return reject(Reason.NOT_CLOSED);
+    }
+    long seq = s.lastSeq() + 1;
+    if (buyer != null && s.rtmSetup() != null && s.rtmSetup().matchedLots().contains(of)) {
+      // The card goes back first; the re-open then refunds the matched amount to the same buyer.
+      return accept(
+          Events.rtmReversed(seq, now, of, buyer, price, c.actor(), null),
+          Events.lotReopened(
+              seq + 1,
+              now,
+              of,
+              s.lots().size() + 1,
+              reason,
+              buyer,
+              price,
+              c.actor(),
+              c.intentId()));
     }
     return accept(
         Events.lotReopened(
@@ -193,7 +220,10 @@ public final class ControlRules {
   private static Decision startNow(AuctionState s, Control c, Instant now) {
     long seq = s.lastSeq() + 1;
     return switch (s.phase()) {
-      case SCHEDULED -> accept(Events.startNow(seq, now, c.actor(), c.intentId()));
+      case SCHEDULED ->
+          s.retentionOpen()
+              ? reject(Reason.RETENTION_OPEN)
+              : accept(Events.startNow(seq, now, c.actor(), c.intentId()));
       case RESUME_LOBBY ->
           accept(
               Events.startNow(seq, now, c.actor(), c.intentId()),

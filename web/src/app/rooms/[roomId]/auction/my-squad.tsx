@@ -67,6 +67,7 @@ export function SquadSheet({
             firstHammer={state.lotsClosed === 0}
             poolPending={!pool}
             poolFailed={failed}
+            rtmCards={state.cards?.find((c) => c.franchiseId === me)?.cards ?? 0}
           />
         ) : (
           <div aria-busy="true" className={s.skeleton} style={{ height: 240 }} />

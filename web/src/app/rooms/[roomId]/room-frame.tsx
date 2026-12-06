@@ -9,7 +9,7 @@ import { Icon } from "../../../ui/Icon";
 import { Monogram, StateChip } from "../../../ui/kit";
 import s from "./room.module.css";
 
-export type RoomNav = "room" | "pool" | "sets" | "squads" | "standings" | "matches";
+export type RoomNav = "room" | "pool" | "sets" | "squads" | "standings" | "matches" | "previous";
 
 /**
  * The Standings and Matches items (Room `standings`, `matches`). Standings shows once the room has
@@ -115,6 +115,7 @@ export function RoomFrame({
           {loaded && item("squads", `/rooms/${roomId}/squads`, "groups", "Squad")}
           {loaded && <SeasonNav roomId={roomId} item={item} />}
           {loaded && item("sets", `/rooms/${roomId}/sets`, "format_list_numbered", "Set order")}
+          {commish && pre && item("previous", `/rooms/${roomId}/previous-squads`, "history", "Previous squads")}
           {commish && pre && (
             <Link href={`/rooms/${roomId}/setup?section=basics`} className={s.navItem}>
               <Icon name="tune" size={22} />

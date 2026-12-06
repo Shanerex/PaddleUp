@@ -202,6 +202,13 @@ public class RoomService {
           RoomConflictException.STALE_VERSION,
           "The config changed since you opened it; reload and try again");
     }
+    boolean retentionChanged =
+        !java.util.Objects.equals(request.config().retention(), room.config().retention());
+    if (retentionChanged && !PreviousSquadService.open(room.state())) {
+      throw new RoomConflictException(
+          RoomConflictException.ROOM_LOCKED,
+          "Retention settings are locked once the auction is scheduled");
+    }
     // The scoring rules stay the stored pack-default snapshot; what the client sent is dropped.
     RoomConfigDto config =
         request
@@ -223,6 +230,18 @@ public class RoomService {
         caller.value(),
         Map.of("fromVersion", room.configVersion()),
         now);
+    if (retentionChanged) {
+      log.append(
+          roomId,
+          LogKind.RETENTION_CONFIG_SAVED,
+          caller.value(),
+          Map.of(
+              "fromVersion",
+              room.configVersion(),
+              "costMode",
+              PreviousSquadService.costMode(config)),
+          now);
+    }
     return views.room(guard.member(roomId, caller));
   }
 

@@ -23,6 +23,38 @@ public final class Events {
         Map.of("startsAt", startsAt.toString()));
   }
 
+  /**
+   * A Continue schedule: the mode, the retention close and the frozen retention snapshot, all in
+   * the one event that opens the window.
+   */
+  public static AuctionEvent scheduledContinue(
+      long seq,
+      Instant at,
+      UUID actor,
+      Instant startsAt,
+      Instant closeAt,
+      RetentionSnapshot snapshot) {
+    var payload = new LinkedHashMap<String, Object>();
+    payload.put("startsAt", startsAt.toString());
+    payload.put("mode", "continue");
+    payload.put("closeAt", closeAt.toString());
+    payload.put("snapshot", snapshot.toPayload());
+    return new AuctionEvent(seq, at, EventKind.SCHEDULED, null, null, actor, null, payload);
+  }
+
+  /** A Fresh schedule: no window, no snapshot. */
+  public static AuctionEvent scheduledFresh(long seq, Instant at, UUID actor, Instant startsAt) {
+    return new AuctionEvent(
+        seq,
+        at,
+        EventKind.SCHEDULED,
+        null,
+        null,
+        actor,
+        null,
+        Map.of("startsAt", startsAt.toString(), "mode", "fresh"));
+  }
+
   public static AuctionEvent rescheduled(
       long seq, Instant at, UUID actor, Instant from, Instant to) {
     return new AuctionEvent(
@@ -55,6 +87,26 @@ public final class Events {
       Map<UUID, Long> purses,
       List<UUID> lotOrder,
       SquadRules squad) {
+    return auctionStarted(
+        seq, at, ladder, openSeconds, bidSeconds, gapSeconds, purses, lotOrder, squad, Map.of());
+  }
+
+  /**
+   * As above, with {@code extra} payload keys: {@code retained} (the players kept before the
+   * auction, appended as lots that are never played) and {@code rtm} (the frozen right-to-match
+   * rules).
+   */
+  public static AuctionEvent auctionStarted(
+      long seq,
+      Instant at,
+      List<Step> ladder,
+      int openSeconds,
+      int bidSeconds,
+      int gapSeconds,
+      Map<UUID, Long> purses,
+      List<UUID> lotOrder,
+      SquadRules squad,
+      Map<String, Object> extra) {
     var payload = new LinkedHashMap<String, Object>();
     payload.put(
         "ladder",
@@ -83,6 +135,7 @@ public final class Events {
               .toList());
       payload.put("squad", rules);
     }
+    payload.putAll(extra);
     return new AuctionEvent(seq, at, EventKind.AUCTION_STARTED, null, null, null, null, payload);
   }
 
@@ -287,5 +340,183 @@ public final class Events {
         actor,
         intentId,
         Map.of("order", List.copyOf(order)));
+  }
+
+  // ---- retention window ----
+
+  /** A franchise saved its picks; the list replaces any earlier one. */
+  public static AuctionEvent retentionSaved(
+      long seq, Instant at, UUID franchise, UUID actor, UUID intentId, List<UUID> players) {
+    return new AuctionEvent(
+        seq,
+        at,
+        EventKind.RETENTION_SAVED,
+        franchise,
+        null,
+        actor,
+        intentId,
+        Map.of("players", players.stream().map(UUID::toString).toList()));
+  }
+
+  /**
+   * The window closed. {@code actor} is the Commissioner on an early close and null when the close
+   * instant passed. {@code applied} is what each franchise kept at what cost, {@code cards} the
+   * cards each holds, {@code prev} the franchise each unretained previous-squad player came from.
+   */
+  public static AuctionEvent retentionClosed(
+      long seq,
+      Instant at,
+      UUID actor,
+      UUID intentId,
+      Map<UUID, List<Retained>> applied,
+      Map<UUID, Integer> cards,
+      Map<UUID, UUID> prev) {
+    var payload = new LinkedHashMap<String, Object>();
+    payload.put("early", actor != null);
+    var keptBy = new LinkedHashMap<String, Object>();
+    applied.forEach(
+        (franchise, kept) ->
+            keptBy.put(
+                franchise.toString(),
+                kept.stream()
+                    .map(
+                        r ->
+                            Map.<String, Object>of(
+                                "player", r.playerId().toString(), "cost", r.cost()))
+                    .toList()));
+    payload.put("applied", keptBy);
+    var cardMap = new LinkedHashMap<String, Object>();
+    cards.forEach((franchise, n) -> cardMap.put(franchise.toString(), n));
+    payload.put("cards", cardMap);
+    var prevMap = new LinkedHashMap<String, Object>();
+    prev.forEach((player, franchise) -> prevMap.put(player.toString(), franchise.toString()));
+    payload.put("prevFranchise", prevMap);
+    return new AuctionEvent(
+        seq, at, EventKind.RETENTION_CLOSED, null, null, actor, intentId, payload);
+  }
+
+  /** The pool left after retention cannot fill every squad. */
+  public static AuctionEvent poolShort(long seq, Instant at, String reason) {
+    return new AuctionEvent(
+        seq, at, EventKind.POOL_SHORT, null, null, null, null, Map.of("reason", reason));
+  }
+
+  // ---- right to match ----
+
+  /** The lot's winner stands at {@code amount}; {@code franchise} may invoke its right to match. */
+  public static AuctionEvent rtmOffered(
+      long seq, Instant at, int lot, UUID franchise, UUID winner, long amount, Instant deadline) {
+    return new AuctionEvent(
+        seq,
+        at,
+        EventKind.RTM_OFFERED,
+        franchise,
+        lot,
+        null,
+        null,
+        Map.of("winner", winner.toString(), "amount", amount, "deadline", deadline.toString()));
+  }
+
+  public static AuctionEvent rtmInvoked(
+      long seq, Instant at, int lot, UUID franchise, UUID actor, UUID intentId, Instant deadline) {
+    return new AuctionEvent(
+        seq,
+        at,
+        EventKind.RTM_INVOKED,
+        franchise,
+        lot,
+        actor,
+        intentId,
+        Map.of("deadline", deadline.toString()));
+  }
+
+  /** The previous franchise passed, or ran out of time ({@code timeout}); the lot is then sold. */
+  public static AuctionEvent rtmPassed(
+      long seq, Instant at, int lot, UUID franchise, UUID actor, UUID intentId, boolean timeout) {
+    return new AuctionEvent(
+        seq,
+        at,
+        EventKind.RTM_PASSED,
+        franchise,
+        lot,
+        actor,
+        intentId,
+        timeout ? Map.of("timeout", true) : Map.of());
+  }
+
+  /** The winner raised to {@code amount}. */
+  public static AuctionEvent rtmRaised(
+      long seq,
+      Instant at,
+      int lot,
+      UUID franchise,
+      UUID actor,
+      UUID intentId,
+      long amount,
+      Instant deadline) {
+    return new AuctionEvent(
+        seq,
+        at,
+        EventKind.RTM_RAISED,
+        franchise,
+        lot,
+        actor,
+        intentId,
+        Map.of("amount", amount, "deadline", deadline.toString()));
+  }
+
+  /** The winner kept the price, or ran out of time ({@code timeout}). */
+  public static AuctionEvent rtmHeld(
+      long seq,
+      Instant at,
+      int lot,
+      UUID franchise,
+      UUID actor,
+      UUID intentId,
+      long amount,
+      boolean timeout,
+      Instant deadline) {
+    var payload = new LinkedHashMap<String, Object>();
+    payload.put("amount", amount);
+    payload.put("deadline", deadline.toString());
+    if (timeout) {
+      payload.put("timeout", true);
+    }
+    return new AuctionEvent(seq, at, EventKind.RTM_HELD, franchise, lot, actor, intentId, payload);
+  }
+
+  public static AuctionEvent rtmMatched(
+      long seq, Instant at, int lot, UUID franchise, UUID actor, UUID intentId, long amount) {
+    return new AuctionEvent(
+        seq, at, EventKind.RTM_MATCHED, franchise, lot, actor, intentId, Map.of("amount", amount));
+  }
+
+  /** The previous franchise declined, or ran out of time ({@code timeout}). */
+  public static AuctionEvent rtmDeclined(
+      long seq,
+      Instant at,
+      int lot,
+      UUID franchise,
+      UUID actor,
+      UUID intentId,
+      long amount,
+      boolean timeout) {
+    var payload = new LinkedHashMap<String, Object>();
+    payload.put("amount", amount);
+    if (timeout) {
+      payload.put("timeout", true);
+    }
+    return new AuctionEvent(
+        seq, at, EventKind.RTM_DECLINED, franchise, lot, actor, intentId, payload);
+  }
+
+  /**
+   * Re-opening an RTM-matched lot gives {@code franchise} its card back. The matched amount comes
+   * back with the {@code lot_reopened} event that follows.
+   */
+  public static AuctionEvent rtmReversed(
+      long seq, Instant at, int lot, UUID franchise, long amount, UUID actor, UUID intentId) {
+    return new AuctionEvent(
+        seq, at, EventKind.RTM_REVERSED, franchise, lot, actor, intentId, Map.of("amount", amount));
   }
 }

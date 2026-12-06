@@ -15,6 +15,8 @@ import com.paddleup.auction.dto.PassRequest;
 import com.paddleup.auction.dto.PicksRequest;
 import com.paddleup.auction.dto.PresenceDto;
 import com.paddleup.auction.dto.ReadyRequest;
+import com.paddleup.auction.dto.RetentionRequest;
+import com.paddleup.auction.dto.RtmRequest;
 import com.paddleup.auction.dto.ScheduleRequest;
 import com.paddleup.auction.dto.TicketDto;
 import com.paddleup.auction.exception.AuctionBusyException;
@@ -26,12 +28,16 @@ import com.paddleup.auction.model.Control;
 import com.paddleup.auction.model.Intent;
 import com.paddleup.auction.model.Phase;
 import com.paddleup.auction.model.Picks;
+import com.paddleup.auction.model.RetentionPicks;
 import com.paddleup.auction.repository.AuctionEventRepository;
 import com.paddleup.rooms.dto.RoomAccessDto;
 import com.paddleup.rooms.exception.RoomForbiddenException;
 import com.paddleup.rooms.service.AuctionRoomPort;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -90,7 +96,7 @@ public class AuctionService {
     if (request == null || request.startsAt() == null) {
       throw new AuctionRequestException("startsAt", "A start time is required");
     }
-    AuctionState state = await(registry.runner(roomId).schedule(caller, request.startsAt()));
+    AuctionState state = await(registry.runner(roomId).schedule(caller, request));
     return AuctionViews.state(
         state,
         clock.instant(),
@@ -98,6 +104,7 @@ public class AuctionService {
         readiness.ready(roomId),
         List.of(),
         access.franchiseId(),
+        access.commissioner(),
         props.resumeLobby());
   }
 
@@ -115,6 +122,7 @@ public class AuctionService {
         readiness.ready(roomId),
         bidLimits(state, access.franchiseId()),
         access.franchiseId(),
+        access.commissioner(),
         props.resumeLobby());
   }
 
@@ -177,7 +185,34 @@ public class AuctionService {
     List<AuditEntryDto> entries =
         found.stream().limit(page).map(e -> AuditViews.entry(e, state, viewer)).toList();
     long last = entries.isEmpty() ? after : entries.get(entries.size() - 1).seq();
+    if (after == 0 && (filter == AuditViews.Filter.ALL || filter == AuditViews.Filter.ADMIN)) {
+      List<AuditEntryDto> merged = new ArrayList<>(retentionEntries(roomId));
+      merged.addAll(entries);
+      entries = merged;
+    }
     return new AuditDto(entries, last, more, clock.instant());
+  }
+
+  /**
+   * The room log's retention entries (a previous squad or a retention setting saved), as admin
+   * audit rows. They were all written before the schedule, so they come first; their seq is the
+   * negated log id, which cannot clash with an event's.
+   */
+  private List<AuditEntryDto> retentionEntries(UUID roomId) {
+    return port.retentionLog(roomId).stream()
+        .map(
+            e -> {
+              Map<String, Object> detail = new LinkedHashMap<>();
+              if (e.detail().get("players") instanceof List<?> players) {
+                detail.put("count", players.size());
+              }
+              if (e.detail().get("costMode") != null) {
+                detail.put("costMode", e.detail().get("costMode"));
+              }
+              return new AuditEntryDto(
+                  -e.id(), e.at(), "admin", e.kind(), e.franchiseId(), null, null, detail);
+            })
+        .toList();
   }
 
   public IntentResultDto bid(UserId caller, UUID roomId, BidRequest request) {
@@ -224,6 +259,50 @@ public class AuctionService {
         new Control(
             action, request.intentId(), caller.value(), lot, request.reason(), request.resumeAt());
     return AuctionViews.result(await(registry.runner(roomId).control(control)), clock.instant());
+  }
+
+  /** A franchise's retention picks; only a franchise owner may send them. */
+  public IntentResultDto retention(UserId caller, UUID roomId, RetentionRequest request) {
+    if (request == null || request.intentId() == null || request.players() == null) {
+      throw new AuctionRequestException("body", "intentId and players are required");
+    }
+    if (request.players().stream().anyMatch(java.util.Objects::isNull)) {
+      throw new AuctionRequestException("players", "player ids must not be null");
+    }
+    RoomAccessDto access = port.access(roomId, caller);
+    var picks =
+        new RetentionPicks(
+            request.intentId(), caller.value(), access.franchiseId(), request.players());
+    return AuctionViews.result(await(registry.runner(roomId).retention(picks)), clock.instant());
+  }
+
+  /** A right-to-match decision by the caller's franchise. */
+  public IntentResultDto rtm(UserId caller, UUID roomId, RtmRequest request) {
+    if (request == null
+        || request.intentId() == null
+        || request.lot() == null
+        || request.action() == null) {
+      throw new AuctionRequestException("body", "intentId, lot and action are required");
+    }
+    Intent.Kind kind =
+        Intent.Kind.fromRtmAction(request.action())
+            .orElseThrow(() -> new AuctionRequestException("action", "Unknown action"));
+    if (request.lot() < 1) {
+      throw new AuctionRequestException("body", "lot must be positive");
+    }
+    if (kind == Intent.Kind.RTM_RAISE && (request.amount() == null || request.amount() < 1)) {
+      throw new AuctionRequestException("amount", "A raise needs a positive amount");
+    }
+    RoomAccessDto access = port.access(roomId, caller);
+    var intent =
+        Intent.rtm(
+            kind,
+            request.intentId(),
+            caller.value(),
+            access.franchiseId(),
+            request.lot(),
+            request.amount() == null ? 0 : request.amount());
+    return AuctionViews.result(await(registry.runner(roomId).intent(intent)), clock.instant());
   }
 
   /** A franchise's accelerated-round picks; only a franchise owner may send them. */

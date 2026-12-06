@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock("../api/client", async (importOriginal) => ({ ...(await importOriginal<typeof import("../api/client")>()), scheduleAuction: vi.fn() }));
+
+import { ApiError, scheduleAuction, type AuctionState } from "../api/client";
+import { ScheduleSheet } from "./schedule-sheet";
+
+afterEach(cleanup);
+beforeEach(() => {
+  vi.mocked(scheduleAuction).mockReset();
+});
+
+const NOW = new Date(2031, 0, 2, 12, 0).getTime();
+
+function open(over: Partial<Parameters<typeof ScheduleSheet>[0]> = {}) {
+  const onDone = vi.fn();
+  render(
+    <ScheduleSheet
+      roomId="r1"
+      mode="new"
+      serverNow={() => NOW}
+      poolHref="/rooms/r1/pool"
+      previousHref="/rooms/r1/previous-squads"
+      onClose={() => {}}
+      onDone={onDone}
+      continueNote="2 of 3 franchises have a previous squad."
+      {...over}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2031-02-03" } });
+  fireEvent.change(screen.getByLabelText("Start time"), { target: { value: "20:15" } });
+  return { onDone };
+}
+
+describe("ScheduleSheet: Fresh or Continue (Room `sheetScheduleContinue`)", () => {
+  it("starts on Fresh with no retention close, and sends mode fresh", async () => {
+    vi.mocked(scheduleAuction).mockResolvedValue({ phase: "scheduled" } as AuctionState);
+    const { onDone } = open();
+
+    expect(screen.getByRole("radio", { name: /Fresh auction/ }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByLabelText("Retention close date")).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Schedule auction" }));
+
+    expect(scheduleAuction).toHaveBeenCalledWith("r1", new Date(2031, 1, 3, 20, 15).toISOString(), { mode: "fresh" });
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
+  });
+
+  it("is preselected Continue by the pack and sends the UTC close with the start", async () => {
+    vi.mocked(scheduleAuction).mockResolvedValue({ phase: "scheduled" } as AuctionState);
+    const { onDone } = open({ defaultMode: "continue" });
+
+    expect(screen.getByRole("radio", { name: /Continue with previous squads/ }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText("2 of 3 franchises have a previous squad.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Retention close date"), { target: { value: "2031-02-02" } });
+    fireEvent.change(screen.getByLabelText("Retention close time"), { target: { value: "20:00" } });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Schedule and open retention" }));
+
+    expect(scheduleAuction).toHaveBeenCalledWith("r1", new Date(2031, 1, 3, 20, 15).toISOString(), {
+      mode: "continue",
+      retentionCloseAt: new Date(2031, 1, 2, 20, 0).toISOString(),
+    });
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
+  });
+
+  it("shows the server's close error on the close field and keeps the sheet open", async () => {
+    vi.mocked(scheduleAuction).mockRejectedValue(new ApiError(400, { error: "invalid_request", field: "retentionCloseAt", message: "x" }));
+    const { onDone } = open({ defaultMode: "continue" });
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Schedule and open retention" }));
+
+    expect((await screen.findByTestId("schedule-late")).textContent).toBe("Retention has to close before bidding opens. Pick an earlier close or a later start.");
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("explains a Continue with no previous squads and links to assigning them", async () => {
+    vi.mocked(scheduleAuction).mockRejectedValue(new ApiError(409, { error: "no_previous_squad", message: "no" }));
+    const { onDone } = open({ defaultMode: "continue" });
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Schedule and open retention" }));
+
+    const refused = await screen.findByTestId("schedule-refused");
+    expect(refused.textContent).toContain("No previous squads yet");
+    expect(refused.textContent).toContain("Nothing was saved.");
+    expect(screen.getByRole("link", { name: "Assign previous squads" }).getAttribute("href")).toBe("/rooms/r1/previous-squads");
+    expect(onDone).not.toHaveBeenCalled();
+    // Switching to Fresh clears the problem.
+    await userEvent.setup().click(screen.getByRole("radio", { name: /Fresh auction/ }));
+    expect(screen.queryByTestId("schedule-refused")).toBeNull();
+  });
+
+  it("offers no mode choice when moving the start from the lobby", () => {
+    open({ mode: "move", startsAt: "2031-02-03T20:15:00Z" });
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+  });
+});

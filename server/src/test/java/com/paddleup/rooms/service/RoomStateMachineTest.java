@@ -23,7 +23,7 @@ class RoomStateMachineTest {
   /** state, join/config/franchise/remove allowed, handover allowed, next states. */
   static Stream<Arguments> matrix() {
     return Stream.of(
-        Arguments.of(SETUP, true, true, List.of(RETENTION, AUCTION_SCHEDULED)),
+        Arguments.of(SETUP, true, true, List.of(AUCTION_SCHEDULED)),
         Arguments.of(RETENTION, true, true, List.of(AUCTION_SCHEDULED)),
         Arguments.of(AUCTION_SCHEDULED, true, true, List.of(AUCTION_LIVE)),
         Arguments.of(AUCTION_LIVE, false, true, List.of(SEASON_LIVE)),
@@ -53,7 +53,9 @@ class RoomStateMachineTest {
   }
 
   @Test
-  void retentionCanBeSkippedButNothingElse() {
+  void retentionIsNoLongerEnteredFromSetupButALegacyRoomInItCanBeScheduled() {
+    assertThat(RoomStateMachine.refusal(SETUP, RETENTION, 2, 2)).isPresent();
+    assertThat(RoomStateMachine.refusal(RETENTION, AUCTION_SCHEDULED, 2, 2)).isEmpty();
     assertThat(RoomStateMachine.refusal(SETUP, AUCTION_SCHEDULED, 2, 2)).isEmpty();
     assertThat(RoomStateMachine.refusal(SETUP, AUCTION_LIVE, 2, 2)).isPresent();
     assertThat(RoomStateMachine.refusal(SETUP, SEASON_LIVE, 2, 2)).isPresent();
@@ -77,9 +79,8 @@ class RoomStateMachineTest {
 
   @Test
   void leavingSetupNeedsAtLeastTheMinimumNumberOfFranchises() {
-    assertThat(RoomStateMachine.refusal(SETUP, RETENTION, 1, 2)).isPresent();
+    assertThat(RoomStateMachine.refusal(SETUP, AUCTION_SCHEDULED, 1, 2)).isPresent();
     assertThat(RoomStateMachine.refusal(SETUP, AUCTION_SCHEDULED, 0, 2)).isPresent();
-    assertThat(RoomStateMachine.refusal(SETUP, RETENTION, 2, 2)).isEmpty();
     assertThat(RoomStateMachine.refusal(SETUP, AUCTION_SCHEDULED, 7, 3)).isEmpty();
   }
 
@@ -98,8 +99,8 @@ class RoomStateMachineTest {
   }
 
   @Test
-  void overRestOnlyTheTwoPreAuctionMovesAreOffered() {
-    assertThat(RoomStateMachine.nextOverRest(SETUP)).containsExactly(RETENTION, AUCTION_SCHEDULED);
+  void overRestOnlyTheScheduleMoveIsOffered() {
+    assertThat(RoomStateMachine.nextOverRest(SETUP)).containsExactly(AUCTION_SCHEDULED);
     assertThat(RoomStateMachine.nextOverRest(RETENTION)).containsExactly(AUCTION_SCHEDULED);
     assertThat(RoomStateMachine.nextOverRest(AUCTION_SCHEDULED)).isEmpty();
     assertThat(RoomStateMachine.nextOverRest(AUCTION_LIVE)).isEmpty();

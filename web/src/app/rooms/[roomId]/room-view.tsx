@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  advanceRoom,
   ApiError,
   createOwnFranchise,
   editFranchise,
@@ -12,15 +11,18 @@ import {
   getInvite,
   getMembers,
   getPool,
+  getPreviousSquads,
   getRoom,
   getTransitions,
   handOver,
   issueInvite,
   removeFranchise,
   revokeInvite,
+  type AuctionState,
   type Invite,
   type Member,
   type Pool,
+  type PreviousSquads,
   type Room,
   type RoomState,
   type Transition,
@@ -56,10 +58,8 @@ const PHASE_OF: Record<RoomState, number> = {
   completed: 4,
 };
 const LIFELINE_SHORT: Record<string, string> = { "fit-check": "Fit", "price-ceiling": "Ceiling", "rival-scan": "Scan" };
-const ADVANCE: Partial<Record<RoomState, { label: string; icon: string; title: string }>> = {
-  retention: { label: "Open retention", icon: "bookmark", title: "Open retention?" },
-};
-/** Scheduling is not a plain advance: the sheet picks the start and the engine moves the room. */
+/**
+ * Scheduling is not a plain advance: the sheet picks the start and the engine moves the room. */
 const SCHEDULE = { label: "Schedule auction", icon: "gavel" };
 const VERB: Record<RoomState, string> = {
   setup: "reopened setup",
@@ -84,7 +84,6 @@ type SheetState =
   | { kind: "member"; member: Member }
   | { kind: "remove"; member: Member }
   | { kind: "handover"; member: Member }
-  | { kind: "advance"; to: RoomState }
   | { kind: "schedule" }
   | { kind: "revoke" }
   | { kind: "franchise"; create: boolean };
@@ -98,6 +97,12 @@ interface Data {
   pool: Pool | null;
   /** The room is scheduled but has no auction (no start time was ever set). */
   noAuction: boolean;
+  /** The scheduled auction's retention window (Continue only), for the Retention card and the pool warning. */
+  retention: AuctionState["retention"] | null;
+  /** The auction's start, for the pool warning. */
+  startsAt: string | null;
+  /** The Commissioner's previous squads, for the schedule sheet's note; null when unreadable. */
+  previous: PreviousSquads | null;
 }
 
 /**
@@ -129,13 +134,17 @@ export function RoomView({ roomId, note }: { roomId: string; note?: string }) {
         // The pool card is a summary; failing to read it never breaks the page either.
         const pool = await getPool(roomId).catch(() => null);
         // A room that says "scheduled" with no auction has no start time yet.
-        const noAuction =
-          room.state === "auction_scheduled" &&
-          (await getAuction(roomId).then(
-            () => false,
-            (e) => e instanceof ApiError && e.status === 404,
-          ));
-        return { room, members, history, invite, pool, noAuction };
+        const auction =
+          room.state === "auction_scheduled"
+            ? await getAuction(roomId).then(
+                (a) => a,
+                (e) => (e instanceof ApiError && e.status === 404 ? null : undefined),
+              )
+            : undefined;
+        const noAuction = room.state === "auction_scheduled" && auction === null;
+        // Previous squads help the Commissioner decide Fresh or Continue; failing to read them never breaks the page.
+        const previous = room.myRole === "commissioner" && isPreAuction(room.state) ? await getPreviousSquads(roomId).catch(() => null) : null;
+        return { room, members, history, invite, pool, noAuction, retention: auction?.retention ?? null, startsAt: auction?.startsAt ?? null, previous };
       })
       .then((next) => {
         setData(next);
@@ -252,15 +261,22 @@ export function RoomView({ roomId, note }: { roomId: string; note?: string }) {
   const max = room?.config.maxManagers ?? 0;
   const taken = members.map((m) => m.franchise?.colour).filter((c): c is string => !!c);
   const sub = !room ? "" : mine ? `${mine.name}${commish ? " · Commissioner" : ""}` : "Commissioner · no franchise";
-  const advanceTo = (room?.advanceTo ?? []).filter((t) => ADVANCE[t]);
   const noAuction = data?.noAuction ?? false;
   // Manual stat entry needs the room's season data and an auction that is live or later.
   const hasStatEntry = !!room && !isPreAuction(room.state) && data?.pool?.hasPool === true && data.pool.datasetVersion != null;
   const canSchedule = !!room && (room.advanceTo.includes("auction_scheduled") || (room.state === "auction_scheduled" && noAuction));
-  const nextSteps = [
-    ...advanceTo.map((to) => ({ key: to, ...ADVANCE[to]!, onClick: () => open({ kind: "advance", to }) })),
-    ...(canSchedule ? [{ key: "schedule", ...SCHEDULE, onClick: () => open({ kind: "schedule" }) }] : []),
-  ];
+  const nextSteps = canSchedule ? [{ key: "schedule", ...SCHEDULE, onClick: () => open({ kind: "schedule" }) }] : [];
+  const withSquad = data?.previous?.franchises.filter((f) => f.players.length > 0).length ?? 0;
+  const continueNote =
+    data?.previous && joined > 0
+      ? `${withSquad} of ${joined} ${joined === 1 ? "franchise has" : "franchises have"} a previous squad.${
+          joined - withSquad > 0
+            ? ` ${members
+                .flatMap((m) => (m.franchise && !data.previous!.franchises.some((f) => f.franchiseId === m.franchise!.id && f.players.length > 0) ? [m.franchise.name] : []))
+                .join(", ")} ${joined - withSquad === 1 ? "is" : "are"} new this season: no retention, no RTM cards.`
+            : ""
+        }`
+      : undefined;
   const short = Math.max(0, min - joined);
 
   function openFranchise(create: boolean) {
@@ -404,27 +420,15 @@ export function RoomView({ roomId, note }: { roomId: string; note?: string }) {
             />
           )}
 
-          {sheet?.kind === "advance" && room && (
-            <ConfirmSheet
-              icon={ADVANCE[sheet.to]!.icon}
-              tone="team"
-              title={ADVANCE[sheet.to]!.title}
-              body="Rooms only move forward, so you can't go back. Friends can still join until the auction goes live."
-              action={ADVANCE[sheet.to]!.label}
-              actionVariant="primary"
-              busy={busy}
-              error={sheetError}
-              onClose={() => setSheet(null)}
-              onConfirm={() => void act(() => advanceRoom(room.id, sheet.to))}
-            />
-          )}
-
           {sheet?.kind === "schedule" && room && (
             <ScheduleSheet
               roomId={room.id}
               mode="new"
               serverNow={() => (pageClock.ready ? pageClock.now() : null)}
               poolHref={`/rooms/${room.id}/pool`}
+              previousHref={`/rooms/${room.id}/previous-squads`}
+              defaultMode={room.config.retention?.defaultMode === "continue" ? "continue" : "fresh"}
+              continueNote={continueNote}
               onClose={() => setSheet(null)}
               onDone={() => {
                 setSheet(null);
@@ -605,11 +609,51 @@ export function RoomView({ roomId, note }: { roomId: string; note?: string }) {
                           {step.label}
                         </Button>
                       ))}
+                      {room.state === "setup" && (
+                        <ButtonLink href={`/rooms/${roomId}/previous-squads`} size="M48" variant="glass" icon="history">
+                          Previous squads
+                        </ButtonLink>
+                      )}
                     </div>
                     {short > 0 && <span className={s.heroNote}>Needs {min} managers to move on. Only franchises count.</span>}
                   </>
                 )}
               </section>
+
+              {data?.retention && (
+                <section className={s.card} aria-label="Retention">
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                    <span style={{ fontSize: 15, fontWeight: 800 }}>{data.retention.status === "open" ? "Retention is open" : "Retention closed"}</span>
+                    <span className={s.note} style={{ lineHeight: 1.45 }}>
+                      {data.retention.status === "open"
+                        ? "Managers keep players from last season's squads until the window closes."
+                        : "Kept players are on their squads and out of the pool."}
+                    </span>
+                  </div>
+                  {commish && data.retention.poolShort && (
+                    <div className={s.banner} role="alert" style={{ background: "var(--warn-tint)" }} data-testid="pool-short">
+                      <Icon name="warning" style={{ color: "var(--warn-ink)" }} />
+                      <span className={s.bannerText}>
+                        <b>The pool is short for this auction.</b>{" "}
+                        <span className={s.bannerSub}>
+                          {data.retention.poolShort}
+                          {data.startsAt ? ` Add players before ${dateTime(data.startsAt)} or the start will be refused.` : ""}
+                        </span>
+                      </span>
+                    </div>
+                  )}
+                  <div className={s.actions}>
+                    <ButtonLink href={`/rooms/${roomId}/retention`} size="S" variant="outline" icon="bookmark">
+                      Open retention
+                    </ButtonLink>
+                    {commish && data.retention.poolShort && (
+                      <ButtonLink href={`/rooms/${roomId}/pool`} size="S" variant="outline">
+                        Open player pool
+                      </ButtonLink>
+                    )}
+                  </div>
+                </section>
+              )}
 
               {commish && (room.state === "auction_live" || room.state === "auction_scheduled") && <AuctionControlsCard room={room} members={members} />}
 

@@ -67,6 +67,8 @@ public class PoolService {
   private final SeasonDatasetService datasets;
   private final MembershipGuard guard;
   private final RoomLogRepository log;
+  private final com.paddleup.rooms.repository.RoomRepository rooms;
+  private final com.paddleup.rooms.repository.PreviousSquadRepository previous;
   private final Clock clock;
 
   PoolService(
@@ -74,12 +76,29 @@ public class PoolService {
       SeasonDatasetService datasets,
       MembershipGuard guard,
       RoomLogRepository log,
+      com.paddleup.rooms.repository.RoomRepository rooms,
+      com.paddleup.rooms.repository.PreviousSquadRepository previous,
       Clock clock) {
     this.pools = pools;
     this.datasets = datasets;
     this.guard = guard;
     this.log = log;
+    this.rooms = rooms;
+    this.previous = previous;
     this.clock = clock;
+  }
+
+  /**
+   * While a Continue schedule has frozen the previous squads, a previous-squad player cannot be
+   * edited or removed, and the pool cannot be reset (it would replace every player).
+   */
+  private void requireNotRetained(UUID roomId, UUID playerId) {
+    if (rooms.retentionLocked(roomId)
+        && (playerId == null || previous.contains(roomId, playerId))) {
+      throw new RoomConflictException(
+          RoomConflictException.ROOM_LOCKED,
+          "A previous-squad player cannot be changed once retention is scheduled");
+    }
   }
 
   // ---- copy at creation -------------------------------------------------------------------
@@ -174,6 +193,7 @@ public class PoolService {
     requireVersion(header, version(request));
     PoolPlayer current =
         pools.player(roomId, playerId).orElseThrow(PoolPlayerNotFoundException::new);
+    requireNotRetained(roomId, playerId);
     ValidPlayer valid = checked(access.room(), header, request);
     Instant now = clock.instant();
     var updated =
@@ -213,6 +233,7 @@ public class PoolService {
     requireVersion(header, version);
     PoolPlayer current =
         pools.player(roomId, playerId).orElseThrow(PoolPlayerNotFoundException::new);
+    requireNotRetained(roomId, playerId);
     Instant now = clock.instant();
     pools.deletePlayer(roomId, playerId);
     bump(roomId, header, null, now);
@@ -242,6 +263,7 @@ public class PoolService {
       throw new RoomsRequestException("version", "Version is required");
     }
     Room room = access.room();
+    requireNotRetained(roomId, null);
     Optional<RoomPool> header = pools.find(roomId);
     int expected = header.map(RoomPool::poolVersion).orElse(0);
     if (request.version() != expected) {

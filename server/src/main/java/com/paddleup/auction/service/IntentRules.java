@@ -36,6 +36,12 @@ public final class IntentRules {
     if (intent.lot() != s.currentLot()) {
       return new Decision.PhaseError(Reason.NO_OPEN_LOT);
     }
+    if (intent.kind().rtm()) {
+      return RtmRules.decide(s, intent, now, guards);
+    }
+    if (s.inRtm()) {
+      return new Decision.Rejected(Reason.RTM_PENDING);
+    }
     if (intent.franchiseId() == null || !s.purses().containsKey(intent.franchiseId())) {
       return new Decision.Rejected(Reason.NOT_A_FRANCHISE);
     }
@@ -47,7 +53,7 @@ public final class IntentRules {
     }
     return switch (intent.kind()) {
       case BID -> bid(s, intent, now, guards);
-      case PASS ->
+      default ->
           new Decision.Accepted(
               List.of(
                   Events.passed(

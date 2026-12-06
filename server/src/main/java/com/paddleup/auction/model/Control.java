@@ -25,7 +25,8 @@ public record Control(
     START_NOW,
     OPEN_ROUND,
     END_AUCTION,
-    END_ROUND;
+    END_ROUND,
+    CLOSE_RETENTION;
 
     /** The wire form, such as {@code resume_now}. */
     public String value() {

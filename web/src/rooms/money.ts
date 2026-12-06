@@ -54,3 +54,19 @@ export function formatMoneyShort(amount: number, config: Pick<RoomConfig, "curre
   const tag = unit.short ?? unit.label;
   return `${symbol}${plain(amount / divisor)}${tag ? ` ${tag}` : ""}`;
 }
+
+/**
+ * An amount in the pack's display unit with no currency symbol, as the retention and right-to-match
+ * screens show it ("18 Cr"): the major unit's short form, the minor unit below one major unit.
+ */
+export function formatUnit(amount: number, config: Pick<RoomConfig, "displayUnit">): string {
+  const unit = config.displayUnit;
+  const divisor = unit.divisor && unit.divisor > 0 ? unit.divisor : 1;
+  const minor = unit.minor;
+  if (minor && minor.divisor && minor.divisor > 0 && Math.abs(amount) < divisor) {
+    const tag = minor.short ?? minor.label;
+    return `${plain(amount / minor.divisor)}${tag ? ` ${tag}` : ""}`;
+  }
+  const tag = unit.short ?? unit.label;
+  return `${plain(amount / divisor)}${tag ? ` ${tag}` : ""}`;
+}

@@ -1,0 +1,419 @@
+package com.paddleup.auction.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.paddleup.auction.RetentionSupport;
+import com.paddleup.auction.model.AuctionState;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+
+/**
+ * AC-1 to AC-6, AC-18 to AC-20: Continue and Fresh schedules, the retention window, its close and
+ * the go-live that applies it, over HTTP.
+ */
+class RetentionWindowIT extends RetentionSupport {
+
+  private String phase(Room room) {
+    return state(room, room.commissioner()).get("phase").asText();
+  }
+
+  private boolean locked(Room room) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT retention_locked FROM rooms WHERE id = ?",
+            Boolean.class,
+            UUID.fromString(room.id())));
+  }
+
+  private int cardsOf(JsonNode cards, UUID franchise) {
+    for (JsonNode c : cards) {
+      if (c.get("franchiseId").asText().equals(franchise.toString())) {
+        return c.get("cards").asInt();
+      }
+    }
+    return -1;
+  }
+
+  private org.springframework.http.ResponseEntity<String> freshSchedule(Room room, Instant start) {
+    return put(
+        room.commissioner(),
+        auction(room, "/schedule"),
+        Map.of("startsAt", start.toString(), "mode", "fresh"));
+  }
+
+  // ---- AC-19, AC-1, AC-5: the schedule submit ----
+
+  @Test
+  void aContinueScheduleWithNoPreviousSquadOrABadCloseIsRefusedAndSchedulesNothing() {
+    Room room = room(3, 12);
+    clock.freeze(T0.minusSeconds(3600));
+
+    var none = scheduleContinue(room, T0, T0.minusSeconds(600));
+    assertThat(none.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(body(none).get("error").asText()).isEqualTo("no_previous_squad");
+    assertThat(get(room.commissioner(), auction(room, "")).getStatusCode())
+        .isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(eventCount(room, "scheduled")).isZero();
+
+    retentionConfig(room, 2, 1, "slab");
+    previous(room, 0, pool(room).subList(0, 2), 0);
+    for (Instant bad : List.of(T0, T0.plusSeconds(1), T0.minusSeconds(7200))) {
+      var refused = scheduleContinue(room, T0, bad);
+      assertThat(refused.getStatusCode()).as(bad.toString()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+    var noClose =
+        put(
+            room.commissioner(),
+            auction(room, "/schedule"),
+            Map.of("startsAt", T0.toString(), "mode", "continue"));
+    assertThat(noClose.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    var oddMode =
+        put(
+            room.commissioner(),
+            auction(room, "/schedule"),
+            Map.of("startsAt", T0.toString(), "mode", "sometimes"));
+    assertThat(oddMode.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(eventCount(room, "scheduled")).isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT state FROM rooms WHERE id = ?", String.class, UUID.fromString(room.id())))
+        .isEqualTo("setup");
+  }
+
+  @Test
+  void aValidContinueScheduleOpensTheWindowInOneEventAndARescheduleKeepsTheModeAndTheClose() {
+    Room room = continueRoom(12);
+    clock.freeze(T0.minusSeconds(3600));
+    Instant close = T0.minusSeconds(600);
+
+    var scheduled = scheduleContinue(room, T0, close);
+
+    assertThat(scheduled.getStatusCode()).as(scheduled.getBody()).isEqualTo(HttpStatus.OK);
+    assertThat(eventCount(room, "scheduled")).isEqualTo(1);
+    JsonNode state = body(scheduled);
+    assertThat(state.get("retentionMode").asText()).isEqualTo("continue");
+    assertThat(state.get("retention").get("status").asText()).isEqualTo("open");
+    assertThat(state.get("retention").get("closeAt").asText()).isEqualTo(close.toString());
+    assertThat(locked(room)).isTrue();
+
+    // A start at or before the close is refused; a later one is accepted.
+    assertThat(reschedule(room, close).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(reschedule(room, close.minusSeconds(5)).getStatusCode())
+        .isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(reschedule(room, T0.plusSeconds(300)).getStatusCode()).isEqualTo(HttpStatus.OK);
+    // The mode and the close do not change once scheduled.
+    assertThat(freshSchedule(room, T0).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(body(freshSchedule(room, T0)).get("error").asText()).isEqualTo("mode_locked");
+    var newClose = scheduleContinue(room, T0, close.minusSeconds(60));
+    assertThat(newClose.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(eventCount(room, "scheduled")).isEqualTo(1);
+    assertThat(eventCount(room, "rescheduled")).isEqualTo(1);
+    assertThat(state(room, room.commissioner()).get("retention").get("closeAt").asText())
+        .isEqualTo(close.toString());
+  }
+
+  @Test
+  void aFreshScheduleIgnoresPreviousSquadsOpensNoWindowAndLeavesEveryPlayerInThePool() {
+    Room room = continueRoom(12);
+    clock.freeze(T0.minusSeconds(60));
+
+    var scheduled = freshSchedule(room, T0);
+    assertThat(scheduled.getStatusCode()).as(scheduled.getBody()).isEqualTo(HttpStatus.OK);
+    assertThat(body(scheduled).get("retentionMode").asText()).isEqualTo("fresh");
+    assertThat(body(scheduled).has("retention")).isFalse();
+    assertThat(outcome(retain(room, room.manager(0), List.of(pool(room).get(0)))))
+        .isEqualTo("rejected:retention_closed");
+    assertThat(locked(room)).isFalse();
+
+    clock.freeze(T0);
+    tick();
+
+    JsonNode live = state(room, room.commissioner());
+    assertThat(live.get("phase").asText()).isEqualTo("live");
+    assertThat(live.get("lotCount").asInt()).isEqualTo(12);
+    assertThat(live.get("cards")).isEmpty();
+    assertThat(live.has("rtm")).isFalse();
+    for (JsonNode s : live.get("standings")) {
+      assertThat(s.get("purse").asLong()).isEqualTo(1000);
+      assertThat(s.get("squad")).isEmpty();
+    }
+    assertThat(eventCount(room, "retention_closed")).isZero();
+  }
+
+  // ---- AC-3: picks ----
+
+  @Test
+  void picksAreCheckedAgainstOwnershipTheLimitAndTheTagLimitAndStayEditableUntilClose() {
+    Room room = continueRoom(12);
+    clock.freeze(T0.minusSeconds(3600));
+    scheduleContinue(room, T0, T0.minusSeconds(600));
+    List<UUID> pool = pool(room);
+
+    assertThat(outcome(retain(room, room.manager(0), List.of(pool.get(3)))))
+        .isEqualTo("rejected:not_own_player");
+    assertThat(outcome(retain(room, room.manager(0), List.of(pool.get(0), pool.get(1)))))
+        .isEqualTo("rejected:tag_limit");
+    assertThat(
+            outcome(retain(room, room.manager(0), List.of(pool.get(0), pool.get(2), pool.get(1)))))
+        .isEqualTo("rejected:retention_limit");
+    assertThat(outcome(retain(room, room.manager(0), List.of(pool.get(0), pool.get(0)))))
+        .isEqualTo("rejected:duplicate_pick");
+    assertThat(outcome(retain(room, room.manager(2), List.of())))
+        .isEqualTo("rejected:no_previous_squad");
+    assertThat(eventCount(room, "retention_saved")).isZero();
+
+    assertThat(outcome(retain(room, room.manager(0), List.of(pool.get(0))))).isEqualTo("accepted");
+    JsonNode mine = state(room, room.manager(0)).get("retention").get("mine");
+    assertThat(mine.get("used").asInt()).isEqualTo(1);
+    assertThat(mine.get("cards").asInt()).isEqualTo(1);
+    assertThat(mine.get("cost").asLong()).isEqualTo(40);
+    assertThat(mine.get("purseAfter").asLong()).isEqualTo(960);
+    assertThat(mine.get("tags").get(0).get("tag").asText()).isEqualTo("capped");
+    assertThat(mine.get("tags").get(0).get("used").asInt()).isEqualTo(1);
+
+    // "Lock in" saves but does not finish: the picks can be replaced until the close.
+    assertThat(outcome(retain(room, room.manager(0), List.of(pool.get(2), pool.get(1)))))
+        .isEqualTo("accepted");
+    assertThat(state(room, room.manager(0)).get("retention").get("mine").get("used").asInt())
+        .isEqualTo(2);
+    assertThat(eventCount(room, "retention_saved")).isEqualTo(2);
+  }
+
+  @Test
+  void picksArePrivateToTheFranchiseAndTheCommissionerUntilTheWindowCloses() {
+    Room room = continueRoom(12);
+    clock.freeze(T0.minusSeconds(3600));
+    scheduleContinue(room, T0, T0.minusSeconds(600));
+    retain(room, room.manager(0), List.of(pool(room).get(0)));
+
+    JsonNode other = state(room, room.manager(1)).get("retention");
+    assertThat(other.has("franchises")).isFalse();
+    assertThat(other.get("players")).hasSize(2);
+    JsonNode commissioner = state(room, room.commissioner()).get("retention");
+    assertThat(commissioner.get("franchises")).hasSize(2);
+    for (JsonNode f : commissioner.get("franchises")) {
+      boolean f0 = f.get("franchiseId").asText().equals(room.franchise(0).toString());
+      assertThat(f.get("picks")).hasSize(f0 ? 1 : 0);
+    }
+    assertThat(commissioner.get("players")).hasSize(5);
+
+    for (JsonNode e : events(room, room.manager(1), 0).get("events")) {
+      if (e.get("kind").asText().equals("retention_saved")) {
+        assertThat(e.get("payload").has("players")).isFalse();
+      }
+    }
+    boolean seen = false;
+    for (JsonNode e : events(room, room.manager(0), 0).get("events")) {
+      if (e.get("kind").asText().equals("retention_saved")) {
+        assertThat(e.get("payload").get("players")).hasSize(1);
+        seen = true;
+      }
+    }
+    assertThat(seen).isTrue();
+  }
+
+  // ---- AC-4, AC-5, AC-6: the close and go-live ----
+
+  @Test
+  void theCloseInstantAppliesSelectionsWithNoRequestAndGoLiveSeedsPursesSquadsAndTheLotQueue() {
+    Room room = continueRoom(12);
+    clock.freeze(T0.minusSeconds(3600));
+    scheduleContinue(room, T0, T0.minusSeconds(600));
+    List<UUID> pool = pool(room);
+    retain(room, room.manager(0), List.of(pool.get(2)));
+    // F1 keeps both of its players: one "capped" and one that is not.
+    retain(room, room.manager(1), List.of(pool.get(3), pool.get(4)));
+
+    clock.freeze(T0.minusSeconds(600));
+    tick();
+
+    assertThat(eventCount(room, "retention_closed")).isEqualTo(1);
+    JsonNode closed = state(room, room.commissioner());
+    assertThat(closed.get("retention").get("status").asText()).isEqualTo("closed");
+    assertThat(closed.get("phase").asText()).isEqualTo("scheduled");
+    assertThat(outcome(retain(room, room.manager(0), List.of(pool.get(0)))))
+        .isEqualTo("rejected:retention_closed");
+    assertThat(outcome(control(room, "close_retention"))).isEqualTo("rejected:retention_closed");
+    tick();
+    assertThat(eventCount(room, "retention_closed")).isEqualTo(1);
+    // Cards are R minus what was kept: F0 kept 1, F1 kept 2, the new franchise has none.
+    JsonNode cards = closed.get("cards");
+    assertThat(cardsOf(cards, room.franchise(0))).isEqualTo(1);
+    assertThat(cardsOf(cards, room.franchise(1))).isZero();
+    assertThat(cardsOf(cards, room.franchise(2))).isEqualTo(-1);
+    // Everyone sees the closed window's totals.
+    assertThat(state(room, room.manager(2)).get("retention").get("franchises")).hasSize(2);
+
+    clock.freeze(T0);
+    tick();
+
+    JsonNode live = state(room, room.commissioner());
+    assertThat(live.get("phase").asText()).isEqualTo("live");
+    assertThat(live.get("lotCount").asInt()).isEqualTo(12 - 3);
+    for (JsonNode s : live.get("standings")) {
+      UUID f = UUID.fromString(s.get("franchiseId").asText());
+      if (f.equals(room.franchise(0))) {
+        assertThat(s.get("purse").asLong()).isEqualTo(1000 - 40);
+        assertThat(s.get("squad")).hasSize(1);
+        assertThat(s.get("squad").get(0).get("retained").asBoolean()).isTrue();
+        assertThat(s.get("squad").get(0).get("price").asLong()).isEqualTo(40);
+      } else if (f.equals(room.franchise(1))) {
+        assertThat(s.get("purse").asLong()).isEqualTo(1000 - 50);
+        assertThat(s.get("squad")).hasSize(2);
+      } else {
+        assertThat(s.get("purse").asLong()).isEqualTo(1000);
+        assertThat(s.get("squad")).isEmpty();
+      }
+    }
+    // The retained players are not played: lot 1 is the first pool player nobody kept.
+    assertThat(live.get("lot").get("playerId").asText()).isEqualTo(pool.get(0).toString());
+    assertThat(locked(room)).isFalse();
+    assertRestartRestores(room);
+  }
+
+  @Test
+  void anEarlyCloseByTheCommissionerAppliesTheSelectionsOnceAndNotAManager() {
+    Room room = continueRoom(12);
+    clock.freeze(T0.minusSeconds(3600));
+    scheduleContinue(room, T0, T0.minusSeconds(600));
+    retain(room, room.manager(0), List.of(pool(room).get(2)));
+
+    assertThat(
+            controlAs(room, room.manager(0), UUID.randomUUID(), "close_retention").getStatusCode())
+        .isEqualTo(HttpStatus.FORBIDDEN);
+    assertThat(eventCount(room, "retention_closed")).isZero();
+    // Start now is refused while the window is open.
+    assertThat(outcome(control(room, "start_now"))).isEqualTo("rejected:retention_open");
+
+    assertThat(outcome(control(room, "close_retention"))).isEqualTo("accepted");
+    assertThat(eventCount(room, "retention_closed")).isEqualTo(1);
+    assertThat(state(room, room.commissioner()).get("retention").get("status").asText())
+        .isEqualTo("closed");
+    assertThat(outcome(control(room, "close_retention"))).isEqualTo("rejected:retention_closed");
+    assertThat(eventCount(room, "retention_closed")).isEqualTo(1);
+    JsonNode audit = body(get(room.commissioner(), auction(room, "/audit?kind=admin")));
+    assertThat(audit.get("entries").findValuesAsText("kind"))
+        .contains("scheduled", "retention_saved", "retention_closed");
+    JsonNode closeEntry = null;
+    for (JsonNode e : audit.get("entries")) {
+      if (e.get("kind").asText().equals("retention_closed")) {
+        closeEntry = e;
+      }
+    }
+    assertThat(closeEntry.get("detail").get("early").asBoolean()).isTrue();
+  }
+
+  // ---- AC-6: audit ----
+
+  @Test
+  void theAdminAuditListsTheScheduleAndEveryRetentionActionWithTheRoomLogFirst() {
+    Room room = continueRoom(12);
+    clock.freeze(T0.minusSeconds(3600));
+    scheduleContinue(room, T0, T0.minusSeconds(600));
+
+    JsonNode entries =
+        body(get(room.manager(1), auction(room, "/audit?kind=admin"))).get("entries");
+
+    // Two previous squads and one retention setting were saved before the schedule.
+    assertThat(entries.get(0).get("kind").asText()).startsWith("retention_");
+    long roomLog = 0;
+    JsonNode scheduled = null;
+    for (JsonNode e : entries) {
+      String kind = e.get("kind").asText();
+      if (kind.equals("retention_squad_saved") || kind.equals("retention_config_saved")) {
+        roomLog++;
+        assertThat(e.get("seq").asLong()).isNegative();
+      }
+      if (kind.equals("scheduled")) {
+        scheduled = e;
+      }
+    }
+    assertThat(roomLog).isEqualTo(3);
+    assertThat(scheduled.get("detail").get("mode").asText()).isEqualTo("continue");
+    assertThat(scheduled.get("detail").get("closeAt").asText())
+        .isEqualTo(T0.minusSeconds(600).toString());
+    assertThat(body(get(room.manager(1), auction(room, "/audit?kind=rtm"))).get("entries"))
+        .isEmpty();
+  }
+
+  // ---- AC-20: pool minimum ----
+
+  @Test
+  void aCloseThatLeavesTheRemainingPoolBelowTheMinimumWarnsOnceAndGoLiveStillRefuses() {
+    Room room = room(3, 6);
+    retentionConfig(room, 4, 4, "custom");
+    previous(room, 0, pool(room).subList(0, 4), 10);
+    clock.freeze(T0.minusSeconds(3600));
+    scheduleContinue(room, T0, T0.minusSeconds(600));
+    retain(room, room.manager(0), pool(room).subList(0, 4));
+
+    clock.freeze(T0.minusSeconds(600));
+    tick();
+
+    // 6 players, 4 kept: 2 are left and 3 franchises need 3.
+    assertThat(eventCount(room, "retention_closed")).isEqualTo(1);
+    assertThat(eventCount(room, "pool_short")).isEqualTo(1);
+    assertThat(state(room, room.commissioner()).get("retention").get("poolShort").asText())
+        .isNotEmpty();
+    JsonNode audit = body(get(room.commissioner(), auction(room, "/audit?kind=admin")));
+    assertThat(audit.get("entries").findValuesAsText("kind")).contains("pool_short");
+    assertThat(fromLog(room).retention().poolShort()).isNotEmpty();
+
+    clock.freeze(T0);
+    tick();
+    assertThat(phase(room)).isEqualTo("scheduled");
+    assertThat(eventCount(room, "start_refused")).isEqualTo(1);
+    assertThat(state(room, room.commissioner()).get("startRefusal").asText()).isNotEmpty();
+  }
+
+  @Test
+  void aBigEnoughPoolLogsNoWarning() {
+    Room room = continueRoom(12);
+    clock.freeze(T0.minusSeconds(3600));
+    scheduleContinue(room, T0, T0.minusSeconds(600));
+    retain(room, room.manager(0), List.of(pool(room).get(2)));
+
+    clock.freeze(T0.minusSeconds(600));
+    tick();
+
+    assertThat(eventCount(room, "pool_short")).isZero();
+    assertThat(state(room, room.commissioner()).get("retention").has("poolShort")).isFalse();
+  }
+
+  // ---- AC-6: restart; the pool guard ----
+
+  @Test
+  void theWindowAndItsCloseInstantSurviveARestartAndPoolEditsToPreviousPlayersAreRefused() {
+    Room room = continueRoom(12);
+    clock.freeze(T0.minusSeconds(3600));
+    scheduleContinue(room, T0, T0.minusSeconds(600));
+    retain(room, room.manager(0), List.of(pool(room).get(2)));
+
+    AuctionState log = fromLog(room);
+    assertThat(log.retention().open()).isTrue();
+    assertThat(log.retention().closeAt()).isEqualTo(T0.minusSeconds(600));
+    assertThat(log.retention().picks().get(room.franchise(0))).containsExactly(pool(room).get(2));
+    assertRestartRestores(room);
+
+    // A previous-squad player cannot be removed while the schedule holds it.
+    int version =
+        body(get(room.commissioner(), "/api/rooms/" + room.id() + "/pool")).get("version").asInt();
+    String players = "/api/rooms/" + room.id() + "/pool/players/";
+    var removed = delete(room.commissioner(), players + pool(room).get(0) + "?version=" + version);
+    assertThat(removed.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    // A player nobody holds can still go.
+    var free = delete(room.commissioner(), players + pool(room).get(11) + "?version=" + version);
+    assertThat(free.getStatusCode()).isEqualTo(HttpStatus.OK);
+    var reset =
+        post(
+            room.commissioner(),
+            "/api/rooms/" + room.id() + "/pool/reset",
+            Map.of("version", version + 1));
+    assertThat(reset.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+  }
+}

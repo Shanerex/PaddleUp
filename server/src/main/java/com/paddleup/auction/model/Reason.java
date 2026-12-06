@@ -29,6 +29,22 @@ public final class Reason {
   public static final String NOT_UNSOLD = "not_unsold";
   public static final String OVER_SLOTS = "over_slots";
 
+  // Retention and right to match (answered 200, outcome rejected, nothing written).
+  public static final String RETENTION_CLOSED = "retention_closed";
+  public static final String RETENTION_OPEN = "retention_open";
+  public static final String NO_PREVIOUS_SQUAD = "no_previous_squad";
+  public static final String NOT_OWN_PLAYER = "not_own_player";
+  public static final String DUPLICATE_PICK = "duplicate_pick";
+  public static final String RETENTION_LIMIT = "retention_limit";
+  public static final String TAG_LIMIT = "tag_limit";
+  public static final String NO_COST = "no_cost";
+  public static final String RTM_PENDING = "rtm_pending";
+  public static final String NO_RTM = "no_rtm";
+  public static final String NOT_YOUR_TURN = "not_your_turn";
+  public static final String WRONG_STEP = "wrong_step";
+  public static final String RAISE_TOO_LOW = "raise_too_low";
+  public static final String RETAINED = "retained";
+
   // The auction is not in a phase that takes the intent (answered 409).
   public static final String NOT_LIVE = "not_live";
   public static final String NO_OPEN_LOT = "no_open_lot";

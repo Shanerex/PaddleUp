@@ -33,6 +33,11 @@ import java.util.UUID;
  * starts; a re-opened lot keeps those of the lot it replays) and {@code accelSize} how many lots
  * the round has. {@code lotsClosed} counts every lot that has closed, sold, unsold or skipped (a
  * main-round lot picked for the accelerated round stays counted; a re-opened lot is taken off).
+ *
+ * <p>{@code retention} is the retention window of a Continue schedule (null for a Fresh schedule or
+ * an older log) and {@code rtmSetup} the right-to-match rules frozen at go-live (null when the
+ * auction has no retention); {@code rtm} is the offer on the open lot, or null. A lot a franchise
+ * retained is numbered after every lot that is played and never enters the queue.
  */
 public record AuctionState(
     UUID roomId,
@@ -67,7 +72,10 @@ public record AuctionState(
     Map<UUID, List<Integer>> picks,
     Map<Integer, AccelSlot> accel,
     int accelSize,
-    int lotsClosed) {
+    int lotsClosed,
+    RetentionWindow retention,
+    RtmSetup rtmSetup,
+    Rtm rtm) {
 
   public static final String MAIN = "main";
   public static final String ACCELERATED = "accelerated";
@@ -125,7 +133,10 @@ public record AuctionState(
         Map.of(),
         Map.of(),
         0,
-        0);
+        0,
+        null,
+        null,
+        null);
   }
 
   /** The lot being auctioned now, or the one that just closed; null before lot 1 opens. */
@@ -150,6 +161,16 @@ public record AuctionState(
    */
   public boolean closed(int no) {
     return no >= 1 && no <= lots.size() && !queue.contains(no) && !(lotOpen && no == currentLot);
+  }
+
+  /** True when the open lot is waiting on a right-to-match decision. */
+  public boolean inRtm() {
+    return rtm != null;
+  }
+
+  /** True while the retention window is open for picks. */
+  public boolean retentionOpen() {
+    return retention != null && retention.open();
   }
 
   public boolean hasMoreLots() {
@@ -195,6 +216,9 @@ public record AuctionState(
     public Map<Integer, AccelSlot> accel;
     public int accelSize;
     public int lotsClosed;
+    public RetentionWindow retention;
+    public RtmSetup rtmSetup;
+    public Rtm rtm;
 
     private Builder(AuctionState s) {
       roomId = s.roomId;
@@ -230,6 +254,9 @@ public record AuctionState(
       accel = new LinkedHashMap<>(s.accel);
       accelSize = s.accelSize;
       lotsClosed = s.lotsClosed;
+      retention = s.retention;
+      rtmSetup = s.rtmSetup;
+      rtm = s.rtm;
     }
 
     public AuctionState build() {
@@ -266,7 +293,10 @@ public record AuctionState(
           picks,
           accel,
           accelSize,
-          lotsClosed);
+          lotsClosed,
+          retention,
+          rtmSetup,
+          rtm);
     }
   }
 }

@@ -166,3 +166,94 @@
   color: var(--ink);
   text-decoration: underline;
 }
+
+/* 17 retention-rtm: Fresh or Continue (Room `sheetScheduleContinue`), the retention close and its notes. */
+.modes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.modeOn {
+  border: 2px solid var(--team);
+  padding: 11px 13px;
+  background: var(--team-tint);
+}
+
+.radio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  box-sizing: border-box;
+  border: 2px solid var(--ink-3);
+  border-radius: 10px;
+}
+
+.radioOn {
+  border-color: var(--team);
+}
+
+.radioDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  background: transparent;
+}
+
+.radioOn .radioDot {
+  background: var(--team);
+}
+
+.modeText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.modeLabel {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.modeSub {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.closeBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}

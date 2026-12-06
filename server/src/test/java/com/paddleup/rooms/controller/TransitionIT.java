@@ -55,7 +55,7 @@ class TransitionIT extends AbstractRoomsIT {
   }
 
   @Test
-  void withEnoughFranchisesSetupGoesToRetentionOrStraightToAuctionScheduled() {
+  void setupGoesStraightToAuctionScheduledAndRetentionIsNoLongerOpenedFromIt() {
     Person a = person();
     String roomA = readyRoom(a);
     Person b = person();
@@ -64,14 +64,23 @@ class TransitionIT extends AbstractRoomsIT {
     var toRetention = post(a, url(roomA), Map.of("to", "retention"));
     var skip = post(b, url(roomB), Map.of("to", "auction_scheduled"));
 
-    assertThat(toRetention.getStatusCode()).as(toRetention.getBody()).isEqualTo(HttpStatus.OK);
-    assertThat(body(toRetention).get("from").asText()).isEqualTo("setup");
-    assertThat(body(toRetention).get("to").asText()).isEqualTo("retention");
+    assertThat(toRetention.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(body(toRetention).get("error").asText()).isEqualTo("illegal_state");
     assertThat(skip.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(stateOf(roomA)).isEqualTo("retention");
+    assertThat(body(skip).get("from").asText()).isEqualTo("setup");
+    assertThat(stateOf(roomA)).isEqualTo("setup");
     assertThat(stateOf(roomB)).isEqualTo("auction_scheduled");
+  }
+
+  @Test
+  void aLegacyRoomAlreadyInRetentionCanStillBeScheduled() {
+    Person a = person();
+    String roomA = readyRoom(a);
+    jdbc.update("UPDATE rooms SET state = 'retention' WHERE id = ?", UUID.fromString(roomA));
+
     assertThat(post(a, url(roomA), Map.of("to", "auction_scheduled")).getStatusCode())
         .isEqualTo(HttpStatus.OK);
+    assertThat(stateOf(roomA)).isEqualTo("auction_scheduled");
   }
 
   @Test
@@ -85,7 +94,7 @@ class TransitionIT extends AbstractRoomsIT {
       assertThat(response.getStatusCode()).as(to).isEqualTo(HttpStatus.CONFLICT);
       assertThat(body(response).get("error").asText()).isEqualTo("illegal_state");
     }
-    post(c, url(roomId), Map.of("to", "retention"));
+    jdbc.update("UPDATE rooms SET state = 'retention' WHERE id = ?", UUID.fromString(roomId));
     assertThat(post(c, url(roomId), Map.of("to", "setup")).getStatusCode())
         .isEqualTo(HttpStatus.CONFLICT);
     assertThat(stateOf(roomId)).isEqualTo("retention");
@@ -218,7 +227,6 @@ class TransitionIT extends AbstractRoomsIT {
     Person c = person();
     String roomId = readyRoom(c);
     Person manager = insertManager(roomId, "teal");
-    post(c, url(roomId), Map.of("to", "retention"));
     post(c, url(roomId), Map.of("to", "auction_scheduled"));
     ensurePool(roomId);
     lifecycle.advance(UUID.fromString(roomId), RoomState.AUCTION_LIVE, new UserId(userId(c)));
@@ -227,10 +235,10 @@ class TransitionIT extends AbstractRoomsIT {
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     var history = body(response);
-    assertThat(history).hasSize(3);
+    assertThat(history).hasSize(2);
     assertThat(history.get(0).get("from").asText()).isEqualTo("setup");
-    assertThat(history.get(0).get("to").asText()).isEqualTo("retention");
-    assertThat(history.get(2).get("to").asText()).isEqualTo("auction_live");
+    assertThat(history.get(0).get("to").asText()).isEqualTo("auction_scheduled");
+    assertThat(history.get(1).get("to").asText()).isEqualTo("auction_live");
     assertThat(history.get(0).get("actor").get("id").asText()).isEqualTo(userId(c).toString());
     assertThat(history.get(0).get("occurredAt").asText()).endsWith("Z");
     assertThat(
@@ -239,7 +247,7 @@ class TransitionIT extends AbstractRoomsIT {
                     + " AND actor_user_id IS NOT NULL",
                 Integer.class,
                 UUID.fromString(roomId)))
-        .isEqualTo(3);
+        .isEqualTo(2);
   }
 
   @Test

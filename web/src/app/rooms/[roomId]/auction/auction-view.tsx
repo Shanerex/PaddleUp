@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useIntentRetry } from "../../../../api/intent";
-import { ApiError, getMembers, getRoom, sendControl, sendPicks, setReady, type Member, type Room } from "../../../../api/client";
+import { ApiError, getMembers, getRoom, sendControl, sendPicks, sendRtm, setReady, type AuctionState, type Member, type Room, type RtmAction } from "../../../../api/client";
 import { formatLotTime, pageClock } from "../../../../auction/clock";
-import { controlRefusal, reopenedNotice, skippedNotice, type Notice } from "../../../../auction/copy";
+import { controlRefusal, reopenedNotice, rtmRefusal, skippedNotice, type Notice } from "../../../../auction/copy";
 import { feedView, type FeedParty } from "../../../../auction/feed";
 import { needsView, rivalsView, type Party } from "../../../../auction/rivals";
 import { useBid } from "../../../../auction/useBid";
@@ -17,7 +17,7 @@ import { HOME } from "../../../../auth/redirect";
 import { explainRoomError } from "../../../../rooms/errors";
 import { hueOf } from "../../../../rooms/hues";
 import { ScheduleSheet } from "../../../../rooms/schedule-sheet";
-import { formatMoney } from "../../../../rooms/money";
+import { formatMoney, formatUnit } from "../../../../rooms/money";
 import { AppShell, shell } from "../../../../ui/AppShell";
 import { Icon } from "../../../../ui/Icon";
 import { stateChipLabel } from "../../../../ui/kit";
@@ -30,6 +30,7 @@ import { Lobby } from "./lobby";
 import { SquadChip, SquadSheet } from "./my-squad";
 import { FeedCard, FeedChip, FeedSheet, NeedsCard, RivalsChip, RivalsSheet } from "./panels";
 import { LotCard, type LotResult } from "./lot-card";
+import { RtmDone, RtmPanel } from "./rtm-panel";
 import { AdjournedCard, ClosedCard, NoAuctionCard, Notices, hueStyle, type Toast, type Who } from "./notices";
 
 const BRAND_HUE = 38;
@@ -308,6 +309,47 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
     }
   };
 
+  // Right to match: the winner's raise is set with the stepper (never below the next increment); each
+  // decision is one intent. The settled line shows for a few seconds after the hammer falls.
+  const rtmNow = state?.rtm ?? null;
+  const [raiseTo, setRaiseTo] = useState<number | null>(null);
+  const raiseAmount = rtmNow ? Math.max(rtmNow.nextRaise, raiseTo ?? 0) : 0;
+  const [rtmBusy, setRtmBusy] = useState(false);
+  const rtmAct = async (action: RtmAction, amount?: number) => {
+    if (rtmBusy || lotNo === null) return;
+    setRtmBusy(true);
+    try {
+      const answer = await intents.submit(`rtm:${action}:${amount ?? 0}:${lotNo}`, (id) => sendRtm(roomId, lotNo, action, amount, id));
+      if (answer.outcome === "rejected") setControlNotice(rtmRefusal(answer.reason));
+      live.resync();
+    } catch (e) {
+      setControlNotice({ title: "Couldn't do that", body: `${explainRoomError(e).message} Nothing changed.` });
+    } finally {
+      setRtmBusy(false);
+    }
+  };
+  const [seenRtm, setSeenRtm] = useState<AuctionState["rtm"] | null>(rtmNow);
+  const [rtmDone, setRtmDone] = useState<string | null>(null);
+  if (!!seenRtm !== !!rtmNow) {
+    setSeenRtm(rtmNow);
+    if (seenRtm && !rtmNow && state?.lastResult?.sold) {
+      const buyer = whoOf(state.lastResult.franchiseId);
+      const amount = formatUnit(state.lastResult.amount ?? 0, room.config);
+      setRtmDone(
+        state.lastResult.franchiseId === seenRtm.rtmFranchiseId
+          ? `${buyer?.name ?? "The previous franchise"} matched. The player is theirs at ${amount}.`
+          : `Sold to ${buyer?.name ?? "the winner"} at ${amount}.`,
+      );
+    }
+  } else if (rtmNow && seenRtm !== rtmNow) {
+    setSeenRtm(rtmNow);
+  }
+  useEffect(() => {
+    if (!rtmDone) return;
+    const id = setTimeout(() => setRtmDone(null), TOAST_MS);
+    return () => clearTimeout(id);
+  }, [rtmDone]);
+
   const scheduleSheet = sheet && (
     <div className="team" style={{ "--h": hue } as CSSProperties}>
       <ScheduleSheet
@@ -555,6 +597,21 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
                       )}
                     </div>
                   </section>
+                  {state.rtm ? (
+                    <RtmPanel
+                      state={state}
+                      me={me}
+                      money={(n) => formatUnit(n, room.config)}
+                      timeLeftMs={view.timeLeftMs}
+                      who={whoOf}
+                      raise={raiseAmount}
+                      onRaise={setRaiseTo}
+                      busy={rtmBusy}
+                      onAct={(a, amt) => void rtmAct(a, amt)}
+                    />
+                  ) : rtmDone ? (
+                    <RtmDone text={rtmDone} />
+                  ) : null}
                   <FeedCard view={bids} onOpen={() => setPanel("feed")} />
                   {me && (needs ? <NeedsCard view={needs} config={room.config} onOpen={() => setSquadOpen(true)} failed={poolFailed && !pool} onRetry={retryPool} /> : null)}
                 </div>
@@ -566,7 +623,8 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
           me !== null &&
           state.openSlots !== undefined && <SendPicksBar picked={selected.length} sent={sentPicks} noSlots={state.openSlots === 0} waiting={state.waiting.length} busy={picksBusy} onSend={() => void sendMyPicks()} />
         ) : (
-          view.status !== "main_done" && (
+          view.status !== "main_done" &&
+          !state.rtm && (
             <div className={s.dockBar}>
               <BidDock view={view} config={room.config} labels={room.packLabels} onBid={() => state.lot && view.nextBid !== null && void bidder.press(state.lot.no, view.nextBid)} />
             </div>

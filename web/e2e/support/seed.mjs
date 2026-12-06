@@ -120,7 +120,7 @@ export async function seedRoom({ managers = 2, startInSec = 60, open = 8, bid = 
   if (schedule) {
     must(await call(commissioner, "POST", `/api/rooms/${room.id}/transitions`, { to: "auction_scheduled" }), "schedule room");
     startsAt = new Date(Date.now() + startInSec * 1000).toISOString();
-    must(await call(commissioner, "PUT", `/api/rooms/${room.id}/auction/schedule`, { startsAt }), "schedule auction");
+    must(await call(commissioner, "PUT", `/api/rooms/${room.id}/auction/schedule`, { startsAt, mode: "fresh" }), "schedule auction");
   }
   const members = must(await call(commissioner, "GET", `/api/rooms/${room.id}/members`), "members");
   for (const p of people) {
@@ -194,7 +194,7 @@ export async function seedStatsRoom({ startInSec = 600, tag = Date.now().toStrin
   }
   must(await call(commissioner, "POST", `/api/rooms/${room.id}/transitions`, { to: "auction_scheduled" }), "schedule room");
   const startsAt = new Date(Date.now() + startInSec * 1000).toISOString();
-  must(await call(commissioner, "PUT", `/api/rooms/${room.id}/auction/schedule`, { startsAt }), "schedule auction");
+  must(await call(commissioner, "PUT", `/api/rooms/${room.id}/auction/schedule`, { startsAt, mode: "fresh" }), "schedule auction");
   return { roomId: room.id, commissioner, managers, startsAt, tag, datasetVersion: imported.version };
 }
 

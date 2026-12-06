@@ -28,7 +28,12 @@ import java.util.UUID;
  * before), and for the lot shown {@code accelPosition} is its 1-based place in that order and
  * {@code lotPicks} how many franchises picked it (both absent for a main-round lot). They come from
  * the log, so a restart gives the same values. {@code lotsClosed} counts every lot that has closed
- * (sold, unsold or skipped), in either round.
+ * (sold, unsold or skipped), in either round. {@code lotCount} counts the lots that are played, not
+ * the players retained before the auction.
+ *
+ * <p>{@code retentionMode} is {@code fresh} or {@code continue}; {@code retention} is the window
+ * (absent for a Fresh schedule), {@code rtm} the right-to-match offer on the open lot (absent when
+ * there is none) and {@code cards} each franchise's right-to-match cards (empty without retention).
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record AuctionStateDto(
@@ -67,4 +72,8 @@ public record AuctionStateDto(
     Integer accelSize,
     Integer lotPicks,
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long resumeLobbySeconds,
-    @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int lotsClosed) {}
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int lotsClosed,
+    String retentionMode,
+    RetentionDto retention,
+    RtmDto rtm,
+    List<CardsDto> cards) {}

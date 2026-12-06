@@ -21,6 +21,7 @@ class PackStructureValidationTest {
     "appearance-unknown-stat, appearance-unknown-stat, shifts",
     "retention-unknown-tag-limit, retention-unknown-tag, visitor",
     "retention-unknown-tag-slab, retention-unknown-tag, guest",
+    "retention-bad-mode, retention-bad-mode, standard",
     "pool-size, pool-size, standard"
   })
   void eachStructuralCheckNamesTheCheckAndTheOffendingId(
