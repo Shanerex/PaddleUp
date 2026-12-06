@@ -72,5 +72,6 @@ describe("audit text for retention and right to match", () => {
     expect(auditText(admin({ kind: "retention_closed", detail: { early: false } }), names)).toBe("Retention closed");
     expect(auditText(admin({ kind: "pool_short", detail: { reason: "add players" } }), names)).toBe("The pool is short for this auction: add players");
     expect(auditText(admin({ kind: "retention_squad_saved", franchiseId: "fa", detail: { count: 4 } }), names)).toBe("Commissioner set Red FC's previous squad · 4 players");
+    expect(auditText(admin({ kind: "retention_squad_saved", detail: {} }), names)).toBe("Commissioner saved a previous squad");
   });
 });

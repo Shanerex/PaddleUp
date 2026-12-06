@@ -495,6 +495,39 @@ class RetentionWindowIT extends RetentionSupport {
         .isEmpty();
   }
 
+  @Test
+  void aManagerSeesNoFranchiseOrCountOnPreviousSquadRowsUntilTheWindowClosesAndTheCommissionerAlwaysDoes() {
+    Room room = continueRoom(12);
+    clock.freeze(T0.minusSeconds(3600));
+    scheduleContinue(room, T0, T0.minusSeconds(600));
+
+    for (JsonNode e : body(get(room.manager(1), auction(room, "/audit?kind=admin"))).get("entries")) {
+      if (e.get("kind").asText().equals("retention_squad_saved")) {
+        assertThat(e.has("franchiseId")).isFalse();
+        assertThat(e.get("detail").has("count")).isFalse();
+      }
+    }
+    long seen = 0;
+    for (JsonNode e :
+        body(get(room.commissioner(), auction(room, "/audit?kind=admin"))).get("entries")) {
+      if (e.get("kind").asText().equals("retention_squad_saved")) {
+        assertThat(e.get("franchiseId").asText()).isNotEmpty();
+        assertThat(e.get("detail").get("count").asInt()).isPositive();
+        seen++;
+      }
+    }
+    assertThat(seen).isEqualTo(2);
+
+    clock.freeze(T0.minusSeconds(600));
+    tick();
+    for (JsonNode e : body(get(room.manager(1), auction(room, "/audit?kind=admin"))).get("entries")) {
+      if (e.get("kind").asText().equals("retention_squad_saved")) {
+        assertThat(e.get("franchiseId").asText()).isNotEmpty();
+        assertThat(e.get("detail").get("count").asInt()).isPositive();
+      }
+    }
+  }
+
   // ---- AC-20: pool minimum ----
 
   @Test

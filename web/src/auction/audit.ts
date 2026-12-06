@@ -114,6 +114,8 @@ export function auditText(e: AuditEntry, n: Names): string {
     case "pool_short":
       return `The pool is short for this auction: ${str(d.reason) ?? "add players"}`;
     case "retention_squad_saved":
+      // A manager is not told whose squad it was, or its size, until the window closes.
+      if (!e.franchiseId) return "Commissioner saved a previous squad";
       return `Commissioner set ${who}'s previous squad${num(d.count) !== null ? ` · ${d.count} players` : ""}`;
     case "retention_config_saved":
       return "Commissioner changed the retention settings";

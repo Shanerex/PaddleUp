@@ -191,14 +191,18 @@ public class AuctionService {
    * admin actions in time order, filtered by {@code kind}. Empty before there is anything to show.
    */
   public AuditDto audit(UserId caller, UUID roomId, String kind, long after, Integer limit) {
-    UUID viewer = port.access(roomId, caller).franchiseId();
+    RoomAccessDto access = port.access(roomId, caller);
+    UUID viewer = access.franchiseId();
     AuditViews.Filter filter =
         AuditViews.Filter.fromValue(kind == null ? "all" : kind)
             .orElseThrow(() -> new AuctionRequestException("kind", "Unknown filter"));
     int max = props.eventsPageMax();
     int page = limit == null ? max : Math.max(1, Math.min(limit, max));
     boolean withLog = filter == AuditViews.Filter.ALL || filter == AuditViews.Filter.ADMIN;
-    List<AuditEntryDto> log = withLog ? retentionEntries(roomId) : List.of();
+    List<AuditEntryDto> log =
+        withLog
+            ? retentionEntries(roomId, !access.commissioner() && squadsPrivate(roomId))
+            : List.of();
     // A negative cursor is the seq of a room log row; room log rows all come before the events.
     int logFrom = 0;
     long eventsAfter = after;
@@ -237,21 +241,44 @@ public class AuctionService {
    * audit rows. They were all written before the schedule, so they come first; their seq is the
    * negated log id, which cannot clash with an event's.
    */
-  private List<AuditEntryDto> retentionEntries(UUID roomId) {
+  private List<AuditEntryDto> retentionEntries(UUID roomId, boolean hideSquads) {
     return port.retentionLog(roomId).stream()
         .map(
             e -> {
+              // Previous squads stay private until the window closes: a manager sees that one was
+              // saved, not whose or how big.
+              boolean hide = hideSquads && e.kind().equals("retention_squad_saved");
               Map<String, Object> detail = new LinkedHashMap<>();
-              if (e.detail().get("players") instanceof List<?> players) {
+              if (!hide && e.detail().get("players") instanceof List<?> players) {
                 detail.put("count", players.size());
               }
               if (e.detail().get("costMode") != null) {
                 detail.put("costMode", e.detail().get("costMode"));
               }
               return new AuditEntryDto(
-                  -e.id(), e.at(), "admin", e.kind(), e.franchiseId(), null, null, detail);
+                  -e.id(),
+                  e.at(),
+                  "admin",
+                  e.kind(),
+                  hide ? null : e.franchiseId(),
+                  null,
+                  null,
+                  detail);
             })
         .toList();
+  }
+
+  /**
+   * True while previous squads are still private: before the auction is scheduled, or while the
+   * retention window is open. A Fresh auction never opens a window, so its squads stay private
+   * until it goes live.
+   */
+  private boolean squadsPrivate(UUID roomId) {
+    AuctionState state = registry.runner(roomId).state();
+    if (state.retention() != null) {
+      return state.retention().open();
+    }
+    return state.phase() == Phase.NONE || state.phase() == Phase.SCHEDULED;
   }
 
   public IntentResultDto bid(UserId caller, UUID roomId, BidRequest request) {
