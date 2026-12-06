@@ -3,6 +3,7 @@ package com.paddleup.auction.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.paddleup.auction.RetentionSupport;
 import com.paddleup.auction.model.AuctionState;
 import java.time.Instant;
@@ -17,6 +18,9 @@ import org.springframework.http.HttpStatus;
  * the go-live that applies it, over HTTP.
  */
 class RetentionWindowIT extends RetentionSupport {
+
+  @org.springframework.beans.factory.annotation.Autowired
+  org.springframework.transaction.PlatformTransactionManager txManager;
 
   private String phase(Room room) {
     return state(room, room.commissioner()).get("phase").asText();
@@ -238,6 +242,82 @@ class RetentionWindowIT extends RetentionSupport {
     }
     // The stored event keeps the snapshot, so a restart still rebuilds the window.
     assertThat(fromLog(room).retention().snapshot().players()).hasSize(5);
+  }
+
+  @Test
+  void thePurseIsLockedOnceAContinueScheduleExistsSoRetentionIsChargedAgainstWhatWasCheckedWith() {
+    Room room = continueRoom(12);
+    clock.freeze(T0.minusSeconds(3600));
+    scheduleContinue(room, T0, T0.minusSeconds(600));
+
+    ObjectNode config =
+        (ObjectNode) body(get(room.commissioner(), "/api/rooms/" + room.id())).get("config");
+    long version = configVersion(room.commissioner(), room.id());
+    config.put("purse", 500);
+    var cut =
+        put(
+            room.commissioner(),
+            "/api/rooms/" + room.id() + "/config",
+            Map.of("version", version, "config", config));
+    assertThat(cut.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(body(cut).get("error").asText()).isEqualTo("room_locked");
+
+    // Other settings still save, and the purse can be sent back unchanged.
+    config.put("purse", 1000).put("name", "Renamed");
+    var same =
+        put(
+            room.commissioner(),
+            "/api/rooms/" + room.id() + "/config",
+            Map.of("version", version, "config", config));
+    assertThat(same.getStatusCode()).as(same.getBody()).isEqualTo(HttpStatus.OK);
+  }
+
+  @Test
+  void squadAndConfigSavesTakeTheRoomLockSoTheScheduleSnapshotCannotMissOne() throws Exception {
+    Room room = continueRoom(12);
+    UUID roomId = UUID.fromString(room.id());
+    List<UUID> pool = pool(room);
+    var squadSave =
+        new java.util.concurrent.atomic.AtomicReference<
+            java.util.concurrent.CompletableFuture<
+                org.springframework.http.ResponseEntity<String>>>();
+    var configSave =
+        new java.util.concurrent.atomic.AtomicReference<
+            java.util.concurrent.CompletableFuture<
+                org.springframework.http.ResponseEntity<String>>>();
+    ObjectNode config =
+        (ObjectNode) body(get(room.commissioner(), "/api/rooms/" + room.id())).get("config");
+    long version = configVersion(room.commissioner(), room.id());
+    config.put("name", "Renamed");
+
+    // The schedule holds this lock while it reads the inputs and marks the room scheduled.
+    new org.springframework.transaction.support.TransactionTemplate(txManager)
+        .executeWithoutResult(
+            status -> {
+              jdbc.queryForList("SELECT id FROM rooms WHERE id = ? FOR UPDATE", roomId);
+              squadSave.set(
+                  java.util.concurrent.CompletableFuture.supplyAsync(
+                      () -> previous(room, 1, pool.subList(3, 4), 25)));
+              configSave.set(
+                  java.util.concurrent.CompletableFuture.supplyAsync(
+                      () ->
+                          put(
+                              room.commissioner(),
+                              "/api/rooms/" + room.id() + "/config",
+                              Map.of("version", version, "config", config))));
+              try {
+                Thread.sleep(700);
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              }
+              assertThat(squadSave.get().isDone()).isFalse();
+              assertThat(configSave.get().isDone()).isFalse();
+            });
+
+    assertThat(squadSave.get().get(10, java.util.concurrent.TimeUnit.SECONDS).getStatusCode())
+        .isEqualTo(HttpStatus.OK);
+    assertThat(configSave.get().get(10, java.util.concurrent.TimeUnit.SECONDS).getStatusCode())
+        .isEqualTo(HttpStatus.OK);
   }
 
   // ---- AC-4, AC-5, AC-6: the close and go-live ----

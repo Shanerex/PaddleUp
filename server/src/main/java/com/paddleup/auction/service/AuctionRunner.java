@@ -366,8 +366,6 @@ final class AuctionRunner {
           "The auction is already live, so it cannot be scheduled");
     }
     long seq = state.lastSeq() + 1;
-    AuctionEvent event;
-    boolean continues = false;
     if (phase == Phase.NONE) {
       var inputs = d.port().retentionInputs(roomId);
       String mode = request.mode() == null ? inputs.defaultMode() : request.mode();
@@ -375,16 +373,44 @@ final class AuctionRunner {
         throw new AuctionRequestException("mode", "The mode must be fresh or continue");
       }
       if ("continue".equals(mode)) {
-        continues = true;
-        event = continueEvent(seq, now, actor, startsAt, request.retentionCloseAt(), inputs);
-      } else {
-        event = Events.scheduledFresh(seq, now, actor.value(), startsAt);
+        // Refused early, without a lock, when the request is plainly bad.
+        continueEvent(seq, now, actor, startsAt, request.retentionCloseAt(), inputs);
+        scheduleContinue(seq, now, actor, startsAt, request.retentionCloseAt());
+        return state;
       }
+      commitSchedule(Events.scheduledFresh(seq, now, actor.value(), startsAt), actor, true);
     } else {
       checkReschedule(request, now);
-      event = Events.rescheduled(seq, now, actor.value(), state.startsAt(), startsAt);
+      commitSchedule(
+          Events.rescheduled(seq, now, actor.value(), state.startsAt(), startsAt), actor, false);
     }
-    boolean lock = continues;
+    return state;
+  }
+
+  /**
+   * A Continue schedule. The retention inputs (previous squads, costs, retention settings, purse)
+   * are read in the same transaction that takes the room's row lock and marks the room scheduled;
+   * squad and config saves take that lock too, so a save is either in the snapshot or refused.
+   */
+  private void scheduleContinue(
+      long seq, Instant now, UserId actor, Instant startsAt, Instant closeAt) {
+    commit(
+        () -> {
+          Optional<String> refusal = d.port().auctionRefusal(roomId);
+          if (refusal.isPresent()) {
+            throw new AuctionConflictException(AuctionConflictException.NOT_READY, refusal.get());
+          }
+          d.port().markScheduled(roomId, actor);
+          AuctionEvent event =
+              continueEvent(seq, now, actor, startsAt, closeAt, d.port().retentionInputs(roomId));
+          d.port().setRetentionLocked(roomId, true);
+          return List.of(event);
+        },
+        actor.value());
+  }
+
+  /** Stores one schedule event with its room change in a transaction. */
+  private void commitSchedule(AuctionEvent event, UserId actor, boolean first) {
     commit(
         List.of(event),
         actor.value(),
@@ -393,14 +419,10 @@ final class AuctionRunner {
           if (refusal.isPresent()) {
             throw new AuctionConflictException(AuctionConflictException.NOT_READY, refusal.get());
           }
-          if (phase == Phase.NONE) {
+          if (first) {
             d.port().markScheduled(roomId, actor);
           }
-          if (lock) {
-            d.port().setRetentionLocked(roomId, true);
-          }
         });
-    return state;
   }
 
   /** The {@code scheduled} event of a Continue schedule, or the reason it is refused. */
@@ -774,6 +796,25 @@ final class AuctionRunner {
       throw new LogWriteException(e);
     }
     applied(events, next, by);
+  }
+
+  /** As {@link #commit}, with the events built inside the transaction, after its room lock. */
+  private void commit(java.util.function.Supplier<List<AuctionEvent>> build, UUID by) {
+    List<AuctionEvent> events = new ArrayList<>();
+    AuctionState[] next = new AuctionState[1];
+    try {
+      d.tx()
+          .executeWithoutResult(
+              status -> {
+                events.clear();
+                events.addAll(build.get());
+                next[0] = AuctionReducer.replay(state, events);
+                store(events, next[0], by);
+              });
+    } catch (DataAccessException | TransactionException e) {
+      throw new LogWriteException(e);
+    }
+    applied(events, next[0], by);
   }
 
   /** Appends the events and moves the header, inside the caller's transaction. */

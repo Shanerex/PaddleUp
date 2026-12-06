@@ -16,6 +16,7 @@ import com.paddleup.rooms.dto.SaveConfigRequest;
 import com.paddleup.rooms.dto.Violation;
 import com.paddleup.rooms.exception.InvalidConfigException;
 import com.paddleup.rooms.exception.RoomConflictException;
+import com.paddleup.rooms.exception.RoomNotFoundException;
 import com.paddleup.rooms.exception.RoomsRequestException;
 import com.paddleup.rooms.model.LogKind;
 import com.paddleup.rooms.model.Room;
@@ -188,8 +189,9 @@ public class RoomService {
    */
   @Transactional
   public RoomDto saveConfig(UserId caller, UUID roomId, SaveConfigRequest request) {
-    var access = guard.commissioner(roomId, caller);
-    Room room = access.room();
+    guard.commissioner(roomId, caller);
+    // The row lock makes a config save and the Continue schedule that reads it take turns.
+    Room room = rooms.findForUpdate(roomId).orElseThrow(RoomNotFoundException::new);
     if (!RoomStateMachine.preAuction(room.state())) {
       throw new RoomConflictException(
           RoomConflictException.ROOM_LOCKED, "The config is locked once the auction is live");
@@ -208,6 +210,12 @@ public class RoomService {
       throw new RoomConflictException(
           RoomConflictException.ROOM_LOCKED,
           "Retention settings are locked once the auction is scheduled");
+    }
+    if (request.config().purse() != room.config().purse() && rooms.retentionLocked(roomId)) {
+      // The retention costs and the closed window's purses are worked out against this purse.
+      throw new RoomConflictException(
+          RoomConflictException.ROOM_LOCKED,
+          "The purse is locked once a Continue auction is scheduled");
     }
     // The scoring rules stay the stored pack-default snapshot; what the client sent is dropped.
     RoomConfigDto config =

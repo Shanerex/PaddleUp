@@ -6,6 +6,7 @@ import com.paddleup.rooms.dto.PreviousSquadRequest;
 import com.paddleup.rooms.dto.PreviousSquadsDto;
 import com.paddleup.rooms.dto.RoomState;
 import com.paddleup.rooms.exception.RoomConflictException;
+import com.paddleup.rooms.exception.RoomNotFoundException;
 import com.paddleup.rooms.exception.RoomsRequestException;
 import com.paddleup.rooms.model.Franchise;
 import com.paddleup.rooms.model.LogKind;
@@ -15,6 +16,7 @@ import com.paddleup.rooms.repository.FranchiseRepository;
 import com.paddleup.rooms.repository.PreviousSquadRepository;
 import com.paddleup.rooms.repository.RoomLogRepository;
 import com.paddleup.rooms.repository.RoomPoolRepository;
+import com.paddleup.rooms.repository.RoomRepository;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -45,6 +47,7 @@ public class PreviousSquadService {
   private final RoomPoolRepository pools;
   private final PreviousSquadRepository squads;
   private final RoomLogRepository log;
+  private final RoomRepository rooms;
   private final Clock clock;
 
   PreviousSquadService(
@@ -53,12 +56,14 @@ public class PreviousSquadService {
       RoomPoolRepository pools,
       PreviousSquadRepository squads,
       RoomLogRepository log,
+      RoomRepository rooms,
       Clock clock) {
     this.guard = guard;
     this.franchises = franchises;
     this.pools = pools;
     this.squads = squads;
     this.log = log;
+    this.rooms = rooms;
     this.clock = clock;
   }
 
@@ -107,8 +112,9 @@ public class PreviousSquadService {
   @Transactional
   public PreviousSquadsDto save(
       UserId caller, UUID roomId, UUID franchiseId, PreviousSquadRequest request) {
-    var access = guard.commissioner(roomId, caller);
-    Room room = access.room();
+    guard.commissioner(roomId, caller);
+    // The row lock makes a save and the Continue schedule that reads the squads take turns.
+    Room room = rooms.findForUpdate(roomId).orElseThrow(RoomNotFoundException::new);
     if (!open(room.state())) {
       throw new RoomConflictException(
           RoomConflictException.ROOM_LOCKED,
