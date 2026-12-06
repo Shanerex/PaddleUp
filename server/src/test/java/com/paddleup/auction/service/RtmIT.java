@@ -365,6 +365,26 @@ class RtmIT extends RetentionSupport {
   // ---- AC-16: re-open ----
 
   @Test
+  void aResentReopenOfAnRtmMatchedLotIsAnsweredWithTheFirstAnswerAndWritesNothingMore() {
+    Room room = live();
+    offerLotTwo(room);
+    rtm(room, room.manager(0), 2, "invoke", null);
+    rtm(room, room.manager(1), 2, "raise", 35L);
+    rtm(room, room.manager(0), 2, "match", null);
+    UUID intent = UUID.randomUUID();
+
+    var first = control(room, intent, "reopen", "lot", 2, "reason", "Wrong player matched");
+    int events = eventCount(room, "rtm_reversed") + eventCount(room, "lot_reopened");
+    var again = control(room, intent, "reopen", "lot", 2, "reason", "Wrong player matched");
+
+    assertThat(outcome(first)).isEqualTo("accepted");
+    assertThat(body(again)).isEqualTo(body(first));
+    assertThat(eventCount(room, "rtm_reversed") + eventCount(room, "lot_reopened"))
+        .isEqualTo(events)
+        .isEqualTo(2);
+  }
+
+  @Test
   void reopeningAnRtmMatchedLotGivesTheCardAndTheAmountBackAndOffersItAgain() {
     Room room = live();
     offerLotTwo(room);

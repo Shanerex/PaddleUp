@@ -151,8 +151,10 @@ public final class ControlRules {
     long seq = s.lastSeq() + 1;
     if (buyer != null && s.rtmSetup() != null && s.rtmSetup().matchedLots().contains(of)) {
       // The card goes back first; the re-open then refunds the matched amount to the same buyer.
+      // The intent id sits on the first event only (one event per intent id), so a resend finds it
+      // and is answered with its seq, as the first send was.
       return accept(
-          Events.rtmReversed(seq, now, of, buyer, price, c.actor(), null),
+          Events.rtmReversed(seq, now, of, buyer, price, c.actor(), c.intentId()),
           Events.lotReopened(
               seq + 1,
               now,
@@ -162,7 +164,7 @@ public final class ControlRules {
               buyer,
               price,
               c.actor(),
-              c.intentId()));
+              null));
     }
     return accept(
         Events.lotReopened(

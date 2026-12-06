@@ -447,6 +447,9 @@ class RtmRulesTest {
     assertThat(events)
         .extracting(AuctionEvent::kind)
         .containsExactly(EventKind.RTM_REVERSED, EventKind.LOT_REOPENED);
+    // One event per intent id: the first carries it, so a resend is answered with that seq.
+    assertThat(events.get(0).intentId()).isNotNull();
+    assertThat(events.get(1).intentId()).isNull();
     var reopened = apply(matched, events);
 
     assertThat(reopened.rtmSetup().cardsOf(A)).isEqualTo(1);
