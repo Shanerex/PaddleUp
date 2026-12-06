@@ -99,6 +99,13 @@ class RetentionRulesTest {
   }
 
   @Test
+  void theSizeIsCheckedBeforeAnyPlayerLookup() {
+    // Over the limit and every id unknown: the size answers first, with no lookup per id.
+    List<UUID> many = java.util.stream.IntStream.range(0, 50).mapToObj(i -> UUID.randomUUID()).toList();
+    assertThat(RetentionRules.check(SLAB, A, many)).contains(Reason.RETENTION_LIMIT);
+  }
+
+  @Test
   void aFranchiseWithoutAPreviousSquadHasNothingToKeepAndNoCards() {
     assertThat(RetentionRules.check(SLAB, C, List.of())).contains(Reason.NO_PREVIOUS_SQUAD);
     var summary = RetentionRules.summary(SLAB, C, List.of());

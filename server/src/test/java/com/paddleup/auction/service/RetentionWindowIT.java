@@ -193,6 +193,20 @@ class RetentionWindowIT extends RetentionSupport {
   }
 
   @Test
+  void aRequestWithMoreThanASquadsWorthOfPlayerIdsIsRefusedBeforeAnyCheckAndLogsNothing() {
+    Room room = continueRoom(12);
+    clock.freeze(T0.minusSeconds(3600));
+    scheduleContinue(room, T0, T0.minusSeconds(600));
+    List<UUID> many =
+        java.util.stream.IntStream.range(0, 61).mapToObj(i -> UUID.randomUUID()).toList();
+
+    var response = retain(room, room.manager(0), many);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(eventCount(room, "retention_saved")).isZero();
+  }
+
+  @Test
   void picksArePrivateToTheFranchiseAndTheCommissionerUntilTheWindowCloses() {
     Room room = continueRoom(12);
     clock.freeze(T0.minusSeconds(3600));

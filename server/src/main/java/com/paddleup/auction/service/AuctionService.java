@@ -33,6 +33,7 @@ import com.paddleup.auction.repository.AuctionEventRepository;
 import com.paddleup.rooms.dto.RoomAccessDto;
 import com.paddleup.rooms.exception.RoomForbiddenException;
 import com.paddleup.rooms.service.AuctionRoomPort;
+import com.paddleup.rooms.service.PreviousSquadService;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -306,6 +307,10 @@ public class AuctionService {
     }
     if (request.players().stream().anyMatch(java.util.Objects::isNull)) {
       throw new AuctionRequestException("players", "player ids must not be null");
+    }
+    if (request.players().size() > PreviousSquadService.SQUAD_MAX) {
+      throw new AuctionRequestException(
+          "players", "At most " + PreviousSquadService.SQUAD_MAX + " player ids");
     }
     RoomAccessDto access = port.access(roomId, caller);
     var picks =

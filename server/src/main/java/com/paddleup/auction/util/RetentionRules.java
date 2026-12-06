@@ -80,13 +80,17 @@ public final class RetentionRules {
 
   /**
    * The first reason {@code picks} are not allowed for {@code franchise}, or empty when they are: a
-   * franchise with no previous squad, a player that is not its own, a player picked twice, more
-   * picks than the limit, more of a tag than its limit, a pick with no cost, or picks that cost
-   * more than the purse.
+   * franchise with no previous squad, more picks than the limit (checked first, before any player
+   * lookup), a player that is not its own, a player picked twice, more of a tag than its limit, a
+   * pick with no cost, or picks that cost more than the purse.
    */
   public static Optional<String> check(RetentionSnapshot s, UUID franchise, List<UUID> picks) {
     if (!hasPrevious(s, franchise)) {
       return Optional.of(Reason.NO_PREVIOUS_SQUAD);
+    }
+    // The size first: it bounds the per-pick work below to what the limit allows.
+    if (picks.size() > s.maxRetentions()) {
+      return Optional.of(Reason.RETENTION_LIMIT);
     }
     Set<UUID> seen = new HashSet<>();
     for (UUID id : picks) {
@@ -97,9 +101,6 @@ public final class RetentionRules {
       if (!seen.add(id)) {
         return Optional.of(Reason.DUPLICATE_PICK);
       }
-    }
-    if (picks.size() > s.maxRetentions()) {
-      return Optional.of(Reason.RETENTION_LIMIT);
     }
     for (TagUse use : tagUse(s, picks)) {
       if (use.used() > use.limit()) {
