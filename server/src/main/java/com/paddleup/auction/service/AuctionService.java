@@ -96,7 +96,8 @@ public class AuctionService {
     if (request == null || request.startsAt() == null) {
       throw new AuctionRequestException("startsAt", "A start time is required");
     }
-    AuctionState state = await(registry.runner(roomId).schedule(caller, request));
+    AuctionState state =
+        withLivePoolShort(roomId, await(registry.runner(roomId).schedule(caller, request)));
     return AuctionViews.state(
         state,
         clock.instant(),
@@ -115,6 +116,7 @@ public class AuctionService {
     if (state.phase() == Phase.NONE) {
       throw new AuctionNotFoundException();
     }
+    state = withLivePoolShort(roomId, state);
     return AuctionViews.state(
         state,
         clock.instant(),
@@ -124,6 +126,26 @@ public class AuctionService {
         access.franchiseId(),
         access.commissioner(),
         props.resumeLobby());
+  }
+
+  /**
+   * Before go-live the pool-short warning is read from the pool as it is now, not from the close
+   * event, so it clears once the Commissioner fixes the pool (and shows if it later falls short).
+   */
+  private AuctionState withLivePoolShort(UUID roomId, AuctionState state) {
+    var w = state.retention();
+    if (w == null || w.open() || state.phase() != Phase.SCHEDULED) {
+      return state;
+    }
+    Map<UUID, UUID> kept = new LinkedHashMap<>();
+    w.applied().forEach((franchise, list) -> list.forEach(r -> kept.put(r.playerId(), franchise)));
+    String reason = port.poolRefusal(roomId, kept).orElse(null);
+    if (java.util.Objects.equals(reason, w.poolShort())) {
+      return state;
+    }
+    AuctionState.Builder b = state.edit();
+    b.retention = w.withPoolShort(reason);
+    return b.build();
   }
 
   /**

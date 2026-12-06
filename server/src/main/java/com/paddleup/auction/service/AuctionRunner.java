@@ -240,7 +240,7 @@ final class AuctionRunner {
           }
           if (control.action() == Control.Action.CLOSE_RETENTION) {
             return RetentionPlay.decideClose(
-                state, control, now, excluded -> d.port().poolRefusal(roomId, excluded));
+                state, control, now, kept -> d.port().poolRefusal(roomId, kept));
           }
           return ControlRules.decide(state, control, now, d.props().resumeLobby());
         },
@@ -504,8 +504,7 @@ final class AuctionRunner {
   private void closeRetentionIfDue(Instant now) {
     if (RetentionPlay.due(state, now)) {
       commit(
-          RetentionPlay.close(
-              state, now, null, null, excluded -> d.port().poolRefusal(roomId, excluded)),
+          RetentionPlay.close(state, now, null, null, kept -> d.port().poolRefusal(roomId, kept)),
           scheduledBy,
           null);
     }
@@ -573,9 +572,14 @@ final class AuctionRunner {
               });
     }
     Set<UUID> keptIds = new HashSet<>();
-    kept.forEach(k -> keptIds.add(k.player()));
+    Map<UUID, UUID> keptBy = new LinkedHashMap<>();
+    kept.forEach(
+        k -> {
+          keptIds.add(k.player());
+          keptBy.put(k.player(), k.franchise());
+        });
     if (!keptIds.isEmpty()) {
-      Optional<String> short_ = d.port().poolRefusal(roomId, keptIds);
+      Optional<String> short_ = d.port().poolRefusal(roomId, keptBy);
       if (short_.isPresent()) {
         return new Start(short_.get(), null, null);
       }

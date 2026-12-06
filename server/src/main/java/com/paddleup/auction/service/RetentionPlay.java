@@ -63,7 +63,10 @@ final class RetentionPlay {
 
   /** The Commissioner closes the window early. */
   static Decision decideClose(
-      AuctionState s, Control c, Instant now, Function<Set<UUID>, Optional<String>> poolRefusal) {
+      AuctionState s,
+      Control c,
+      Instant now,
+      Function<Map<UUID, UUID>, Optional<String>> poolRefusal) {
     if (s.phase() != Phase.SCHEDULED || !s.retentionOpen()) {
       return new Decision.Rejected(Reason.RETENTION_CLOSED);
     }
@@ -80,12 +83,13 @@ final class RetentionPlay {
       Instant now,
       UUID actor,
       UUID intentId,
-      Function<Set<UUID>, Optional<String>> poolRefusal) {
+      Function<Map<UUID, UUID>, Optional<String>> poolRefusal) {
     RetentionWindow w = s.retention();
     RetentionSnapshot snapshot = w.snapshot();
     Map<UUID, List<Retained>> applied = new TreeMap<>();
     Map<UUID, Integer> cards = new TreeMap<>();
     Set<UUID> kept = new HashSet<>();
+    Map<UUID, UUID> keptBy = new LinkedHashMap<>();
     for (UUID franchise : snapshot.franchises()) {
       List<UUID> picks = w.picks().getOrDefault(franchise, List.of());
       if (RetentionRules.check(snapshot, franchise, picks).isPresent()) {
@@ -95,6 +99,7 @@ final class RetentionPlay {
       for (int i = 0; i < picks.size(); i++) {
         list.add(new Retained(picks.get(i), RetentionRules.price(snapshot, picks, i).orElse(0L)));
         kept.add(picks.get(i));
+        keptBy.put(picks.get(i), franchise);
       }
       if (!list.isEmpty()) {
         applied.put(franchise, list);
@@ -110,7 +115,9 @@ final class RetentionPlay {
     long seq = s.lastSeq() + 1;
     List<AuctionEvent> events = new ArrayList<>();
     events.add(Events.retentionClosed(seq, now, actor, intentId, applied, cards, prev));
-    poolRefusal.apply(kept).ifPresent(reason -> events.add(Events.poolShort(seq + 1, now, reason)));
+    poolRefusal
+        .apply(keptBy)
+        .ifPresent(reason -> events.add(Events.poolShort(seq + 1, now, reason)));
     return events;
   }
 }

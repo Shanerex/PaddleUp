@@ -217,6 +217,29 @@ class RetentionWindowIT extends RetentionSupport {
     assertThat(seen).isTrue();
   }
 
+  @Test
+  void theScheduledEventNeverCarriesPreviousSquadsToAManagerOrABroadcast() {
+    Room room = continueRoom(12);
+    clock.freeze(T0.minusSeconds(3600));
+    scheduleContinue(room, T0, T0.minusSeconds(600));
+
+    for (Person who : List.of(room.manager(0), room.manager(1), room.commissioner())) {
+      boolean seen = false;
+      for (JsonNode e : events(room, who, 0).get("events")) {
+        if (e.get("kind").asText().equals("scheduled")) {
+          seen = true;
+          assertThat(e.get("payload").has("snapshot")).isFalse();
+          assertThat(e.get("payload").get("mode").asText()).isEqualTo("continue");
+          assertThat(e.get("payload").get("closeAt").asText())
+              .isEqualTo(T0.minusSeconds(600).toString());
+        }
+      }
+      assertThat(seen).isTrue();
+    }
+    // The stored event keeps the snapshot, so a restart still rebuilds the window.
+    assertThat(fromLog(room).retention().snapshot().players()).hasSize(5);
+  }
+
   // ---- AC-4, AC-5, AC-6: the close and go-live ----
 
   @Test
@@ -345,7 +368,7 @@ class RetentionWindowIT extends RetentionSupport {
 
   @Test
   void aCloseThatLeavesTheRemainingPoolBelowTheMinimumWarnsOnceAndGoLiveStillRefuses() {
-    Room room = room(3, 6);
+    Room room = room(3, 5);
     retentionConfig(room, 4, 4, "custom");
     previous(room, 0, pool(room).subList(0, 4), 10);
     clock.freeze(T0.minusSeconds(3600));
@@ -355,7 +378,7 @@ class RetentionWindowIT extends RetentionSupport {
     clock.freeze(T0.minusSeconds(600));
     tick();
 
-    // 6 players, 4 kept: 2 are left and 3 franchises need 3.
+    // 5 players, 4 kept: 1 is left and the two franchises that kept nothing need 2.
     assertThat(eventCount(room, "retention_closed")).isEqualTo(1);
     assertThat(eventCount(room, "pool_short")).isEqualTo(1);
     assertThat(state(room, room.commissioner()).get("retention").get("poolShort").asText())
@@ -369,6 +392,52 @@ class RetentionWindowIT extends RetentionSupport {
     assertThat(phase(room)).isEqualTo("scheduled");
     assertThat(eventCount(room, "start_refused")).isEqualTo(1);
     assertThat(state(room, room.commissioner()).get("startRefusal").asText()).isNotEmpty();
+  }
+
+  @Test
+  void retainedPlayersFillSquadPlacesSoTheyCountTowardThePoolMinimum() {
+    Room room = room(3, 6);
+    retentionConfig(room, 4, 4, "custom");
+    previous(room, 0, pool(room).subList(0, 4), 10);
+    clock.freeze(T0.minusSeconds(3600));
+    scheduleContinue(room, T0, T0.minusSeconds(600));
+    retain(room, room.manager(0), pool(room).subList(0, 4));
+
+    clock.freeze(T0.minusSeconds(600));
+    tick();
+
+    // 6 players, 4 kept: the first franchise's place is filled, so the 2 left fill the other two.
+    assertThat(eventCount(room, "pool_short")).isZero();
+    clock.freeze(T0);
+    tick();
+    assertThat(phase(room)).isEqualTo("live");
+    assertThat(eventCount(room, "start_refused")).isZero();
+  }
+
+  @Test
+  void thePoolWarningIsComputedOnReadSoItClearsOnceThePoolIsFixed() {
+    Room room = room(3, 5);
+    retentionConfig(room, 4, 4, "custom");
+    previous(room, 0, pool(room).subList(0, 4), 10);
+    clock.freeze(T0.minusSeconds(3600));
+    scheduleContinue(room, T0, T0.minusSeconds(600));
+    retain(room, room.manager(0), pool(room).subList(0, 4));
+    clock.freeze(T0.minusSeconds(600));
+    tick();
+    assertThat(state(room, room.commissioner()).get("retention").get("poolShort").asText())
+        .isNotEmpty();
+
+    jdbc.update(
+        "INSERT INTO room_pool_players (id, room_id, source_player_id, origin, name, country,"
+            + " role_key, tag_keys, base_price, set_name, provider_player_id, position)"
+            + " SELECT gen_random_uuid(), room_id, NULL, 'added', 'Extra', 'Chile', 'BAT', '{}',"
+            + " 20, set_order[1], NULL, 99 FROM room_pools WHERE room_id = ?",
+        UUID.fromString(room.id()));
+
+    assertThat(state(room, room.commissioner()).get("retention").has("poolShort")).isFalse();
+    clock.freeze(T0);
+    tick();
+    assertThat(phase(room)).isEqualTo("live");
   }
 
   @Test

@@ -187,6 +187,11 @@ final class AuctionViews {
     } else if (e.kind() == EventKind.BID_ACCEPTED) {
       payload = new LinkedHashMap<>(payload);
       payload.put("nextBid", Ladder.next(state.ladder(), e.number("amount")));
+    } else if (e.kind() == EventKind.SCHEDULED && payload.containsKey("snapshot")) {
+      // Previous squads, costs and purse stay private until the window closes; the full state
+      // shows them to the right viewers, so no client needs them from the event.
+      payload = new LinkedHashMap<>(payload);
+      payload.remove("snapshot");
     } else if ((e.kind() == EventKind.PICKS_SUBMITTED || e.kind() == EventKind.RETENTION_SAVED)
         && !isOwn(e, viewerFranchise)) {
       payload = Map.of();

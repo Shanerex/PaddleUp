@@ -118,15 +118,30 @@ public class AuctionRoomPort {
   }
 
   /**
-   * Why the auction pool cannot fill every squad once {@code excluded} players (the retained ones)
-   * are taken out of it, or empty when it can.
+   * Why the auction pool cannot fill every squad once the {@code retained} players (player id to
+   * the franchise that keeps it) are taken out of it, or empty when it can. A retained player takes
+   * a squad place, up to the squad minimum, so it counts toward what the pool must still supply.
    */
   @Transactional(readOnly = true)
-  public Optional<String> poolRefusal(UUID roomId, Set<UUID> excluded) {
+  public Optional<String> poolRefusal(UUID roomId, Map<UUID, UUID> retained) {
     Room room = rooms.find(roomId).orElseThrow(RoomNotFoundException::new);
-    int present =
-        (int) pools.players(roomId).stream().filter(p -> excluded.contains(p.id())).count();
-    return lifecycle.poolRefusal(room, present);
+    Set<UUID> inPool = new java.util.HashSet<>();
+    pools.players(roomId).forEach(p -> inPool.add(p.id()));
+    Set<UUID> active = new java.util.HashSet<>();
+    franchises.findByRoom(roomId).forEach(f -> active.add(f.id()));
+    Map<UUID, Integer> perFranchise = new HashMap<>();
+    int present = 0;
+    for (var e : retained.entrySet()) {
+      if (inPool.contains(e.getKey())) {
+        present++;
+        if (active.contains(e.getValue())) {
+          perFranchise.merge(e.getValue(), 1, Integer::sum);
+        }
+      }
+    }
+    int squadMin = room.config().squadMin();
+    int filled = perFranchise.values().stream().mapToInt(n -> Math.min(n, squadMin)).sum();
+    return lifecycle.poolRefusal(room, present, filled);
   }
 
   /**
