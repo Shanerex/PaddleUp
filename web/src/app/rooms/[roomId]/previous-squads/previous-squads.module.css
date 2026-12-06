@@ -296,6 +296,8 @@
 }
 
 .tagChip {
+  display: inline-flex;
+  gap: 6px;
   padding: 6px 10px;
   border-radius: 10px;
   background: var(--surface-2);

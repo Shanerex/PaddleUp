@@ -6,7 +6,7 @@ g1: approved:Shanerex:2026-12-04
 g2: approved:Shanerex:2026-12-06
 g3: none
 bump: none
-next: rx:dev T-33 (Playwright beside mocks at 390 and 1440), then verify
+next: /rx:next verify (qa, security, /code-review; checklist: changed flows beside mocks done in T-33)
 ---
 # State: 2026-11-02-17-retention-rtm
 
@@ -20,4 +20,4 @@ next: rx:dev T-33 (Playwright beside mocks at 390 and 1440), then verify
 - 2026-12-06 plan: g2 approved by Shanerex; phase build, rx:dev dispatched
 - 2026-12-06 build: server T-1..T-24 done (V16__retention.sql; window and RTM in the auction log; retained lots numbered after played lots, never queued; pack default mode: cricket fresh, stub continue; schedule helper in ITs sends mode fresh)
 - 2026-12-06 build: UI T-25..T-32 done with vitest; decisions: retention page saves on every tap (server computes every number, no Save button); amounts via formatUnit (no currency symbol); previous squads page shows no season points (no data)
-- 2026-12-06 build: deferred to 17 verify: Playwright T-33; room-view legacy `retention` state keeps its label only
+- 2026-12-06 build: T-33 done: web/e2e/retention.spec.ts green at 390 and 1440 beside mocks 10a-10m, 3af-3ag (RTM card floats over the held lot as in the mock; mock shows a currency symbol, ours shows none by decision); deferred to verify: AuctionRtm raise step has no numbered frame to pair; poolShortWarning shot needs a small pool (covered by vitest and RetentionWindowIT); room-view legacy `retention` state keeps its label only

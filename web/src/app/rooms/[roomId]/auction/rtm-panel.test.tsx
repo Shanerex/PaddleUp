@@ -87,9 +87,9 @@ describe("RtmPanel", () => {
 
   it("shows everyone else a waiting line for the step in play, with no buttons", () => {
     for (const [step, words] of [
-      ["offer", "Waiting for Red FC to play its RTM card or pass."],
-      ["raise", "Waiting for Blue FC to raise or hold."],
-      ["match", "Waiting for Red FC to match 18 Cr or decline."],
+      ["offer", "Red FC is deciding whether to play their RTM card…"],
+      ["raise", "Blue FC is making their one final raise…"],
+      ["match", "Red FC is deciding whether to match 18 Cr…"],
     ] as const) {
       cleanup();
       show(state(step), "other");
@@ -110,7 +110,7 @@ describe("RtmPanel", () => {
     const none = { ...state("offer"), rtm: undefined } as AuctionState;
     const { container } = render(<RtmPanel state={none} me="prev" money={money} timeLeftMs={null} who={who} raise={0} onRaise={() => {}} busy={false} onAct={() => {}} />);
     expect(container.textContent).toBe("");
-    render(<RtmDone text="Red FC matched. The player is theirs at 18 Cr." />);
+    render(<RtmDone text="You matched 18 Cr. The player stays with you." />);
     expect(screen.getByTestId("rtm-done").textContent).toContain("matched");
   });
 });

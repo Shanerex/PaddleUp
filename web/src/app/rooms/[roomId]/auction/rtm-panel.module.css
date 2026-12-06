@@ -201,3 +201,67 @@
 .done {
   background: var(--ok-tint);
 }
+
+/* Auction A Spotlight `rtmOffer`, `rtmMatch`: the card sits on top of the held lot, with the RTM in play note
+   above it and the dock blocked below. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  background: oklch(0 0 0 / 0.45);
+  overflow-y: auto;
+}
+
+.overlay .card {
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+}
+
+.inPlay {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--warn-tint);
+  color: var(--warn-ink);
+}
+
+.inPlayText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.inPlayTitle {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.inPlayBody {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.dock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 15px;
+  font-weight: 700;
+}

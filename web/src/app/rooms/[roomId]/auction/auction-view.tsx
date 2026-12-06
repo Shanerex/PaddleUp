@@ -30,7 +30,7 @@ import { Lobby } from "./lobby";
 import { SquadChip, SquadSheet } from "./my-squad";
 import { FeedCard, FeedChip, FeedSheet, NeedsCard, RivalsChip, RivalsSheet } from "./panels";
 import { LotCard, type LotResult } from "./lot-card";
-import { RtmDone, RtmPanel } from "./rtm-panel";
+import { RtmDock, RtmDone, RtmPanel } from "./rtm-panel";
 import { AdjournedCard, ClosedCard, NoAuctionCard, Notices, hueStyle, type Toast, type Who } from "./notices";
 
 const BRAND_HUE = 38;
@@ -334,11 +334,20 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
     setSeenRtm(rtmNow);
     if (seenRtm && !rtmNow && state?.lastResult?.sold) {
       const buyer = whoOf(state.lastResult.franchiseId);
+      const prevName = whoOf(seenRtm.rtmFranchiseId)?.name ?? "The previous franchise";
+      const winnerName = whoOf(seenRtm.winnerFranchiseId)?.name ?? "the winner";
       const amount = formatUnit(state.lastResult.amount ?? 0, room.config);
+      const matched = state.lastResult.franchiseId === seenRtm.rtmFranchiseId;
+      const left = me ? (state.cards?.find((c) => c.franchiseId === me)?.cards ?? 0) : 0;
+      const said = seenRtm.step === "offer" ? "passed" : "declined";
       setRtmDone(
-        state.lastResult.franchiseId === seenRtm.rtmFranchiseId
-          ? `${buyer?.name ?? "The previous franchise"} matched. The player is theirs at ${amount}.`
-          : `Sold to ${buyer?.name ?? "the winner"} at ${amount}.`,
+        me && me === seenRtm.rtmFranchiseId
+          ? matched
+            ? `You matched ${amount}. The player stays with you, and you have ${left} RTM ${left === 1 ? "card" : "cards"} left.`
+            : `You ${said}. ${winnerName} gets the player at ${amount}. Your RTM card is still yours.`
+          : matched
+            ? `${buyer?.name ?? prevName} matched ${amount}. The player goes to ${buyer?.name ?? prevName}.`
+            : `${prevName} ${said}. The player goes to ${buyer?.name ?? winnerName} at ${amount}.`,
       );
     }
   } else if (rtmNow && seenRtm !== rtmNow) {
@@ -597,21 +606,7 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
                       )}
                     </div>
                   </section>
-                  {state.rtm ? (
-                    <RtmPanel
-                      state={state}
-                      me={me}
-                      money={(n) => formatUnit(n, room.config)}
-                      timeLeftMs={view.timeLeftMs}
-                      who={whoOf}
-                      raise={raiseAmount}
-                      onRaise={setRaiseTo}
-                      busy={rtmBusy}
-                      onAct={(a, amt) => void rtmAct(a, amt)}
-                    />
-                  ) : rtmDone ? (
-                    <RtmDone text={rtmDone} />
-                  ) : null}
+                  {!state.rtm && rtmDone ? <RtmDone text={rtmDone} /> : null}
                   <FeedCard view={bids} onOpen={() => setPanel("feed")} />
                   {me && (needs ? <NeedsCard view={needs} config={room.config} onOpen={() => setSquadOpen(true)} failed={poolFailed && !pool} onRetry={retryPool} /> : null)}
                 </div>
@@ -624,11 +619,15 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
           state.openSlots !== undefined && <SendPicksBar picked={selected.length} sent={sentPicks} noSlots={state.openSlots === 0} waiting={state.waiting.length} busy={picksBusy} onSend={() => void sendMyPicks()} />
         ) : (
           view.status !== "main_done" &&
-          !state.rtm && (
+          (state.rtm ? (
+            <div className={s.dockBar}>
+              <RtmDock />
+            </div>
+          ) : (
             <div className={s.dockBar}>
               <BidDock view={view} config={room.config} labels={room.packLabels} onBid={() => state.lot && view.nextBid !== null && void bidder.press(state.lot.no, view.nextBid)} />
             </div>
-          )
+          ))
         )}
         <Notices
           reconnecting={offline}
@@ -644,6 +643,19 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
           onDismissAdmin={dismissAdmin}
         />
       </div>
+      {state.rtm && (
+        <RtmPanel
+          state={state}
+          me={me}
+          money={(n) => formatUnit(n, room.config)}
+          timeLeftMs={view.timeLeftMs}
+          who={whoOf}
+          raise={raiseAmount}
+          onRaise={setRaiseTo}
+          busy={rtmBusy}
+          onAct={(a, amt) => void rtmAct(a, amt)}
+        />
+      )}
       {panel === "rivals" && <RivalsSheet rows={rivals} failed={poolFailed} onRetry={retryPool} config={room.config} onClose={() => setPanel(null)} />}
       {panel === "feed" && <FeedSheet lot={lot?.no ?? null} view={bids} onClose={() => setPanel(null)} />}
       {squadOpen && me && (

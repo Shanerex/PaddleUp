@@ -56,23 +56,28 @@ export function RtmPanel({
   const time = timeLeftMs === null ? "–:––" : formatLotTime(timeLeftMs);
   const standing = money(rtm.standing);
 
-  const head =
-    rtm.step === "offer"
-      ? iAmPrev
-        ? `Use your right to match on ${lot.name}?`
-        : `${prev?.name ?? "A franchise"} may match`
-      : rtm.step === "raise"
-        ? iAmWinner
-          ? `${prev?.name ?? "A franchise"} used its right to match`
-          : `${winner?.name ?? "The winner"} has one final raise`
-        : iAmPrev
-          ? `Match ${standing} for ${lot.name}?`
-          : `${prev?.name ?? "A franchise"} decides`;
-  const sub = `${lot.name} · winning bid ${money(rtm.offered)}`;
-  const tile = rtm.step === "raise" && !iAmWinner ? winner : prev;
+  // The words of Auction A Spotlight's RTM view: the previous franchise sees who won and at what, everyone
+  // else sees that the card was played.
+  const head = iAmPrev
+    ? rtm.step === "match" && rtm.standing > rtm.offered
+      ? `${winner?.name ?? "The winner"} raised to ${standing}`
+      : `${winner?.name ?? "The winner"} won at ${standing}`
+    : rtm.step === "offer"
+      ? `${prev?.name ?? "A franchise"} may match`
+      : `${prev?.name ?? "A franchise"} played their RTM card`;
+  const sub = `on ${lot.name}, ${iAmPrev ? "your" : "their"} player last season`;
+  const tile = iAmPrev ? winner : prev;
 
   return (
-    <section className={s.card} aria-label="Right to match" data-testid="rtm-panel" data-step={rtm.step}>
+    <div className={s.overlay}>
+    <div className={s.inPlay} role="status">
+      <Icon name="sync_alt" size={22} />
+      <div className={s.inPlayText}>
+        <span className={s.inPlayTitle}>RTM in play</span>
+        <span className={s.inPlayBody}>Lot held while the Right to Match plays out.</span>
+      </div>
+    </div>
+    <section className={s.card} role="dialog" aria-label="Right to match" data-testid="rtm-panel" data-step={rtm.step}>
       <div className={s.head}>
         <span className={s.pill}>RIGHT TO MATCH</span>
         <span className={s.time} data-testid="rtm-time">
@@ -173,13 +178,24 @@ export function RtmPanel({
         <div className={s.waiting} data-testid="rtm-waiting">
           <Icon name="progress_activity" size={22} />
           {rtm.step === "offer"
-            ? `Waiting for ${prev?.name ?? "the previous franchise"} to play its RTM card or pass.`
+            ? `${prev?.name ?? "The previous franchise"} is deciding whether to play their RTM card…`
             : rtm.step === "raise"
-              ? `Waiting for ${winner?.name ?? "the winner"} to raise or hold.`
-              : `Waiting for ${prev?.name ?? "the previous franchise"} to match ${standing} or decline.`}
+              ? `${winner?.name ?? "The winner"} is making their one final raise…`
+              : `${prev?.name ?? "The previous franchise"} is deciding whether to match ${standing}…`}
         </div>
       )}
     </section>
+    </div>
+  );
+}
+
+/** The dock while the offer is open (Auction A Spotlight: the bid button is blocked). */
+export function RtmDock() {
+  return (
+    <div className={s.dock} data-testid="rtm-dock">
+      <Icon name="block" size={22} />
+      RTM decision in progress
+    </div>
   );
 }
 

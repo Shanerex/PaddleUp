@@ -1297,12 +1297,16 @@ describe("AuctionView right to match (AuctionRtm, Auction Explorations 3af-3ag)"
       ...over,
     });
 
-  it("replaces the bid dock with the previous franchise's offer and sends one invoke or pass", async () => {
+  it("holds the lot behind the card with the RTM in play note and a blocked dock, and sends one invoke or pass", async () => {
     feed.set(snap(offer("offer")));
     vi.mocked(sendRtm).mockResolvedValue({ outcome: "accepted", lot: 1, serverNow: "x" });
     render(<AuctionView roomId="r1" />);
 
     expect(await screen.findByTestId("rtm-panel")).toBeTruthy();
+    expect(screen.getByText("RTM in play")).toBeTruthy();
+    expect(screen.getByTestId("rtm-dock").textContent).toContain("RTM decision in progress");
+    expect(screen.getByText("Blue FC won at 1.8 M")).toBeTruthy();
+    expect(screen.getByText("on Fake 1, your player last season")).toBeTruthy();
     expect(screen.queryByTestId("bid-button")).toBeNull();
     expect(screen.getByTestId("rtm-time").textContent).toBe("0:22");
     expect(screen.getByText(/Play an RTM card to take the player back at/).textContent).toContain("1.8 M");
@@ -1332,7 +1336,7 @@ describe("AuctionView right to match (AuctionRtm, Auction Explorations 3af-3ag)"
     feed.set(snap(offer("raise")));
     render(<AuctionView roomId="r1" />);
 
-    expect((await screen.findByTestId("rtm-waiting")).textContent).toContain("Waiting for Blue FC to raise or hold.");
+    expect((await screen.findByTestId("rtm-waiting")).textContent).toContain("Blue FC is making their one final raise…");
     expect(sendRtm).not.toHaveBeenCalled();
   });
 
@@ -1357,6 +1361,7 @@ describe("AuctionView right to match (AuctionRtm, Auction Explorations 3af-3ag)"
         snap(
           live({
             lotOpen: false,
+            cards: [{ franchiseId: "fa", cards: 1 }],
             lastResult: { lot: 1, sold: true, franchiseId: "fa", amount: 1_800_000, card: lot } as never,
             standings: [
               { franchiseId: "fa", purse: 98_200_000, squad: [{ lot: 1, playerId: "p", price: 1_800_000 }] },
@@ -1367,6 +1372,6 @@ describe("AuctionView right to match (AuctionRtm, Auction Explorations 3af-3ag)"
       ),
     );
 
-    expect((await screen.findByTestId("rtm-done")).textContent).toContain("Ace FC matched. The player is theirs at 1.8 M.");
+    expect((await screen.findByTestId("rtm-done")).textContent).toContain("You matched 1.8 M. The player stays with you, and you have 1 RTM card left.");
   });
 });

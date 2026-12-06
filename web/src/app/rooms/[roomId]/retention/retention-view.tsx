@@ -104,8 +104,8 @@ export function RetentionView({ roomId }: { roomId: string }) {
         )
       }
     >
-      {!room || !labels ? (
-        <div aria-busy="true" />
+      {!room || !labels || (!state && !snapshot.missing) ? (
+        <div aria-busy="true" data-testid="retention-loading" />
       ) : snapshot.missing || !state || !retention ? (
         <div className={s.empty}>
           <span className={s.emptyTile}>

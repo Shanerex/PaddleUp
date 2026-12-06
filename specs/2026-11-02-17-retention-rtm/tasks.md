@@ -37,4 +37,4 @@ Server first, then UI; UI amounts use the pack display unit with no currency sym
 - [x] T-30 (AC-10, AC-12, AC-17): RTM franchise invoke/pass and match/decline prompts. Design refs: Auction Explorations 3af-3ag Auction A rtmOffer, rtmMatch; AuctionRtm isOffer, isMatch
 - [x] T-31 (AC-11, AC-17): winner raise/hold, waiting and done steps with live timer. Design refs: AuctionRtm.dc.html raise, waiting, done; Auction A Spotlight rtmRaise
 - [x] T-32 (AC-7, AC-13): RTM cards on squads and RTM rows in audit filter. Design refs: App Screens 10a-10m Room squadLive RTM chip; AuctionSquad RTM cards row; audit RTM filter (09)
-- [ ] T-33 (AC-17): Playwright at 390 and 1440 beside mocks for sheet, retention, previous squads, RTM offer/raise/match/done, new tab and stale state
+- [x] T-33 (AC-17): Playwright at 390 and 1440 beside mocks for sheet, retention, previous squads, RTM offer/raise/match/done, new tab and stale state
