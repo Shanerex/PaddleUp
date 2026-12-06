@@ -94,6 +94,34 @@ describe("ScheduleSheet: Fresh or Continue (Room `sheetScheduleContinue`)", () =
     expect((screen.getByLabelText("Retention close time") as HTMLInputElement).value).toBe("22:00");
   });
 
+  it("recomputes the default close once the page clock is ready, so it is never in the past", () => {
+    let clock: number | null = null;
+    const sheet = () => (
+      <ScheduleSheet
+        roomId="r1"
+        mode="new"
+        serverNow={() => clock}
+        poolHref="/rooms/r1/pool"
+        previousHref="/rooms/r1/previous-squads"
+        onClose={() => {}}
+        onDone={() => {}}
+        defaultMode="continue"
+      />
+    );
+    const { rerender } = render(sheet());
+    // Start 08:00 on the 3rd; with no clock yet the close is a day before it: 08:00 on the 2nd.
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2031-01-03" } });
+    fireEvent.change(screen.getByLabelText("Start time"), { target: { value: "08:00" } });
+    expect((screen.getByLabelText("Retention close date") as HTMLInputElement).value).toBe("2031-01-02");
+    expect((screen.getByLabelText("Retention close time") as HTMLInputElement).value).toBe("08:00");
+
+    // The clock arrives at 12:00 on the 2nd: that default is behind it, so it moves halfway on.
+    clock = NOW;
+    rerender(sheet());
+    expect((screen.getByLabelText("Retention close date") as HTMLInputElement).value).toBe("2031-01-02");
+    expect((screen.getByLabelText("Retention close time") as HTMLInputElement).value).toBe("22:00");
+  });
+
   it("tells a close in the past apart from a close that is not before the start, without sending", async () => {
     const { onDone } = open({ defaultMode: "continue" });
     const user = userEvent.setup();

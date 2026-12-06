@@ -153,8 +153,9 @@ export function ScheduleSheet({
   const picked = pickedInstant(date, time);
   const now = serverNow();
   const pickedMs = picked ? picked.getTime() : null;
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- worked out once per start, so it does not drift with the clock
-  const closeDefault = useMemo(() => defaultClose(pickedMs, serverNow()), [pickedMs]);
+  const clockReady = now !== null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- worked out once per start (and once the clock is ready), so it does not drift with the clock
+  const closeDefault = useMemo(() => defaultClose(pickedMs, serverNow()), [pickedMs, clockReady]);
   const closeDate = (closeEdit ?? closeDefault).date;
   const closeTime = (closeEdit ?? closeDefault).time;
   const setCloseDate = (date: string) => setCloseEdit({ date, time: closeTime });
