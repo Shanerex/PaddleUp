@@ -198,13 +198,15 @@ test("a Continue auction: previous squads, the sheet, the window, then a right t
   await shoot(m1, "retention-closed");
 
   // ---- go live: Club 2 wins Club 1's old player and Club 1 is offered the match ----
+  // Both managers are on the auction page before the start: a first visit compiles it on the dev
+  // server, which would otherwise outlast the first lot's open timer.
+  const a1 = await pageAs(browser, c1.cookie, `/rooms/${id}/auction`);
+  const a2 = await pageAs(browser, c2.cookie, `/rooms/${id}/auction`);
   await startIn(fx, 3);
   await until("live", async () => (await auctionState(fx)).phase === "live", 30000);
   const live = await auctionState(fx);
   expect(live.lot.name).toBe("Fake 2");
   expect(live.standings.find((s: { franchiseId: string }) => s.franchiseId === f1).squad[0].retained).toBe(true);
-  const a1 = await pageAs(browser, c1.cookie, `/rooms/${id}/auction`);
-  const a2 = await pageAs(browser, c2.cookie, `/rooms/${id}/auction`);
   await expect(a1.getByTestId("lot-card")).toBeVisible();
   expect((await bidAs(fx, c2, 1, live.lot.basePrice)).status).toBe(200);
   await until("offer", async () => (await retentionOf(fx)).rtm?.step === "offer", 30000);
