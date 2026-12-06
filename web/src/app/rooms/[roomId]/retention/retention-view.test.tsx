@@ -61,7 +61,7 @@ const config = {
   squadMax: 5,
   roleMinimums: {},
   categoryQuotas: {},
-  retention: { maxRetentions: 2, rtmCards: 1, tagLimits: { local: 1, foreign: 1 }, slabs: [{ tag: "local", prices: [300, 200] }] },
+  retention: { maxRetentions: 2, rtmCards: 1, tagLimits: { local: 1, foreign: 1 }, slabs: [{ tag: "local", prices: [300, 200] }, { tag: "foreign", prices: [200] }] },
   scoringRules: { rules: [] },
   ai: { enabled: true, lifelines: {}, reportCardVisibility: "room" },
 };
@@ -92,11 +92,15 @@ const summary = (over: Record<string, unknown> = {}) => ({
 const players = [
   { playerId: "p1", franchiseId: "fa", name: "Fake One", country: "Spain", role: "def", tags: ["local"], cost: 300 },
   { playerId: "p2", franchiseId: "fa", name: "Fake Two", country: "Spain", role: "def", tags: ["foreign"], cost: 200 },
+  { playerId: "p3", franchiseId: "fa", name: "Fake Three", country: "Spain", role: "def", tags: ["local"], cost: null },
 ];
 const retention = (over: Record<string, unknown> = {}) => ({ mode: "continue", status: "open", closeAt: "2031-01-03T16:12:00Z", costMode: "slab", players, mine: summary(), ...over });
 function showState(r: Record<string, unknown>) {
   snapshot = { missing: false, state: { phase: "scheduled", startsAt: "2031-01-04T20:00:00Z", retentionMode: "continue", retention: r } as unknown as AuctionState };
 }
+
+/** The Save button's words, without its icon's ligature name. */
+const saveLabel = (el: HTMLElement = screen.getByTestId("retention-save")) => (el.textContent ?? "").replace(/^(check|bookmark|progress_activity)/, "");
 
 describe("closesIn", () => {
   it("counts days, then hours and minutes, and seconds under a day", () => {
@@ -121,33 +125,82 @@ describe("RetentionView as a manager", () => {
     expect(screen.getByText("LOCAL").nextElementSibling?.textContent).toBe("1/1");
     expect(screen.getByRole("button", { name: /Fake One/ }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: /Fake One/ }).textContent).toContain("3 M");
-    expect(screen.getByTestId("retention-saved").textContent).toContain("Saved · 1 pick");
+    expect(saveLabel()).toBe("Saved");
+    expect((screen.getByTestId("retention-save") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("Slab costs")).toBeTruthy();
   });
 
-  it("sends the whole pick set on a tap and says the picks are saved", async () => {
+  it("changes the picks and the tiles on a tap without sending, and Save sends the whole set and then reads Saved", async () => {
+    showState(retention());
+    const { rerender } = render(<RetentionView roomId="room-1" />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: /Fake Two/ }));
+
+    expect(sendRetention).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Fake Two/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("retention-purse").textContent).toBe("95 M");
+    expect(screen.getByTestId("retention-cards").textContent).toBe("0");
+    expect(screen.getByText("FOREIGN").nextElementSibling?.textContent).toBe("1/1");
+    expect(saveLabel()).toBe("Save 2 picks");
+    expect(screen.queryByText("Picks saved")).toBeNull();
+
+    await user.click(screen.getByTestId("retention-save"));
+
+    await waitFor(() => expect(sendRetention).toHaveBeenCalledWith("room-1", ["p1", "p2"], expect.any(String)));
+    expect(await screen.findByText("Picks saved")).toBeTruthy();
+    expect(saveLabel()).toBe("Saved");
+    expect(resync).toHaveBeenCalled();
+
+    // The server now holds both picks. Changing them again brings the button back; picks stay editable.
+    showState(
+      retention({
+        mine: summary({ used: 2, tags: [{ tag: "local", used: 1, limit: 1 }, { tag: "foreign", used: 1, limit: 1 }], cost: 500, purseAfter: 9500, cards: 0, picks: ["p1", "p2"] }),
+      }),
+    );
+    rerender(<RetentionView roomId="room-1" />);
+    expect(saveLabel()).toBe("Saved");
+    await user.click(screen.getByRole("button", { name: /Fake Two/ }));
+    expect(saveLabel()).toBe("Save 1 pick");
+    expect(screen.queryByText("Picks saved")).toBeNull();
+    expect(sendRetention).toHaveBeenCalledTimes(1);
+  });
+
+  it("never reads Saved with no picks: a manager who has saved nothing sees Save 0 picks", async () => {
+    showState(retention({ mine: summary({ used: 0, tags: [{ tag: "local", used: 0, limit: 1 }, { tag: "foreign", used: 0, limit: 1 }], cost: 0, purseAfter: 10000, cards: 2, picks: [] }) }));
+    render(<RetentionView roomId="room-1" />);
+
+    expect(saveLabel(await screen.findByTestId("retention-save"))).toBe("Save 0 picks");
+    expect(saveLabel()).not.toContain("Saved");
+    expect(screen.getByTestId("retention-cards").textContent).toBe("2");
+  });
+
+  it("refuses a pick past a tag limit on the page, naming the full tag, and sends nothing", async () => {
+    showState(retention());
+    render(<RetentionView roomId="room-1" />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: /Fake Three/ }));
+
+    expect(await screen.findByText("Local is full: 1 of 1")).toBeTruthy();
+    expect(screen.getByText(/Fake Three wasn't added/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Fake Three/ }).getAttribute("aria-pressed")).toBe("false");
+    expect(saveLabel()).toBe("Saved");
+    expect(sendRetention).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's refusal of a save and keeps the picks for fixing", async () => {
+    vi.mocked(sendRetention).mockResolvedValue({ outcome: "rejected", reason: "tag_limit", serverNow: "x" } as never);
     showState(retention());
     render(<RetentionView roomId="room-1" />);
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole("button", { name: /Fake Two/ }));
-
-    await waitFor(() => expect(sendRetention).toHaveBeenCalledWith("room-1", ["p1", "p2"], expect.any(String)));
-    expect(await screen.findByText("Picks saved")).toBeTruthy();
-    expect(resync).toHaveBeenCalled();
-  });
-
-  it("explains a refused pick with the full tag and keeps the server's picks", async () => {
-    vi.mocked(sendRetention).mockResolvedValue({ outcome: "rejected", reason: "tag_limit", serverNow: "x" } as never);
-    showState(retention({ mine: summary({ used: 1 }) }));
-    render(<RetentionView roomId="room-1" />);
-    const user = userEvent.setup();
-
-    await user.click(await screen.findByRole("button", { name: /Fake Two/ }));
+    await user.click(screen.getByTestId("retention-save"));
 
     expect(await screen.findByText("Local is full: 1 of 1")).toBeTruthy();
-    expect(screen.getByText(/Fake Two wasn't added/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Fake Two/ }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("button", { name: /Fake Two/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(saveLabel()).toBe("Save 2 picks");
   });
 
   it("locks the list once the window closed and says what was kept", async () => {
@@ -157,7 +210,7 @@ describe("RetentionView as a manager", () => {
     expect(await screen.findByText(/You kept 1 player for 3 M/)).toBeTruthy();
     expect((screen.getByRole("button", { name: /Fake One/ }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("PURSE FOR THE AUCTION")).toBeTruthy();
-    expect(screen.queryByTestId("retention-saved")).toBeNull();
+    expect(screen.queryByTestId("retention-save")).toBeNull();
   });
 
   it("tells a franchise with no previous squad it is new this season", async () => {
@@ -167,7 +220,7 @@ describe("RetentionView as a manager", () => {
 
     expect(await screen.findByText("New this season")).toBeTruthy();
     expect(screen.getByTestId("retention-cards").textContent).toBe("0");
-    expect(screen.queryByTestId("retention-saved")).toBeNull();
+    expect(screen.queryByTestId("retention-save")).toBeNull();
   });
 
   it("says there is no window for a Fresh auction", async () => {

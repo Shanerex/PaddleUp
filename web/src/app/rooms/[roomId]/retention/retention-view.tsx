@@ -16,6 +16,7 @@ import { RoomFrame } from "../room-frame";
 import r from "../room.module.css";
 import { frameOf } from "../use-pool-data";
 import s from "./retention.module.css";
+import { priceAt, summarize, violation, type Rules } from "./retention-math";
 
 interface Data {
   room: Room;
@@ -44,9 +45,9 @@ type Banner = { tone: "bad" | "ok" | "plain"; icon: string; title: string; body:
 /**
  * The retention window as the viewer sees it (docs/design Room `retention`, `retentionEditing`,
  * `retentionOverLimit`, `retentionSaved`, `retentionClosed`, `retentionNewFranchise`,
- * `retentionCommissioner`, `poolShortWarning`). Every number is the server's: a tap on a player sends
- * the whole pick set at once, the server checks it against the limits and the page shows what it says.
- * Picks stay editable until the window closes.
+ * `retentionCommissioner`, `poolShortWarning`). A tap changes the picks on this page only; "Save N
+ * picks" sends the whole set, the server checks it against the limits and its answer wins. Picks stay
+ * editable until the window closes.
  */
 export function RetentionView({ roomId }: { roomId: string }) {
   const [data, setData] = useState<Data | null>(null);
@@ -322,31 +323,65 @@ function ManagerPicks({
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<Banner>(null);
   const [badId, setBadId] = useState<string | null>(null);
+  // The picks as changed on this page, until they are saved; null while they are the saved ones.
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const [savedNow, setSavedNow] = useState(false);
   const mine = retention.mine ?? undefined;
   const closed = retention.status === "closed";
   const isNew = !mine?.hasPrevious;
-  const picks = useMemo(() => mine?.picks ?? [], [mine]);
+  const savedPicks = useMemo(() => mine?.picks ?? [], [mine]);
+  const picks = draft ?? savedPicks;
+  const dirty = draft !== null && (draft.length !== savedPicks.length || draft.some((id, i) => id !== savedPicks[i]));
   const players = retention.players.filter((p) => p.franchiseId === me);
   const unit = { displayUnit: room.config.displayUnit };
   const slabs = room.config.retention?.slabs ?? [];
   const custom = retention.costMode === "custom";
+  const rules: Rules | null = mine
+    ? { players, slabs, custom, max: mine.maxRetentions, limits: mine.tags.map((t) => ({ tag: t.tag, limit: t.limit })), purse: mine.purseAfter + mine.cost }
+    : null;
+  // The saved numbers are the server's; while the picks differ from them the page works them out.
+  const sum = mine && rules ? (dirty ? summarize(rules, picks) : { used: mine.used, cost: mine.cost, purseAfter: mine.purseAfter, cards: mine.cards, tags: mine.tags }) : null;
+  const saved = !closed && (savedNow || (!dirty && picks.length > 0));
 
-  async function toggle(p: RetentionPlayer) {
-    if (busy || closed || !mine) return;
+  /** What a row costs: its price as a pick, or as the next pick; "full" when no price covers it. */
+  function rowCost(p: RetentionPlayer, on: boolean): string {
+    if (on) return formatUnit(priceAt(rules!, picks, picks.indexOf(p.playerId)) ?? p.cost ?? 0, unit);
+    if (closed) return "to pool";
+    const next = dirty && rules ? priceAt(rules, [...picks, p.playerId], picks.length) : p.cost;
+    return next != null ? formatUnit(next, unit) : "full";
+  }
+
+  function toggle(p: RetentionPlayer) {
+    if (busy || closed || !mine || !rules) return;
     const next = picks.includes(p.playerId) ? picks.filter((x) => x !== p.playerId) : [...picks, p.playerId];
+    setSavedNow(false);
+    setBadId(null);
+    const broken = next.length > picks.length ? violation(rules, next) : null;
+    if (broken) {
+      setBadId(p.playerId);
+      setBanner(refusal(broken, p.name, { ...mine, ...(sum ?? {}) }, labels));
+      return;
+    }
+    setBanner(null);
+    setDraft(next);
+  }
+
+  async function save() {
+    if (busy || closed || !mine) return;
+    const sending = picks;
     setBusy(true);
     setBadId(null);
     try {
-      const answer = await intents.submit(`retain:${next.join(",")}`, (id) => sendRetention(roomId, next, id));
+      const answer = await intents.submit(`retain:${sending.join(",")}`, (id) => sendRetention(roomId, sending, id));
       if (answer.outcome === "rejected") {
-        setBadId(p.playerId);
-        setBanner(refusal(answer.reason, p.name, mine, labels));
+        setBanner(refusal(answer.reason, null, mine, labels));
       } else {
+        setSavedNow(true);
         setBanner({
           tone: "ok",
           icon: "check_circle",
           title: "Picks saved",
-          body: `Saved ${next.length} ${next.length === 1 ? "pick" : "picks"}. You can still change them until the window closes; what you have then is what you keep.`,
+          body: `Saved ${sending.length} ${sending.length === 1 ? "pick" : "picks"}. You can still change them until the window closes; what you have then is what you keep.`,
         });
       }
       onChanged();
@@ -409,8 +444,8 @@ function ManagerPicks({
                   type="button"
                   className={`${s.pick} ${bad ? s.pickBad : on ? s.pickOn : ""}`}
                   aria-pressed={on}
-                  disabled={closed || busy}
-                  onClick={() => void toggle(p)}
+                  disabled={closed}
+                  onClick={() => toggle(p)}
                 >
                   <span className={`${s.box} ${bad ? s.boxBad : closed && on ? s.boxLocked : on ? s.boxOn : ""}`}>
                     {on ? <Icon name={closed ? "lock" : "check"} size={18} /> : bad ? <Icon name="block" size={18} /> : null}
@@ -423,7 +458,7 @@ function ManagerPicks({
                     <span className={s.whoTag}>{p.tags.map((t) => tagLabel(labels, t)).join(", ") || p.country}</span>
                   </span>
                   <span className={`${s.cost} ${on ? s.costOn : bad ? s.costBad : ""}`}>
-                    {on ? formatUnit(p.cost ?? 0, unit) : closed ? "to pool" : p.cost != null ? formatUnit(p.cost, unit) : "full"}
+                    {rowCost(p, on)}
                   </span>
                 </button>
               );
@@ -447,11 +482,11 @@ function ManagerPicks({
             <span className={s.of}>of {formatUnit(room.config.purse, unit)}</span>
           </div>
           <span className={s.purse} data-testid="retention-purse">
-            {formatUnit(mine?.purseAfter ?? room.config.purse, unit)}
+            {formatUnit(sum?.purseAfter ?? room.config.purse, unit)}
           </span>
           <div className={s.tiles}>
             {!isNew &&
-              mine?.tags.map((t) => (
+              sum?.tags.map((t) => (
                 <div key={t.tag} className={`${s.tile} ${t.used >= t.limit && badId !== null ? s.tileBad : ""}`}>
                   <span className={s.tileLabel}>{tagLabel(labels, t.tag).toUpperCase()}</span>
                   <span className={s.tileValue}>
@@ -464,7 +499,7 @@ function ManagerPicks({
                 RTM CARDS
               </span>
               <span className={s.tileValue} style={{ color: "var(--team-ink)" }} data-testid="retention-cards">
-                {mine?.cards ?? 0}
+                {sum?.cards ?? 0}
               </span>
             </div>
           </div>
@@ -480,9 +515,16 @@ function ManagerPicks({
             </div>
           )}
           {!closed && !isNew && (
-            <button type="button" className={`${s.save} ${s.saved}`} disabled aria-live="polite" data-testid="retention-saved">
-              <Icon name={busy ? "progress_activity" : "check"} size={20} />
-              {busy ? "Saving…" : `Saved · ${picks.length} ${picks.length === 1 ? "pick" : "picks"}`}
+            <button
+              type="button"
+              className={`${s.save} ${saved ? s.saved : ""}`}
+              disabled={busy || saved}
+              aria-live="polite"
+              data-testid="retention-save"
+              onClick={() => void save()}
+            >
+              <Icon name={busy ? "progress_activity" : saved ? "check" : "bookmark"} size={20} />
+              {busy ? "Saving…" : saved ? "Saved" : `Save ${picks.length} ${picks.length === 1 ? "pick" : "picks"}`}
             </button>
           )}
           <span className={s.note}>
@@ -490,7 +532,7 @@ function ManagerPicks({
               ? "Kept players are final. RTM cards are used at the hammer."
               : isNew
                 ? `Bidding opens ${dateTime(startsAt)}.`
-                : `Every tap saves. Picks stay editable until the window closes${retention.closeAt ? ` on ${dateTime(retention.closeAt)}` : ""}; the server applies them then.`}
+                : `Saved picks stay editable until the window closes${retention.closeAt ? ` on ${dateTime(retention.closeAt)}` : ""}. The server applies them then.`}
           </span>
         </div>
       </div>

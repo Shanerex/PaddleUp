@@ -33,10 +33,10 @@ export function pickedInstant(date: string, time: string): Date | null {
  * Where the retention close starts: a day before the start, else halfway between now and the start,
  * so it is after now and before the start whenever the start is ahead. Blank without a start.
  */
-function defaultClose(start: Date | null, now: number | null): { date: string; time: string } {
-  if (!start) return { date: "", time: "" };
-  let at = start.getTime() - DAY_MS;
-  if (now !== null && at <= now) at = now + Math.floor((start.getTime() - now) / 2);
+function defaultClose(start: number | null, now: number | null): { date: string; time: string } {
+  if (start === null) return { date: "", time: "" };
+  let at = start - DAY_MS;
+  if (now !== null && at <= now) at = now + Math.floor((start - now) / 2);
   return fields(new Date(at));
 }
 
@@ -152,7 +152,9 @@ export function ScheduleSheet({
   const resume = mode === "adjourn" || mode === "retime";
   const picked = pickedInstant(date, time);
   const now = serverNow();
-  const closeDefault = useMemo(() => defaultClose(picked, serverNow()), [picked?.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickedMs = picked ? picked.getTime() : null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- worked out once per start, so it does not drift with the clock
+  const closeDefault = useMemo(() => defaultClose(pickedMs, serverNow()), [pickedMs]);
   const closeDate = (closeEdit ?? closeDefault).date;
   const closeTime = (closeEdit ?? closeDefault).time;
   const setCloseDate = (date: string) => setCloseEdit({ date, time: closeTime });

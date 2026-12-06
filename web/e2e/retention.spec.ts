@@ -24,6 +24,7 @@ const FRAME: Record<string, Frame> = {
   "sheet-noprev": { page: "App Screens", id: "10d" },
   "sheet-late": { page: "App Screens", id: "10e" },
   "retention-editing": { page: "App Screens", id: "10f" },
+  "retention-editing-picked": { page: "App Screens", id: "10f" },
   "retention-over-limit": { page: "App Screens", id: "10g" },
   "retention-saved": { page: "App Screens", id: "10h" },
   "retention-closed": { page: "App Screens", id: "10i" },
@@ -32,6 +33,10 @@ const FRAME: Record<string, Frame> = {
   "squad-rtm-chip": { page: "App Screens", id: "10m" },
   "rtm-offer": { page: "Auction Explorations", id: "3af" },
   "rtm-match": { page: "Auction Explorations", id: "3ag" },
+  // AuctionRtm isWaiting (after the winner's raise, 3c) and isDone (after a match, 3ag) have no frame
+  // of their own: the mock is driven to them.
+  "rtm-waiting": { page: "Auction Explorations", id: "3c", click: /^Raise to/ },
+  "rtm-done": { page: "Auction Explorations", id: "3ag", click: /^Match/ },
 };
 
 async function shoot(page: Page, name: string) {
@@ -141,21 +146,34 @@ test("a Continue auction: previous squads, the sheet, the window, then a right t
   await expect(m1.getByRole("heading", { name: "Keep your core" })).toBeVisible();
   await shoot(m1, "retention-editing");
   await m1.getByRole("button", { name: /Fake 1/ }).click();
-  await expect(m1.getByTestId("retention-saved")).toContainText("Saved · 1 pick");
+  // a tap changes the picks on the page only: the button offers to save them (10f)
+  await expect(m1.getByTestId("retention-save")).toContainText("Save 1 pick");
+  expect((await retentionOf(fx, c1.cookie)).retention.mine.picks).toEqual([]);
   await m1.getByRole("button", { name: /Fake 3/ }).click();
   await expect(m1.getByText("Local is full: 1 of 1")).toBeVisible();
   await shoot(m1, "retention-over-limit");
   await expect(m1.getByRole("button", { name: /Fake 3/ })).toHaveAttribute("aria-pressed", "false");
   await expect(m1.getByTestId("retention-cards")).toHaveText("1");
   await m1.getByRole("button", { name: /Fake 2/ }).click();
-  await expect(m1.getByTestId("retention-saved")).toContainText("Saved · 2 picks");
+  await expect(m1.getByTestId("retention-save")).toContainText("Save 2 picks");
   await m1.getByRole("button", { name: /Fake 2/ }).click();
+  await expect(m1.getByTestId("retention-save")).toContainText("Save 1 pick");
+  await shoot(m1, "retention-editing-picked");
+  await m1.getByTestId("retention-save").click();
   await expect(m1.getByText("Picks saved")).toBeVisible();
+  await expect(m1.getByTestId("retention-save")).toContainText("Saved");
+  await expect(m1.getByTestId("retention-save")).toBeDisabled();
+  await until("saved on the server", async () => (await retentionOf(fx, c1.cookie)).retention.mine.picks.length === 1);
   await shoot(m1, "retention-saved");
+  // picks stay editable after a save: a change brings Save back
+  await m1.getByRole("button", { name: /Fake 1/ }).click();
+  await expect(m1.getByTestId("retention-save")).toContainText("Save 0 picks");
+  await m1.getByRole("button", { name: /Fake 1/ }).click();
+  await expect(m1.getByTestId("retention-save")).toContainText("Saved");
 
   // a new tab sees the server's picks; the new franchise has nothing to keep (10j)
   const tab = await pageAs(browser, c1.cookie, `/rooms/${id}/retention`);
-  await expect(tab.getByTestId("retention-saved")).toContainText("Saved · 1 pick");
+  await expect(tab.getByTestId("retention-save")).toContainText("Saved");
   await expect(tab.getByRole("button", { name: /Fake 1/ })).toHaveAttribute("aria-pressed", "true");
   const m3 = await pageAs(browser, c3.cookie, `/rooms/${id}/retention`);
   await expect(m3.getByText("New this season")).toBeVisible();
@@ -202,6 +220,9 @@ test("a Continue auction: previous squads, the sheet, the window, then a right t
   await shoot(a2, "rtm-raise");
   await a2.getByRole("button", { name: "Raise more" }).click();
   await a2.getByRole("button", { name: /^Raise to/ }).click();
+  // the winner waits while the previous franchise decides (AuctionRtm isWaiting)
+  await expect(a2.getByTestId("rtm-waiting")).toContainText("Club 1 is deciding whether to match");
+  await shoot(a2, "rtm-waiting");
   await expect(a1.getByTestId("rtm-panel")).toHaveAttribute("data-step", "match");
   await expect(a1.getByText(/Their final raise took it from/)).toBeVisible();
   await shoot(a1, "rtm-match");
@@ -210,6 +231,7 @@ test("a Continue auction: previous squads, the sheet, the window, then a right t
   await a1.getByRole("button", { name: /^Match/ }).click();
   await expect(a1.getByTestId("rtm-done")).toContainText("matched");
   await expect(a2.getByTestId("rtm-done")).toContainText("matched");
+  await shoot(a1, "rtm-done");
   const after = await auctionState(fx);
   const club1 = after.standings.find((s: { franchiseId: string }) => s.franchiseId === f1);
   expect(club1.squad.map((e: { retained?: boolean }) => !!e.retained)).toEqual([true, false]);
