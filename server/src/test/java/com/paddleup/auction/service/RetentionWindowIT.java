@@ -644,6 +644,21 @@ class RetentionWindowIT extends RetentionSupport {
     JsonNode audit = body(get(room.commissioner(), auction(room, "/audit?kind=admin")));
     assertThat(audit.get("entries").findValuesAsText("kind")).contains("pool_short");
     assertThat(fromLog(room).retention().poolShort()).isNotEmpty();
+    // R-17: the warning is the Commissioner's. A manager gets no poolShort in state, no audit row
+    // and no reason in the event feed.
+    assertThat(state(room, room.manager(1)).get("retention").has("poolShort")).isFalse();
+    JsonNode managerAudit = body(get(room.manager(1), auction(room, "/audit?kind=admin")));
+    assertThat(managerAudit.get("entries").findValuesAsText("kind"))
+        .contains("retention_closed")
+        .doesNotContain("pool_short");
+    JsonNode managerEvents = body(get(room.manager(1), auction(room, "/events?after=0")));
+    for (JsonNode e : managerEvents.get("events")) {
+      if (e.get("kind").asText().equals("pool_short")) {
+        assertThat(e.get("payload").has("reason")).isFalse();
+      }
+    }
+    JsonNode commissionerEvents = body(get(room.commissioner(), auction(room, "/events?after=0")));
+    assertThat(commissionerEvents.get("events").findValuesAsText("reason")).isNotEmpty();
 
     clock.freeze(T0);
     tick();

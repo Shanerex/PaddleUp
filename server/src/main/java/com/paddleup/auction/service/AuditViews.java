@@ -127,11 +127,13 @@ final class AuditViews {
   }
 
   /**
-   * The event kinds a filter lists, as wire values; the rtm filter lists the right-to-match kinds.
+   * The event kinds a filter lists, as wire values; the rtm filter lists the right-to-match kinds. The
+   * short-pool warning is the Commissioner's, so a manager's list leaves it out.
    */
-  static List<String> kinds(Filter filter) {
+  static List<String> kinds(Filter filter, boolean commissioner) {
     return Arrays.stream(EventKind.values())
         .filter(CATEGORY::containsKey)
+        .filter(k -> commissioner || k != EventKind.POOL_SHORT)
         .filter(k -> filter == Filter.ALL || CATEGORY.get(k) == filter)
         .map(EventKind::value)
         .toList();

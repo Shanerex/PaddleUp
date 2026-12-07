@@ -16,7 +16,8 @@ import java.util.UUID;
 /**
  * The retention window and the right-to-match offer as the viewer may see them. Every number comes
  * from {@link RetentionRules} on the state, so no client does the arithmetic. A franchise's picks
- * are private to it and the Commissioner until the window closes.
+ * are private to it and the Commissioner until the window closes; the short-pool warning is the
+ * Commissioner's alone.
  */
 final class RetentionViews {
 
@@ -57,7 +58,7 @@ final class RetentionViews {
         players,
         viewer == null ? null : summary(w, viewer),
         all,
-        w.poolShort());
+        commissioner ? w.poolShort() : null);
   }
 
   /** The player ids a franchise keeps (while open) or kept (once closed). */

@@ -206,6 +206,9 @@ final class AuctionViews {
     } else if ((e.kind() == EventKind.PICKS_SUBMITTED || e.kind() == EventKind.RETENTION_SAVED)
         && !isOwn(e, viewerFranchise)) {
       payload = Map.of();
+    } else if (e.kind() == EventKind.POOL_SHORT && !commissioner) {
+      // The short-pool warning is the Commissioner's (retention R-17).
+      payload = Map.of();
     }
     UUID franchise =
         hidesFranchise(e, state, viewerFranchise, commissioner) ? null : e.franchiseId();

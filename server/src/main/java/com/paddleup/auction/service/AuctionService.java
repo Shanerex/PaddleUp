@@ -230,7 +230,7 @@ public class AuctionService {
     List<AuditEntryDto> entries =
         new ArrayList<>(log.subList(logFrom, Math.min(log.size(), logFrom + page)));
     int room = page - entries.size();
-    List<String> kinds = AuditViews.kinds(filter);
+    List<String> kinds = AuditViews.kinds(filter, access.commissioner());
     boolean more = logFrom + entries.size() < log.size();
     if (!kinds.isEmpty() && (room > 0 || !more)) {
       List<AuctionEvent> found = events.afterOfKinds(roomId, kinds, eventsAfter, room + 1);
@@ -324,7 +324,7 @@ public class AuctionService {
             .orElseThrow(() -> new AuctionRequestException("action", "Unknown action"));
     int lot = request.lot() == null ? 0 : request.lot();
     if (lot < 0) {
-      throw new AuctionRequestException("lot", "lot must be positive");
+      throw new AuctionRequestException("body", "lot must be positive");
     }
     RoomAccessDto access = port.access(roomId, caller);
     if (!access.commissioner()) {
