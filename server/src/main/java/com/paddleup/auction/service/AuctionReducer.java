@@ -281,7 +281,6 @@ public final class AuctionReducer {
     return no;
   }
 
-  /** The retention window a {@code scheduled} event opens; null for a Fresh or older schedule. */
   /** The offer moves to its match step; a log that lost its offer keeps what it can. */
   private static Rtm match(AuctionState.Builder b) {
     return b.rtm == null
@@ -289,6 +288,7 @@ public final class AuctionReducer {
         : new Rtm(Rtm.MATCH, b.rtm.rtmFranchise(), b.rtm.offered());
   }
 
+  /** The retention window a {@code scheduled} event opens; null for a Fresh or older schedule. */
   private static RetentionWindow window(AuctionEvent e) {
     if (!"continue".equals(e.text("mode"))
         || !(e.payload().get("snapshot") instanceof Map<?, ?> snap)) {
