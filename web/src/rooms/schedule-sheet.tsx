@@ -213,10 +213,9 @@ export function ScheduleSheet({
     } catch (e) {
       const body = e instanceof ApiError ? (e.body as { error?: string; message?: string; field?: string } | null) : null;
       if (e instanceof ApiError && e.status === 400 && body?.field === "startsAt") {
-        // A start ahead of the server clock was refused for the retention close, not for the clock.
-        const clock = serverNow();
+        // The server says which: "after the retention close" is not a time that has gone.
         setProblem(
-          clock !== null && picked.getTime() > clock
+          /retention close/i.test(body.message ?? "")
             ? { kind: "early", message: EARLY_START }
             : { kind: "past", message: "That time has already gone. Pick a later one." },
         );

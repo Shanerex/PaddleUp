@@ -160,14 +160,14 @@ describe("ScheduleSheet: Fresh or Continue (Room `sheetScheduleContinue`)", () =
     vi.mocked(scheduleAuction).mockRejectedValue(new ApiError(400, { error: "invalid_request", field: "startsAt", message: "The start must be after the retention close" }));
     open({ mode: "move", startsAt: "2031-02-03T20:15:00Z" });
 
-    // The picked start is ahead of the server clock, so the refusal is about the close.
+    // The server names the retention close, so the advice is about the close, not the clock.
     await user.click(screen.getByRole("button", { name: "Change start time" }));
     const early = await screen.findByTestId("schedule-early");
     expect(early.textContent).toBe("Bidding has to open after the retention closes. Pick a later start.");
     expect(screen.queryByTestId("schedule-past")).toBeNull();
     cleanup();
 
-    // A picked start behind the server clock is still "already gone".
+    // Any other startsAt refusal is still "already gone".
     vi.mocked(scheduleAuction).mockRejectedValue(new ApiError(400, { error: "invalid_request", field: "startsAt", message: "The start must be in the future" }));
     open({ mode: "move", startsAt: "2031-02-03T20:15:00Z", serverNow: () => new Date(2031, 2, 1, 12, 0).getTime() });
     await user.click(screen.getByRole("button", { name: "Change start time" }));
