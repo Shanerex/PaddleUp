@@ -72,11 +72,13 @@ function zoneLine(): string {
 }
 
 const PAST_CLOSE = "That retention close has already gone. Pick a later one.";
+const EARLY_START = "Bidding has to open after the retention closes. Pick a later start.";
 const LATE_CLOSE = "Retention has to close before bidding opens. Pick an earlier close or a later start.";
 
 type Problem =
   | { kind: "past"; message: string }
   | { kind: "late"; message: string }
+  | { kind: "early"; message: string }
   | { kind: "noprev"; message: string }
   | { kind: "refused"; message: string }
   | { kind: "other"; message: string };
@@ -161,12 +163,13 @@ export function ScheduleSheet({
   const setCloseDate = (date: string) => setCloseEdit({ date, time: closeTime });
   const setCloseTime = (time: string) => setCloseEdit({ date: closeDate, time });
   const ahead = picked !== null && now !== null ? picked.getTime() - now : null;
-  const showUntil = ahead !== null && ahead > 0 && problem?.kind !== "past";
+  const showUntil = ahead !== null && ahead > 0 && problem?.kind !== "past" && problem?.kind !== "early";
   const when =
     picked === null
       ? "Pick a date and time"
       : `${picked.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} · ${picked.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} your time`;
   const past = problem?.kind === "past";
+  const early = problem?.kind === "early";
   const late = problem?.kind === "late";
   const closePicked = pickedInstant(closeDate, closeTime);
   const showMode = mode === "new";
@@ -210,7 +213,13 @@ export function ScheduleSheet({
     } catch (e) {
       const body = e instanceof ApiError ? (e.body as { error?: string; message?: string; field?: string } | null) : null;
       if (e instanceof ApiError && e.status === 400 && body?.field === "startsAt") {
-        setProblem({ kind: "past", message: "That time has already gone. Pick a later one." });
+        // A start ahead of the server clock was refused for the retention close, not for the clock.
+        const clock = serverNow();
+        setProblem(
+          clock !== null && picked.getTime() > clock
+            ? { kind: "early", message: EARLY_START }
+            : { kind: "past", message: "That time has already gone. Pick a later one." },
+        );
       } else if (e instanceof ApiError && e.status === 400 && body?.field === "retentionCloseAt") {
         setProblem(closeProblem(closePicked, picked, serverNow()) ?? { kind: "late", message: LATE_CLOSE });
       } else if (e instanceof ApiError && e.status === 409 && body?.error === "no_previous_squad") {
@@ -286,14 +295,14 @@ export function ScheduleSheet({
         </label>
         <label className={s.pick}>
           <span className={s.pickLabel}>{resume ? "Resume time" : "Start time"}</span>
-          <span className={`${s.well} ${past ? s.wellBad : ""}`}>
+          <span className={`${s.well} ${past || early ? s.wellBad : ""}`}>
             <input type="time" className={`${s.input} ${s.mono}`} value={time} onChange={(e) => edit(setTime, e.target.value)} aria-label="Start time" />
             <Icon name="schedule" size={20} className={s.wellIcon} />
           </span>
         </label>
       </div>
-      {past && (
-        <span className={s.fieldError} role="alert" data-testid="schedule-past">
+      {(past || early) && (
+        <span className={s.fieldError} role="alert" data-testid={early ? "schedule-early" : "schedule-past"}>
           {problem.message}
         </span>
       )}
