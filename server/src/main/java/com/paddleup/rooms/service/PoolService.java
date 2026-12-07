@@ -90,7 +90,10 @@ public class PoolService {
 
   /**
    * While a Continue schedule has frozen the previous squads, a previous-squad player cannot be
-   * edited or removed, and the pool cannot be reset (it would replace every player).
+   * edited or removed, and the pool cannot be reset (it would replace every player). Callers hold
+   * the room row lock from {@link #writable}, the lock the schedule takes to freeze the squads, so
+   * this read cannot interleave with a schedule: a write either commits first (the schedule then
+   * sees the squads without that player) or sees the lock and is refused.
    */
   private void requireNotRetained(UUID roomId, UUID playerId) {
     if (rooms.retentionLocked(roomId)

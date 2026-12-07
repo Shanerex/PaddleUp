@@ -339,6 +339,49 @@ class RetentionWindowIT extends RetentionSupport {
   }
 
   @Test
+  void poolEditsAndDeletesWaitOnTheRoomLockSoAScheduleCannotLoseAFrozenPlayer() throws Exception {
+    Room room = continueRoom(12);
+    UUID roomId = UUID.fromString(room.id());
+    UUID held = pool(room).get(0);
+    String players = "/api/rooms/" + room.id() + "/pool/players/" + held;
+    int version =
+        body(get(room.commissioner(), "/api/rooms/" + room.id() + "/pool")).get("version").asInt();
+    var removal =
+        new java.util.concurrent.atomic.AtomicReference<
+            java.util.concurrent.CompletableFuture<
+                org.springframework.http.ResponseEntity<String>>>();
+
+    // The schedule holds the room lock and freezes the previous squads before it commits.
+    new org.springframework.transaction.support.TransactionTemplate(txManager)
+        .executeWithoutResult(
+            status -> {
+              jdbc.queryForList("SELECT id FROM rooms WHERE id = ? FOR UPDATE", roomId);
+              removal.set(
+                  java.util.concurrent.CompletableFuture.supplyAsync(
+                      () -> delete(room.commissioner(), players + "?version=" + version)));
+              try {
+                Thread.sleep(700);
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              }
+              assertThat(removal.get().isDone()).isFalse();
+              jdbc.update("UPDATE rooms SET retention_locked = true WHERE id = ?", roomId);
+            });
+
+    var response = removal.get().get(10, java.util.concurrent.TimeUnit.SECONDS);
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(body(response).get("error").asText()).isEqualTo("room_locked");
+    assertThat(pool(room)).contains(held);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM room_previous_squads WHERE room_id = ? AND pool_player_id = ?",
+                Integer.class,
+                roomId,
+                held))
+        .isEqualTo(1);
+  }
+
+  @Test
   void theFirstAuditPageStaysWithinItsSizeAndTheRoomLogRowsContinueUnderTheSameCursor() {
     Room room = continueRoom(12);
     clock.freeze(T0.minusSeconds(3600));
