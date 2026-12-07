@@ -56,8 +56,8 @@ final class RtmRules {
         return Optional.empty();
       }
     }
-    if (s.purses().get(prev) < s.currentBid()
-        || refusal(s, prev, s.currentBid(), guards).isPresent()) {
+    // The guards include the purse (PurseGuard), so no separate purse check is needed here.
+    if (refusal(s, prev, s.currentBid(), guards).isPresent()) {
       return Optional.empty();
     }
     return Optional.of(prev);
