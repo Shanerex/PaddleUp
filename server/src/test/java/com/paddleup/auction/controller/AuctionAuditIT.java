@@ -145,6 +145,18 @@ class AuctionAuditIT extends AbstractAuctionIT {
   }
 
   @Test
+  void aNegativeCursorThatIsNotInTheCurrentFilterSaysSoInsteadOfMustBeZeroOrMore() {
+    Room room = room();
+
+    for (String kind : List.of("bids", "rtm", "admin", "all")) {
+      var response = get(room.manager(0), auction(room, "/audit?kind=" + kind + "&after=-1"));
+      assertThat(response.getStatusCode()).as(kind).isEqualTo(HttpStatus.BAD_REQUEST);
+      assertThat(response.getBody()).as(kind).doesNotContain("Must be 0 or more");
+      assertThat(response.getBody()).as(kind).contains("not in this filter");
+    }
+  }
+
+  @Test
   void anAuctionNothingHasHappenedInGivesAnEmptyPage() {
     Room room = room(2, 6);
 

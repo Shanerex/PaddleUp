@@ -219,7 +219,8 @@ public class AuctionService {
         }
       }
       if (at < 0) {
-        throw new AuctionRequestException("after", "Must be 0 or more");
+        throw new AuctionRequestException(
+            "after", "That cursor is not in this filter's list; start again from the top");
       }
       logFrom = at + 1;
       eventsAfter = 0;
