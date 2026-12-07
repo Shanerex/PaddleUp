@@ -367,7 +367,7 @@ public class AuctionService {
         Intent.Kind.fromRtmAction(request.action())
             .orElseThrow(() -> new AuctionRequestException("action", "Unknown action"));
     if (request.lot() < 1) {
-      throw new AuctionRequestException("body", "lot must be positive");
+      throw new AuctionRequestException("lot", "lot must be positive");
     }
     if (kind == Intent.Kind.RTM_RAISE && (request.amount() == null || request.amount() < 1)) {
       throw new AuctionRequestException("amount", "A raise needs a positive amount");

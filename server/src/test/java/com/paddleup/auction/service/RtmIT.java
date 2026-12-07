@@ -441,4 +441,15 @@ class RtmIT extends RetentionSupport {
     assertThat(outcome(control(room, "reopen", "lot", keptLot, "reason", "Try")))
         .isEqualTo("rejected:retained");
   }
+
+  @Test
+  void anRtmIntentWithALotBelowOneIsRefusedOnTheLotField() {
+    Room room = live();
+
+    for (int bad : List.of(0, -3)) {
+      var refused = rtm(room, room.manager(0), bad, "invoke", null);
+      assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+      assertThat(body(refused).get("field").asText()).isEqualTo("lot");
+    }
+  }
 }
