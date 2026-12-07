@@ -172,10 +172,21 @@ final class AuctionViews {
    * nothing else to show the lot. {@code state} is any state at or after the event. A franchise's
    * picks are private: only the viewer who is that franchise sees the lot list ({@code
    * viewerFranchise} is null for a broadcast to the whole room, which never carries it); the stored
-   * event keeps the lots for replay.
+   * event keeps the lots for replay. While the retention window is open, a retention_saved event
+   * also drops its franchise for everyone but that franchise and the Commissioner, since only a
+   * franchise with a previous squad can save picks.
    */
   static AuctionEventDto event(
       AuctionEvent e, AuctionState state, Instant serverNow, UUID viewerFranchise) {
+    return event(e, state, serverNow, viewerFranchise, false);
+  }
+
+  static AuctionEventDto event(
+      AuctionEvent e,
+      AuctionState state,
+      Instant serverNow,
+      UUID viewerFranchise,
+      boolean commissioner) {
     Map<String, Object> payload = e.payload();
     boolean opened =
         e.kind() == EventKind.LOT_OPENED && e.lot() != null && e.lot() <= state.lots().size();
@@ -196,8 +207,22 @@ final class AuctionViews {
         && !isOwn(e, viewerFranchise)) {
       payload = Map.of();
     }
+    UUID franchise =
+        hidesFranchise(e, state, viewerFranchise, commissioner) ? null : e.franchiseId();
     return new AuctionEventDto(
-        e.seq(), e.at(), e.kind().value(), e.franchiseId(), e.lot(), payload, serverNow);
+        e.seq(), e.at(), e.kind().value(), franchise, e.lot(), payload, serverNow);
+  }
+
+  /**
+   * True when a viewer must not learn which franchise a retention_saved event belongs to: the
+   * window is still open and the viewer is neither that franchise nor the Commissioner.
+   */
+  static boolean hidesFranchise(
+      AuctionEvent e, AuctionState state, UUID viewerFranchise, boolean commissioner) {
+    return e.kind() == EventKind.RETENTION_SAVED
+        && state.retentionOpen()
+        && !commissioner
+        && !isOwn(e, viewerFranchise);
   }
 
   /** True when the viewer is the franchise the event belongs to. */

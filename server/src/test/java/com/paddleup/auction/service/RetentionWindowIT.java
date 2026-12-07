@@ -240,6 +240,54 @@ class RetentionWindowIT extends RetentionSupport {
   }
 
   @Test
+  void whoSavedPicksIsHiddenFromOtherManagersInTheReplayAndAuditWhileTheWindowIsOpen() {
+    Room room = continueRoom(12);
+    clock.freeze(T0.minusSeconds(3600));
+    scheduleContinue(room, T0, T0.minusSeconds(600));
+    retain(room, room.manager(0), List.of(pool(room).get(0)));
+    String f0 = room.franchise(0).toString();
+
+    // Another manager: the row is there, but it names nobody.
+    for (JsonNode e : events(room, room.manager(1), 0).get("events")) {
+      if (e.get("kind").asText().equals("retention_saved")) {
+        assertThat(e.hasNonNull("franchiseId")).isFalse();
+      }
+    }
+    for (JsonNode e :
+        body(get(room.manager(1), auction(room, "/audit?kind=admin"))).get("entries")) {
+      if (e.get("kind").asText().equals("retention_saved")) {
+        assertThat(e.hasNonNull("franchiseId")).isFalse();
+      }
+    }
+    // The saving manager and the Commissioner still see it.
+    for (Person who : List.of(room.manager(0), room.commissioner())) {
+      int seen = 0;
+      for (JsonNode e : events(room, who, 0).get("events")) {
+        if (e.get("kind").asText().equals("retention_saved")) {
+          assertThat(e.get("franchiseId").asText()).isEqualTo(f0);
+          seen++;
+        }
+      }
+      for (JsonNode e : body(get(who, auction(room, "/audit?kind=admin"))).get("entries")) {
+        if (e.get("kind").asText().equals("retention_saved")) {
+          assertThat(e.get("franchiseId").asText()).isEqualTo(f0);
+          seen++;
+        }
+      }
+      assertThat(seen).isEqualTo(2);
+    }
+
+    // Once the window closes it is no longer secret.
+    clock.freeze(T0.minusSeconds(600));
+    tick();
+    for (JsonNode e : events(room, room.manager(1), 0).get("events")) {
+      if (e.get("kind").asText().equals("retention_saved")) {
+        assertThat(e.get("franchiseId").asText()).isEqualTo(f0);
+      }
+    }
+  }
+
+  @Test
   void theScheduledEventNeverCarriesPreviousSquadsToAManagerOrABroadcast() {
     Room room = continueRoom(12);
     clock.freeze(T0.minusSeconds(3600));

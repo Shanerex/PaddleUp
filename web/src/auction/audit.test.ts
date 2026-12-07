@@ -74,4 +74,10 @@ describe("audit text for retention and right to match", () => {
     expect(auditText(admin({ kind: "retention_squad_saved", franchiseId: "fa", detail: { count: 4 } }), names)).toBe("Commissioner set Red FC's previous squad · 4 players");
     expect(auditText(admin({ kind: "retention_squad_saved", detail: {} }), names)).toBe("Commissioner saved a previous squad");
   });
+
+  it("does not name a franchise on retention picks it was not told about", () => {
+    const saved = (over: Partial<AuditEntry>) => entry({ category: "admin", kind: "retention_saved", ...over });
+    expect(auditText(saved({ franchiseId: "fa" }), names)).toBe("Red FC saved retention picks");
+    expect(auditText(saved({}), names)).toBe("A franchise saved retention picks");
+  });
 });

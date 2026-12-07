@@ -170,7 +170,9 @@ public class AuctionService {
 
   /** Events with a seq above {@code after}, at most {@code limit}. */
   public EventsDto events(UserId caller, UUID roomId, long after, Integer limit) {
-    UUID viewer = port.access(roomId, caller).franchiseId();
+    RoomAccessDto access = port.access(roomId, caller);
+    UUID viewer = access.franchiseId();
+    boolean commissioner = access.commissioner();
     int max = props.eventsPageMax();
     int page = limit == null ? max : Math.max(1, Math.min(limit, max));
     if (after < 0) {
@@ -181,7 +183,10 @@ public class AuctionService {
     boolean more = found.size() > page;
     var now = clock.instant();
     List<AuctionEventDto> dtos =
-        found.stream().limit(page).map(e -> AuctionViews.event(e, state, null, viewer)).toList();
+        found.stream()
+            .limit(page)
+            .map(e -> AuctionViews.event(e, state, null, viewer, commissioner))
+            .toList();
     long last = dtos.isEmpty() ? Math.max(after, 0) : dtos.get(dtos.size() - 1).seq();
     return new EventsDto(dtos, last, more, now);
   }
@@ -229,7 +234,10 @@ public class AuctionService {
     if (!kinds.isEmpty() && (room > 0 || !more)) {
       List<AuctionEvent> found = events.afterOfKinds(roomId, kinds, eventsAfter, room + 1);
       AuctionState state = registry.runner(roomId).state();
-      found.stream().limit(room).map(e -> AuditViews.entry(e, state, viewer)).forEach(entries::add);
+      found.stream()
+          .limit(room)
+          .map(e -> AuditViews.entry(e, state, viewer, access.commissioner()))
+          .forEach(entries::add);
       more = found.size() > room;
     }
     long last = entries.isEmpty() ? after : entries.get(entries.size() - 1).seq();

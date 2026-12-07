@@ -146,6 +146,11 @@ final class AuditViews {
 
   /** {@code viewerFranchise} is the franchise reading the log, or null if it has none. */
   static AuditEntryDto entry(AuctionEvent e, AuctionState state, UUID viewerFranchise) {
+    return entry(e, state, viewerFranchise, false);
+  }
+
+  static AuditEntryDto entry(
+      AuctionEvent e, AuctionState state, UUID viewerFranchise, boolean commissioner) {
     Filter category = CATEGORY.get(e.kind());
     boolean lifeline = category == Filter.LIFELINES;
     boolean own = AuctionViews.isOwn(e, viewerFranchise);
@@ -163,7 +168,9 @@ final class AuditViews {
         e.at(),
         category == null ? "other" : category.value(),
         e.kind().value(),
-        lifeline ? null : e.franchiseId(),
+        lifeline || AuctionViews.hidesFranchise(e, state, viewerFranchise, commissioner)
+            ? null
+            : e.franchiseId(),
         e.lot(),
         lifeline ? null : playerOf(e, state),
         detail);

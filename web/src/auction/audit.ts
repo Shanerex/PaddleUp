@@ -108,7 +108,8 @@ export function auditText(e: AuditEntry, n: Names): string {
     case "rtm_reversed":
       return `The RTM card went back to ${who}${lotPlayer}`;
     case "retention_saved":
-      return `${who} saved retention picks`;
+      // While the window is open a manager is not told whose picks they were.
+      return `${e.franchiseId ? who : "A franchise"} saved retention picks`;
     case "retention_closed":
       return d.early === true ? "Commissioner closed retention early" : "Retention closed";
     case "pool_short":
