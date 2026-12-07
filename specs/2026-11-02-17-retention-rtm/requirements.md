@@ -2,37 +2,21 @@
 status: final
 ---
 # Requirements: 2026-11-02-17-retention-rtm
-
 ## Problem
-Rooms mirroring real teams or starting a later season cannot keep a core squad before the auction or reclaim a player at the hammer (FR-30, FR-31, FR-32, FR-49); managers also join and leave between seasons, so retention and RTM cannot always apply.
-Commissioner assigns previous squads, picks Fresh or Continue, and sets costs; Managers retain and use RTM cards.
+Rooms mirroring real teams or starting a later season cannot keep a core squad before the auction or reclaim a player at the hammer (FR-30, FR-31, FR-32, FR-49); managers also join and leave between seasons, so retention and RTM cannot always apply. Commissioner assigns previous squads, picks Fresh or Continue, and sets costs; Managers retain and use RTM cards.
 Design refs: Room `retention`, `sheetSchedule`, `lobbyReschedule` (Room.dc.html); AuctionRtm.dc.html; Auction A Spotlight RTM steps (rtmStep, rtmRaise, rtmDecline); audit RTM filter (09). Other states are a design gap (Dependencies).
-
-## State x entry-point matrix: retention window
-Lifetime: one room season. "reject" returns a reason and writes nothing. R = retentions per franchise; tags, limits and costs come from the Sport Pack and room config. "Fresh / unscheduled" covers a room not yet scheduled and a Fresh schedule.
-| entry point | Fresh / unscheduled | open | closed |
-|---|---|---|---|
-| Commissioner assigns or edits previous squads (current franchises only) | allowed until a schedule is submitted (R-1) | reject | reject |
-| Commissioner sets mode, R, tag limits, costs | allowed until a schedule is submitted (R-2) | reject | reject |
-| Commissioner submits schedule (Fresh / Continue) | Fresh: schedules, no window; Continue: opens window with the schedule if R-16 holds, else refused (R-16) | reject (mode is fixed, R-5) | per 06, Fresh/Continue not re-chosen |
-| Commissioner reschedules start (`lobbyReschedule`) | per 06 | allowed only if the new start is after the close (R-5) | per 06 |
-| Manager selects, deselects or re-saves ("Lock in") picks | reject | saved, still editable, if the franchise has a previous squad and the picks are within R and tag limits (R-3) | reject |
-| Close instant reached, or Commissioner closes early | n/a | selections applied, window closed; pool below minimum warns the Commissioner (R-5, R-17) | n/a |
-| Restart, new tab | state kept | rebuilt, same close instant (R-6) | cards, purses, squads and any pool warning kept |
-
-## State x entry-point matrix: RTM offer
-Lifetime: one lot at the hammer. Three timers T_invoke, T_raise, T_match are room config (R-8); no pack default. Timers freeze while paused (09 R-4). "None" covers Fresh rooms, new franchises, departed managers' players and franchises without an eligible card.
-| entry point | none (no eligible card) | offered | invoked, raise pending | raised, match pending | settled |
-|---|---|---|---|---|---|
-| Lot closes with a winner | sold as normal (06 R-8) | n/a | n/a | n/a | n/a |
-| Lot closes, previous franchise eligible | offered (R-8) | n/a | n/a | n/a | n/a |
-| RTM franchise invokes or passes | reject | invoke goes on; pass sells to winner (R-9) | reject | reject | reject |
-| Winner raises or holds | reject | reject | raise sets the new price, hold keeps it; one decision (R-10) | reject | reject |
-| RTM franchise matches or declines | reject | reject | reject | match: player to RTM franchise; decline: player to winner (R-11) | reject |
-| Timer expires | n/a | T_invoke: counts as pass | T_raise: counts as hold | T_match: counts as decline | n/a |
-| Other bid, pass, Commissioner skip or re-open | per 06, 09 | reject | reject | reject | skip per 09; re-open of an RTM-matched lot restores card and purses (R-15) |
-| Pause, restart, new tab | per 09 | resumes with remaining time from the log (R-13) | same | same | final state shown |
-
+Design gap (drawn in the design source and approved before G2; no UI tasks until then): the schedule sheet Fresh/Continue toggle and retention close field with its error states (no previous squads, close not before start); manager retention states (editing, over limit, saved, closed); the new-franchise manager view during the window; Commissioner assign-previous-squads and cost-mode screen; the Commissioner's pool-below-minimum warning after close; RTM franchise invoke/pass and match/decline prompts (AuctionRtm has only the winner raise, waiting and done steps); RTM card display on squads. The Room `retention` button "Lock in N retentions" must read as save-and-edit, not final.
+## State x entry-point matrices (one line per state; "reject" returns a reason and writes nothing)
+- Retention window. Lifetime: one room season. R = retentions per franchise; tags, limits and costs come from the Sport Pack and room config. "Fresh / unscheduled" covers a room not yet scheduled and a Fresh schedule.
+  - Fresh / unscheduled: Commissioner assigns or edits previous squads (current franchises only) and sets mode, R, tag limits, costs: allowed until a schedule is submitted (R-1, R-2); submits schedule: Fresh schedules with no window, Continue opens the window with the schedule if R-16 holds, else refused (R-16); reschedules start (`lobbyReschedule`): per 06; Manager selects, deselects or re-saves ("Lock in") picks: reject; close: n/a; restart, new tab: state kept.
+  - open: squad and config edits: reject; schedule submit: reject (mode is fixed, R-5); reschedule: allowed only if the new start is after the close (R-5); Manager picks: saved, still editable, if the franchise has a previous squad and the picks are within R and tag limits (R-3); close instant reached or Commissioner closes early: selections applied, window closed, pool below minimum warns the Commissioner (R-5, R-17); restart, new tab: rebuilt, same close instant (R-6).
+  - closed: squad and config edits: reject; schedule submit: per 06, Fresh/Continue not re-chosen; reschedule: per 06; Manager picks: reject; close: n/a; restart, new tab: cards, purses, squads and any pool warning kept.
+- RTM offer. Lifetime: one lot at the hammer. Three timers T_invoke, T_raise, T_match are room config (R-8); no pack default. Timers freeze while paused (09 R-4). "None" covers Fresh rooms, new franchises, departed managers' players and franchises without an eligible card.
+  - none (no eligible card): lot closes with a winner: sold as normal (06 R-8); lot closes with the previous franchise eligible: offered (R-8); invoke/pass, raise/hold, match/decline: reject; other bid, pass, Commissioner skip or re-open: per 06, 09; pause, restart, new tab: per 09.
+  - offered: RTM franchise invokes or passes: invoke goes on, pass sells to winner (R-9); raise/hold, match/decline: reject; T_invoke expires: counts as pass; other bid, pass, skip or re-open: reject; pause, restart, new tab: resumes with remaining time from the log (R-13).
+  - invoked, raise pending: winner raises or holds: raise sets the new price, hold keeps it, one decision (R-10); invoke/pass, match/decline: reject; T_raise expires: counts as hold; other bid, pass, skip or re-open: reject; pause, restart, new tab: same as offered (R-13).
+  - raised, match pending: RTM franchise matches or declines: match gives the player to the RTM franchise, decline gives the player to the winner (R-11); invoke/pass, raise/hold: reject; T_match expires: counts as decline; other bid, pass, skip or re-open: reject; pause, restart, new tab: same as offered (R-13).
+  - settled: invoke/pass, raise/hold, match/decline: reject; timer: n/a; Commissioner skip: per 09; re-open of an RTM-matched lot restores card and purses (R-15); pause, restart, new tab: final state shown.
 ## Requirements
 - R-1: Previous squads are assigned by the Commissioner by hand, to current franchises only, before scheduling (FR-30 mirror mode); a franchise without one is "new" this season, and players of departed managers stay in the pool with no RTM; the Sport Pack preset picks the default mode (R-16), not an on/off flag.
 - R-2: Cost mode is slab or custom (FR-31): slab costs come from the pack, per pick order and tag; custom costs are set by the Commissioner per player; R and per-tag limits default from the pack and are editable until a schedule is submitted.
@@ -40,7 +24,7 @@ Lifetime: one lot at the hammer. Three timers T_invoke, T_raise, T_match are roo
 - R-4: The cost of each retention is the slab or custom cost, deducted from that franchise purse at window close (FR-31); the Commissioner sees every franchise selection.
 - R-5: The window opens when a Continue schedule is submitted (no separate open action) and closes at the Commissioner-set UTC close, or early by the Commissioner; at close all saved selections are applied: purses debited, players added to squads, players removed from the auction pool. While it is open, a reschedule cannot move the start to or before the close, and the mode cannot change.
 - R-6: The schedule submit (mode, close, start) and any early close are one persisted, audited action each, committed before reply and shown as admin entries in the audit log (09 R-11); every Commissioner retention action is audited likewise; retention state survives restart.
-- R-7: RTM cards = R minus retentions used, only for franchises with a previous squad; new franchises have 0 cards (a deliberate reading of FR-32); a franchise may RTM a player only if it holds a card and its retentions in that player's tag are below that tag's limit (FR-32).
+- R-7: RTM cards = R minus retentions used, only for franchises with a previous squad; new franchises have 0 cards (a deliberate reading of FR-32); a franchise may RTM a player only if it holds a card and its retentions plus RTM matches in that player's tag are below that tag's limit (FR-32; matches counted per human decision 2026-12-06, CR-5; a reversed match frees the slot).
 - R-8: At the hammer on a won lot, if the player's previous franchise is eligible (R-7), has purse for the winning price, and passes the FR-44 guard (08), the server pauses the lot and offers RTM; otherwise the lot sells as normal. Room config holds three timers: T_invoke (default 30 s, FR-49), T_raise (default 20 s), T_match (default 30 s), each bounded 5 to 120 s and validated on write; no core constant.
 - R-9: Invoke or pass is one decision by the RTM franchise within T_invoke; a pass or timeout sells to the winner at the winning price.
 - R-10: After an invoke the winner has one final decision within T_raise: hold, or raise to any amount at or above the next increment (FR-42), subject to purse and the FR-44 guard; timeout means hold.
@@ -51,7 +35,6 @@ Lifetime: one lot at the hammer. Three timers T_invoke, T_raise, T_match are roo
 - R-15: Re-opening (09 R-6) a lot settled by an RTM match restores the RTM card to the RTM franchise, refunds its matched amount, and leaves the winner purse as before the lot; the reversal is a logged, audited event, and the lot restarts from base price with RTM offered again at its next hammer.
 - R-16: The schedule sheet (Room `sheetSchedule`) offers "Fresh auction" or "Continue with previous squads", preselected by the pack preset. Fresh: no window, no RTM cards, previous-squad assignments ignored, all players in the pool. Continue: refused with a reason unless at least one current franchise has a previous squad; it also takes a UTC retention close that must be before the auction start, else rejected. Submit schedules the auction and, for Continue, opens the window in one action (R-5, R-6).
 - R-17: At window close (R-5), if the remaining auction pool is below the 06 pool minimum (05 R-15), the Commissioner is warned at once: a warning on the room screen and an audit entry; the warning does not block the close, and go-live still refuses as in 06 R-2.
-
 ## Acceptance criteria
 - AC-1: Previous-squad assignment to a current franchise is accepted before a schedule is submitted and rejected after, and to a non-franchise is rejected; a Fresh submit creates no window and no RTM cards, ignores any assignments and leaves every player in the pool (R-1, R-16).
 - AC-2: Slab mode charges the pack slab by pick order and tag; custom mode charges the Commissioner-set per-player cost; edits after a schedule is submitted are rejected (R-2).
@@ -73,11 +56,5 @@ Lifetime: one lot at the hammer. Three timers T_invoke, T_raise, T_match are roo
 - AC-18: In a Continue room with one returning and one new franchise, the new franchise has 0 RTM cards, no retention picks and is never offered RTM, while the returning franchise retains within limits and is offered RTM on its former player; a departed manager's player is in the pool and sells with no offer (R-1, R-3, R-7, R-8).
 - AC-19: Continue with no franchise holding a previous squad is refused with a reason and nothing is scheduled; a retention close at or after the start is rejected and nothing is scheduled; a valid Continue schedules and opens the window in one audited action (R-16, R-6).
 - AC-20: When close leaves the pool below the 06 minimum, the close still completes, the Commissioner sees a room-screen warning and one audit entry at once, the warning survives a restart and new tab, and go-live is still refused with start_refused (06 R-2); with a big enough pool no warning is shown or logged (R-17).
-
 ## Out of scope
-- Season rollover and copying squads from a past room (FR-14); previous squads are Commissioner-assigned by hand only.
-- Accelerated-round RTM and re-run of unsold lots (09); advisor lifelines during RTM; proxy bids (FR-51).
-- Push notices for the window close or an RTM offer (21).
-
-## Dependencies
-- Design gap, drawn in the design source and approved before G2; no UI tasks until then: the schedule sheet Fresh/Continue toggle and retention close field with its error states (no previous squads, close not before start); manager retention states (editing, over limit, saved, closed); the new-franchise manager view during the window; Commissioner assign-previous-squads and cost-mode screen; the Commissioner's pool-below-minimum warning after close; RTM franchise invoke/pass and match/decline prompts (AuctionRtm has only the winner raise, waiting and done steps); RTM card display on squads. The Room `retention` button "Lock in N retentions" must read as save-and-edit, not final.
+- Season rollover and copying squads from a past room (FR-14), previous squads are Commissioner-assigned by hand only; accelerated-round RTM and re-run of unsold lots (09); advisor lifelines during RTM; proxy bids (FR-51); push notices for the window close or an RTM offer (21).
