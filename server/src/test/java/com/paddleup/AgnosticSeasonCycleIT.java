@@ -53,6 +53,12 @@ class AgnosticSeasonCycleIT extends AbstractAuctionIT {
   private static final String PACK_ID = "stub-football";
   private static final int LOTS = 6;
 
+  /** The auction clocks the room is saved with; the script advances the clock by these. */
+  private static final int OPEN_SECONDS = 20;
+
+  private static final int BID_SECONDS = 10;
+  private static final int GAP_SECONDS = 5;
+
   @Autowired PackService packs;
   @Autowired MatchStatsService matches;
   @Autowired ScoringService scoring;
@@ -200,6 +206,8 @@ class AgnosticSeasonCycleIT extends AbstractAuctionIT {
     ObjectNode config = (ObjectNode) created.get("config");
     config.put("squadMin", 1).put("squadMax", 3);
     config.putObject("roleMinimums");
+    config.put("openSeconds", OPEN_SECONDS).put("bidSeconds", BID_SECONDS);
+    config.put("gapSeconds", GAP_SECONDS);
     config.putObject("categoryQuotas").put(pack().restrictedCategories().get(0).id(), 1);
     var saved =
         put(
@@ -216,10 +224,10 @@ class AgnosticSeasonCycleIT extends AbstractAuctionIT {
 
   /** Closes the open lot: a lot with a bid sells after its bid timer, one without goes unsold. */
   private void closeLot(boolean hadBid, int lot) {
-    advance(hadBid ? 10 : 20);
+    advance(hadBid ? BID_SECONDS : OPEN_SECONDS);
     tick();
     if (lot < LOTS) {
-      advance(5);
+      advance(GAP_SECONDS);
       tick();
     }
   }
@@ -258,7 +266,7 @@ class AgnosticSeasonCycleIT extends AbstractAuctionIT {
         default -> closeLot(false, lot);
       }
     }
-    advance(5);
+    advance(GAP_SECONDS);
     tick();
     assertThat(state(room, room.commissioner()).get("phase").asText()).isEqualTo("main_done");
     assertThat(outcome(control(room, "end_auction"))).isEqualTo("accepted");
@@ -268,12 +276,14 @@ class AgnosticSeasonCycleIT extends AbstractAuctionIT {
     JsonNode end = state(room, room.commissioner());
     assertThat(end.get("unsold")).hasSize(2);
     for (int i = 0; i < 2; i++) {
-      for (JsonNode s : end.get("standings")) {
-        if (s.get("franchiseId").asText().equals(room.franchise(i).toString())) {
-          assertThat(s.get("squad")).hasSize(2);
-          assertThat(s.get("purse").asLong()).isEqualTo(preset().purse() - spentByFranchise[i]);
-        }
-      }
+      String franchiseId = room.franchise(i).toString();
+      JsonNode row =
+          java.util.stream.StreamSupport.stream(end.get("standings").spliterator(), false)
+              .filter(s -> s.get("franchiseId").asText().equals(franchiseId))
+              .findFirst()
+              .orElseThrow(() -> new AssertionError("no standings row for " + franchiseId));
+      assertThat(row.get("squad")).hasSize(2);
+      assertThat(row.get("purse").asLong()).isEqualTo(preset().purse() - spentByFranchise[i]);
     }
 
     for (Person who : List.of(room.manager(0), room.manager(1), room.commissioner())) {
@@ -328,12 +338,21 @@ class AgnosticSeasonCycleIT extends AbstractAuctionIT {
     assertThat(eventCount(room, "bid_accepted")).isEqualTo(4);
     assertThat(eventCount(room, "lot_sold")).isEqualTo(4);
     assertThat(eventCount(room, "lot_unsold")).isEqualTo(2);
-    List<Long> persisted =
+    // The audit lists every stored event except the plain clock steps, and the refused bid wrote
+    // no event: the log holds exactly the audit entries plus the lot openings and resumptions.
+    UUID roomUuid = UUID.fromString(room.id());
+    List<Long> auditable =
         jdbc.queryForList(
-            "SELECT seq FROM auction_events WHERE room_id = ? ORDER BY seq",
+            "SELECT seq FROM auction_events WHERE room_id = ?"
+                + " AND kind NOT IN ('lot_opened', 'lot_resumed') ORDER BY seq",
             Long.class,
-            UUID.fromString(room.id()));
-    assertThat(persisted).containsAll(auditSeqs);
+            roomUuid);
+    assertThat(auditSeqs).containsExactlyInAnyOrderElementsOf(auditable);
+    int clockSteps = eventCount(room, "lot_opened") + eventCount(room, "lot_resumed");
+    int allEvents =
+        jdbc.queryForObject(
+            "SELECT count(*) FROM auction_events WHERE room_id = ?", Integer.class, roomUuid);
+    assertThat(allEvents).isEqualTo(audit.get("entries").size() + clockSteps);
   }
 
   // ---- T-3: manual stats, recompute, standings, match view, breakdown ----------------------
@@ -346,6 +365,12 @@ class AgnosticSeasonCycleIT extends AbstractAuctionIT {
     }
     m.put("value", value);
     return m;
+  }
+
+  /** Records one stat's value; a stat two rules read must get the same value from both. */
+  private static void enter(Map<String, BigDecimal> entered, String stat, BigDecimal value) {
+    BigDecimal before = entered.put(stat, value);
+    assertThat(before == null || before.compareTo(value) == 0).as("value for " + stat).isTrue();
   }
 
   private BigDecimal bandPoints(RuleDto.BandedRate rate, BigDecimal value) {
@@ -418,17 +443,21 @@ class AgnosticSeasonCycleIT extends AbstractAuctionIT {
     assertThat(sheetFields).containsExactlyElementsOf(expectedFields);
 
     // The keeper: one assist, the first save tier, one penalty goal, an appearance, a perfect
-    // pass rate over the minimum volume.
+    // pass rate over the minimum volume. Every stat a rule reads gets a value; the saves feed both
+    // the threshold rule and the role-only rule, each on its own stat.
     BigDecimal saves = threshold.tiers().get(0).atLeast();
     BigDecimal volume = accuracy.minVolume().atLeast();
-    var keeperSheet =
-        List.of(
-            field(perUnit.stat(), null, 1),
-            field(threshold.stat(), null, saves.intValue()),
-            field(penalty.stat(), penalty.eventType(), 1),
-            field(pack.appearanceRule().stat(), null, pack.appearanceRule().atLeast().intValue()),
-            field(accuracy.denominator(), null, volume.intValue()),
-            field(accuracy.numerator(), null, volume.intValue()));
+    Map<String, BigDecimal> entered = new LinkedHashMap<>();
+    entered.put(perUnit.stat(), BigDecimal.ONE);
+    enter(entered, threshold.stat(), saves);
+    enter(entered, keeperSaves.stat(), saves);
+    enter(entered, pack.appearanceRule().stat(), pack.appearanceRule().atLeast());
+    enter(entered, accuracy.minVolume().stat(), volume);
+    enter(entered, accuracy.denominator(), volume);
+    enter(entered, accuracy.numerator(), volume);
+    List<Map<String, Object>> keeperSheet = new ArrayList<>();
+    entered.forEach((stat, value) -> keeperSheet.add(field(stat, null, value.intValue())));
+    keeperSheet.add(field(penalty.stat(), penalty.eventType(), 1));
     assertThat(
             put(room.commissioner(), base + keeper, Map.of("fields", keeperSheet)).getStatusCode())
         .isEqualTo(HttpStatus.OK);
@@ -436,10 +465,10 @@ class AgnosticSeasonCycleIT extends AbstractAuctionIT {
         perUnit
             .points()
             .add(threshold.tiers().get(0).points())
-            .add(keeperSaves.points().multiply(saves))
+            .add(keeperSaves.points().multiply(entered.get(keeperSaves.stat())))
             .add(penalty.points())
             .add(appearance.points())
-            .add(bandPoints(accuracy, new BigDecimal(100)));
+            .add(bandPoints(accuracy, accuracy.scale()));
 
     // The outfield player: two assists and an appearance.
     var outfieldSheet =
