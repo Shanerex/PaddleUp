@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.paddleup.auction.AbstractAuctionIT;
+import com.paddleup.rooms.service.PreviousSquadService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -98,7 +99,7 @@ class PreviousSquadIT extends AbstractAuctionIT {
   }
 
   @Test
-  void customCostsAreRequiredPerPlayerInCustomModeAndStoredWithTheSquad() {
+  void customCostsMayStayUnsetButAreRangeCheckedAndStoredWithTheSquad() {
     Room room = room(2, 8);
     ObjectNode config =
         (ObjectNode) body(get(room.commissioner(), "/api/rooms/" + room.id())).get("config");
@@ -113,8 +114,22 @@ class PreviousSquadIT extends AbstractAuctionIT {
         .isEqualTo(HttpStatus.OK);
     List<UUID> ids = poolIds(room, 2);
 
-    var missing = put(room.commissioner(), url(room) + "/" + room.franchise(0), squad(ids));
-    assertThat(missing.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    var unset = put(room.commissioner(), url(room) + "/" + room.franchise(0), squad(ids));
+    assertThat(unset.getStatusCode()).as(unset.getBody()).isEqualTo(HttpStatus.OK);
+    JsonNode unsetPlayers = body(unset).get("franchises").get(0).get("players");
+    assertThat(unsetPlayers.get(0).path("customCost").isNumber()).isFalse();
+    assertThat(unsetPlayers.get(1).path("customCost").isNumber()).isFalse();
+
+    for (long bad : List.of(-1L, PreviousSquadService.COST_MAX + 1)) {
+      var refused =
+          put(
+              room.commissioner(),
+              url(room) + "/" + room.franchise(0),
+              Map.of(
+                  "players",
+                  List.of(Map.of("playerId", ids.get(0).toString(), "customCost", bad))));
+      assertThat(refused.getStatusCode()).as(Long.toString(bad)).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
 
     var priced =
         put(

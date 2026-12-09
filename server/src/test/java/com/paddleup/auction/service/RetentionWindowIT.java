@@ -53,6 +53,28 @@ class RetentionWindowIT extends RetentionSupport {
   // ---- AC-19, AC-1, AC-5: the schedule submit ----
 
   @Test
+  void aCustomCostContinueScheduleWithAnUnsetCostIsRefusedAndSchedulesNothing() {
+    Room room = room(3, 12);
+    clock.freeze(T0.minusSeconds(3600));
+    retentionConfig(room, 2, 1, "custom");
+    var unset =
+        put(
+            room.commissioner(),
+            "/api/rooms/" + room.id() + "/previous-squads/" + room.franchise(0),
+            Map.of("players", List.of(Map.of("playerId", pool(room).get(0).toString()))));
+    assertThat(unset.getStatusCode()).as(unset.getBody()).isEqualTo(HttpStatus.OK);
+
+    var refused = scheduleContinue(room, T0, T0.minusSeconds(600));
+    assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(body(refused).get("error").asText()).isEqualTo("no_cost");
+    assertThat(eventCount(room, "scheduled")).isZero();
+
+    previous(room, 0, pool(room).subList(0, 1), 500);
+    assertThat(scheduleContinue(room, T0, T0.minusSeconds(600)).getStatusCode())
+        .isEqualTo(HttpStatus.OK);
+  }
+
+  @Test
   void aContinueScheduleWithNoPreviousSquadOrABadCloseIsRefusedAndSchedulesNothing() {
     Room room = room(3, 12);
     clock.freeze(T0.minusSeconds(3600));

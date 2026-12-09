@@ -152,12 +152,13 @@ public class PreviousSquadService {
             RoomConflictException.DUPLICATE,
             "A player is already in another franchise's previous squad");
       }
+      // A cost may stay unset while the Commissioner fills the squad in; a Continue schedule
+      // refuses any unset custom cost (no_cost), so none reaches a retention window.
       if (custom
-          && (member.customCost() == null
-              || member.customCost() < 0
-              || member.customCost() > COST_MAX)) {
+          && member.customCost() != null
+          && (member.customCost() < 0 || member.customCost() > COST_MAX)) {
         throw new RoomsRequestException(
-            "players", "Set a cost of 0 or more for every player when costs are custom");
+            "players", "A custom cost must be between 0 and " + COST_MAX);
       }
     }
     squads.deleteFranchise(roomId, franchiseId);
