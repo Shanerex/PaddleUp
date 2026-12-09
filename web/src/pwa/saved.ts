@@ -143,11 +143,16 @@ export function useSavedAt(): number | null {
   );
 }
 
-/** "9:41 AM" in the viewer's zone; with the weekday when it was not saved today. */
+/** "9:41 AM" in the viewer's zone; with the weekday when saved earlier this week, the date when older. */
 export function savedTimeText(ms: number, now: number = Date.now()): string {
   const at = new Date(ms);
   const sameDay = at.toDateString() === new Date(now).toDateString();
-  return at.toLocaleString(undefined, sameDay ? { hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" });
+  const withinWeek = now - ms < 6 * 24 * 60 * 60 * 1000;
+  const time = { hour: "numeric", minute: "2-digit" } as const;
+  return at.toLocaleString(
+    undefined,
+    sameDay ? time : withinWeek ? { weekday: "short", ...time } : { month: "short", day: "numeric", ...time },
+  );
 }
 
 /** Test hook: back to nothing saved on screen. */

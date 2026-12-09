@@ -77,9 +77,13 @@ export function SquadsView({ roomId, initialFranchise = null }: { roomId: string
   // The poll's answer may be the saved copy. It counts as a read only while it is what is on
   // screen; when the live snapshot is newer the read counts as live (and the poll's own answer,
   // not being noted, cannot bring the banner back on every poll).
+  // Once the feed is live again the auction state on screen is the server's own: the read counts
+  // as live even if the live re-read's answer lost the ordering race to a saved poll answer.
+  const feedLive = snapshot.connection === "live";
   useEffect(() => {
     if (fetched) noteRead(showsFetched ? fetched.headers : undefined, auctionPath(roomId));
-  }, [fetched, showsFetched, roomId]);
+    else if (feedLive) noteRead(undefined, auctionPath(roomId));
+  }, [fetched, showsFetched, feedLive, roomId]);
   // A copy saved for another ?franchise= can open for this address (the worker falls back to the
   // page without its query): once hydrated, the address in the bar is the one that counts.
   const addressed = useSyncExternalStore(
