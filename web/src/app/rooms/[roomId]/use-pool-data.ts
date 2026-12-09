@@ -43,8 +43,14 @@ export function usePoolData(roomId: string) {
   useEffect(() => {
     void load();
     const onVisible = () => document.visibilityState === "visible" && void load();
+    const onOnline = () => void load();
     document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    // Back online: read again, so a page drawn from the saved copy goes live.
+    window.addEventListener("online", onOnline);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
+    };
   }, [load]);
 
   /** Shows a pool the server just returned from a write, without another round trip. */

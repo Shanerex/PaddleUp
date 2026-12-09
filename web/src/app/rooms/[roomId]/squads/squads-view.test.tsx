@@ -33,6 +33,7 @@ vi.mock("../../../../auction/live", async (importOriginal) => ({
 }));
 
 import { getAuction, getMembers, getPlayerSeason, getPool, getRoom, getTicket, type AuctionState, type Member, type Pool, type Room } from "../../../../api/client";
+import { noteRead, resetSaved, SAVED_HEADER } from "../../../../pwa/saved";
 import { startText } from "./squad-panel";
 import { FALLBACK_MS, SquadsView } from "./squads-view";
 
@@ -435,6 +436,22 @@ describe("SquadsView before the first hammer and offline", () => {
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.queryByTestId("squads-offline")).toBeNull());
     expect(screen.getAllByTestId("squad-player")).toHaveLength(3);
+  });
+});
+
+describe("SquadsView from the saved copy", () => {
+  it("shows the offline banner with the saved time and not the live-updates note on top of it", async () => {
+    setup();
+    render(<SquadsView roomId="room-1" />);
+    await screen.findAllByTestId("squad-player");
+    act(() => noteRead(new Headers({ [SAVED_HEADER]: String(new Date(2026, 0, 1, 9, 41).getTime()) })));
+    vi.mocked(getTicket).mockRejectedValue(new Error("down"));
+    await act(async () => sockets[0].handlers.onClose());
+
+    expect(screen.getByTestId("offline-banner").textContent).toContain("Showing squads saved at");
+    expect(screen.queryByTestId("squads-offline")).toBeNull();
+    act(() => resetSaved());
+    expect(await screen.findByTestId("squads-offline")).toBeTruthy();
   });
 });
 

@@ -20,10 +20,15 @@ vi.mock("../../../../api/client", async (importOriginal) => ({
 }));
 
 import { ApiError, getMembers, getPool, getRoom, getStandings, type Standings } from "../../../../api/client";
+import { act } from "@testing-library/react";
+import { noteRead, resetSaved, SAVED_HEADER } from "../../../../pwa/saved";
 import { commissionerRoom, members, pool, room } from "../season.test.fixtures";
 import { StandingsView } from "./standings-view";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetSaved();
+});
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getRoom).mockResolvedValue(room);
@@ -41,6 +46,16 @@ const standings = (over: Partial<Standings> = {}): Standings => ({
 });
 
 describe("StandingsView", () => {
+  it("shows the offline banner with the saved time when the reads came from the saved copy, over the same rows", async () => {
+    vi.mocked(getStandings).mockResolvedValue(standings());
+    render(<StandingsView roomId="room-1" />);
+    await screen.findAllByTestId("standing-row");
+    expect(screen.queryByTestId("offline-banner")).toBeNull();
+    act(() => noteRead(new Headers({ [SAVED_HEADER]: String(new Date(2026, 0, 1, 9, 41).getTime()) })));
+    expect(screen.getByTestId("offline-banner").textContent).toContain("Showing standings saved at");
+    expect(screen.getAllByTestId("standing-row")).toHaveLength(2);
+  });
+
   it("lists every franchise by rank with total, last, movement and a link to its squad", async () => {
     vi.mocked(getStandings).mockResolvedValue(standings());
     render(<StandingsView roomId="room-1" />);

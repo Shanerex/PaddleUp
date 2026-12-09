@@ -18,8 +18,8 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   // Pages only: not the api (it answers 401 itself) nor assets the browser needs before it can
-  // sign in (PWA files, icons, avatars).
+  // sign in (PWA files, the offline page, icons, avatars).
   matcher: [
-    "/((?!api/|_next/static|_next/image|manifest.webmanifest|sw.js|icon.svg|favicon.ico|icons/|avatars/).*)",
+    "/((?!api/|_next/static|_next/image|manifest.webmanifest|sw.js|offline.html|icon.svg|favicon.ico|icons/|avatars/).*)",
   ],
 };

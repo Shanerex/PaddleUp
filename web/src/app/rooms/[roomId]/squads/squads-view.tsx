@@ -6,10 +6,12 @@ import { getAuction, getPlayerSeason, type AuctionState, type Member, type Playe
 import { squadView } from "../../../../auction/squads";
 import { useLive } from "../../../../auction/useLive";
 import { HOME } from "../../../../auth/redirect";
+import { useSavedAt } from "../../../../pwa/saved";
 import { useScoringRead } from "../../../../rooms/use-scoring-read";
 import { AppShell, shell } from "../../../../ui/AppShell";
 import { Button, ButtonLink } from "../../../../ui/Button";
 import { Icon } from "../../../../ui/Icon";
+import { OfflineBanner } from "../offline-banner";
 import { RoomFrame } from "../room-frame";
 import r from "../room.module.css";
 import { frameOf, usePoolData } from "../use-pool-data";
@@ -55,6 +57,8 @@ export function SquadsView({ roomId, initialFranchise = null }: { roomId: string
   const { live, snapshot } = useLive(roomId);
   // A lost or stale connection falls back to fetching the state until the feed is back.
   const offline = snapshot.connection === "reconnecting";
+  // The offline banner already says it all when the page is drawn from the saved copy.
+  const savedAt = useSavedAt();
   const fetched = useFallbackState(roomId, offline);
   const state = fetched && (!snapshot.state || fetched.lastSeq >= snapshot.state.lastSeq) ? fetched : snapshot.state;
   const [picked, setPicked] = useState<string | null>(initialFranchise);
@@ -136,7 +140,8 @@ export function SquadsView({ roomId, initialFranchise = null }: { roomId: string
       active="squads"
       banners={
         <>
-          {offline && (
+          <OfflineBanner what="squads" />
+          {offline && savedAt === null && (
             <div className={r.banner} role="status" style={{ background: "var(--warn-tint)" }} data-testid="squads-offline">
               <Icon name="sync_problem" style={{ color: "var(--warn-ink)" }} />
               <span className={r.bannerText}>

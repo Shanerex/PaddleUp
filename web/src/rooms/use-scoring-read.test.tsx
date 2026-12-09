@@ -38,6 +38,16 @@ describe("useScoringRead", () => {
     await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
   });
 
+  it("refetches when the connection comes back, so a page drawn from the saved copy goes live", async () => {
+    const read = vi.fn().mockResolvedValueOnce({ n: 1 }).mockResolvedValue({ n: 2 });
+    const { result } = renderHook(() => useScoringRead("a", read));
+    await waitFor(() => expect(result.current.data).toEqual({ n: 1 }));
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    await waitFor(() => expect(result.current.data).toEqual({ n: 2 }));
+  });
+
   it("does not refetch when the tab is hidden", async () => {
     const read = vi.fn().mockResolvedValue({ n: 1 });
     const { result } = renderHook(() => useScoringRead("a", read));

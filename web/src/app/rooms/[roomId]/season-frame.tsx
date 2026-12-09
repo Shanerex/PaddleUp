@@ -9,6 +9,7 @@ import { AppShell, shell } from "../../../ui/AppShell";
 import { Button, ButtonLink } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import s from "./leaderboard.module.css";
+import { OfflineBanner } from "./offline-banner";
 import { RoomFrame, type RoomNav } from "./room-frame";
 import r from "./room.module.css";
 import { frameOf, usePoolData } from "./use-pool-data";
@@ -154,7 +155,10 @@ export function SeasonFrame<T>({
       pre={f.pre}
       active={active}
       banners={
-        stale ? (
+        <>
+          {/* "the standings" reads "standings" in the banner, as the mock words it. */}
+          <OfflineBanner what={what.replace(/^the /, "")} />
+          {stale ? (
           <div className={r.banner} role="alert" style={{ background: "var(--bad-tint)" }} data-testid="season-load-error">
             <Icon name="error" style={{ color: "var(--bad)" }} />
             <span className={r.bannerText}>
@@ -164,7 +168,8 @@ export function SeasonFrame<T>({
               Retry
             </Button>
           </div>
-        ) : undefined
+          ) : null}
+        </>
       }
     >
       <div className={s.page}>{body}</div>

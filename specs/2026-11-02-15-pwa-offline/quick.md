@@ -18,8 +18,8 @@ or auth is cached. Design refs: App Screens Room `offline` (standings + banner),
 - AC-5: Installability intact: manifest unchanged, a new sw version takes over and drops old caches; `make test` and `make lint` green.
 
 ## Tasks
-- [ ] T-1 (AC-1, AC-2): sw.js: versioned cache, network-first fetch handler with an allow-list (standings and squads pages, their `/api` GETs, Next static assets); unit tests for the routing rules.
-- [ ] T-2 (AC-3): offline fallback page precached; navigation that fails with no cache entry serves it.
-- [ ] T-3 (AC-1): saved-at time stored with each cached response; standings and squads show the `offline` banner from the mock when served from cache.
-- [ ] T-4 (AC-4, AC-5): sign-out posts a clear message to the sw (and deletes caches); activate drops old cache versions.
-- [ ] T-5 (AC-1..AC-5): Playwright e2e with context.setOffline: standings and squads offline (reload and new tab), uncached page fallback, auction reconnecting, sign-out clears; 390 and 1440 beside the mock.
+- [x] T-1 (AC-1, AC-2): sw.js: versioned cache, network-first fetch handler with an allow-list (standings and squads pages, their `/api` GETs, Next static assets); unit tests for the routing rules.
+- [x] T-2 (AC-3): offline fallback page precached; navigation that fails with no cache entry serves it.
+- [x] T-3 (AC-1): saved-at time stored with each cached response; standings and squads show the `offline` banner from the mock when served from cache.
+- [x] T-4 (AC-4, AC-5): sign-out posts a clear message to the sw (and deletes caches); activate drops old cache versions.
+- [x] T-5 (AC-1..AC-5): Playwright e2e with context.setOffline: standings and squads offline (reload and new tab), uncached page fallback, auction reconnecting, sign-out clears; 390 and 1440 beside the mock.
