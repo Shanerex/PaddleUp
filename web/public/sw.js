@@ -136,6 +136,14 @@ async function offlinePage() {
   );
 }
 
+/** A page navigation the server answered with a redirect: the middleware sending an ended session to sign-in. */
+function sentAway(response) {
+  return response.type === "opaqueredirect" || response.redirected || (response.status >= 300 && response.status < 400);
+}
+
+/** The backend is restarting or cold: a gateway or server error is no answer for a page or a read. */
+const UNAVAILABLE = [500, 502, 503, 504];
+
 async function fromNetworkFirst(event, kind) {
   const request = event.request;
   const cacheName = kind === "asset" || kind === "font" ? ASSET_CACHE : DATA_CACHE;
@@ -150,6 +158,18 @@ async function fromNetworkFirst(event, kind) {
     if (hit) return hit;
     if (request.mode === "navigate") return offlinePage();
     throw error;
+  }
+  // The session ended: the page was sent to sign-in. What was saved for that user goes.
+  if (kind === "page" && sentAway(response)) {
+    event.waitUntil(clearSaved());
+    return response;
+  }
+  // Online but the backend is down (a restart, a cold start): the saved copy, when there is one.
+  if ((kind === "page" || kind === "api") && UNAVAILABLE.includes(response.status)) {
+    const cache = await caches.open(DATA_CACHE);
+    const hit =
+      (await cache.match(request)) ?? (kind === "page" ? await cache.match(request, { ignoreSearch: true }) : undefined);
+    return hit ?? response;
   }
   // The answer goes back at once; the save finishes in the background, kept alive by the event.
   if (storable(response)) event.waitUntil(store(cacheName, request, response.clone(), started));

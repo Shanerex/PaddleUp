@@ -1,6 +1,6 @@
 import { pageClock } from "../auction/clock";
 import type { components } from "./generated";
-import { clearSavedData, noteRead, SAVED_HEADER } from "../pwa/saved";
+import { clearSavedData, currentLoad, noteRead, SAVED_HEADER } from "../pwa/saved";
 
 export type Profile = components["schemas"]["ProfileDto"];
 export type ProfileUpdate = components["schemas"]["UpdateProfileRequest"];
@@ -115,7 +115,12 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path: string, init: RequestInit = {}): Promise<Response> {
+/**
+ * `live`: the answer must be the server's own. One the service worker served from what this device
+ * saved is refused (a 503), so a live feed never installs a stale state or feeds a stale clock.
+ */
+async function request(path: string, init: RequestInit = {}, opts: { live?: boolean } = {}): Promise<Response> {
+  const load = currentLoad();
   // A FormData body sets its own multipart Content-Type (with the boundary).
   const headers = init.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : undefined;
   const sentAt = performance.now();
@@ -123,10 +128,12 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   // The Date header is the server's clock to the second: enough for a preview, never for a bid.
   // A copy the service worker saved has the Date of the day it was fetched and no round trip: it
   // says nothing about the server's clock now.
-  const date = response.headers?.get?.(SAVED_HEADER) ? NaN : Date.parse(response.headers?.get?.("Date") ?? "");
+  const saved = !!response.headers?.get?.(SAVED_HEADER);
+  if (opts.live && saved) throw new ApiError(503, null);
+  const date = saved ? NaN : Date.parse(response.headers?.get?.("Date") ?? "");
   if (Number.isFinite(date)) pageClock.observe(date + 500, sentAt, performance.now());
   // A read the service worker answered from what this device saved says so in a header.
-  if (!init.method || init.method === "GET") noteRead(response.headers, path);
+  if (!init.method || init.method === "GET") noteRead(response.headers, path, load);
   if (!response.ok) {
     const retry = Number(response.headers?.get?.("Retry-After"));
     throw new ApiError(
@@ -330,8 +337,13 @@ export async function importDataset(packId: string, file: File): Promise<ImportR
 }
 
 /** The auction's full state; rejects with a 404 `no_auction` until one is scheduled. */
-export async function getAuction(id: string): Promise<AuctionState> {
-  return (await request(`${room(id)}/auction`)).json();
+export async function getAuction(id: string, mode?: "live"): Promise<AuctionState> {
+  return (await request(auctionPath(id), {}, { live: mode === "live" })).json();
+}
+
+/** The read key (and url) of a room's auction state. */
+export function auctionPath(id: string): string {
+  return `${room(id)}/auction`;
 }
 
 /**

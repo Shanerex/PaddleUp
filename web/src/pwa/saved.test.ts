@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearSavedData, noteRead, resetSaved, savedTimeText, SAVED_HEADER, useSavedPage } from "./saved";
+import { clearSavedData, currentLoad, noteRead, resetSaved, savedTimeText, SAVED_HEADER, useSavedPage } from "./saved";
 
 afterEach(() => {
   resetSaved();
@@ -84,6 +84,35 @@ describe("a page that keeps its own saved copy", () => {
     renderHook(() => useSavedPage());
     expect(postMessage).toHaveBeenCalledWith({ type: "pu-save-page", url: "/rooms/r1/squads" });
     entry.mockRestore();
+  });
+
+  it("asks the worker even for a page the browser loaded itself when no worker controls the tab", async () => {
+    const { renderHook } = await import("@testing-library/react");
+    const postMessage = vi.fn();
+    const ready = Promise.resolve({ active: { postMessage } });
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { controller: null, ready } });
+    window.history.pushState({}, "", "/rooms/r1/standings");
+    const entry = vi.spyOn(performance, "getEntriesByType");
+    entry.mockReturnValue([{ name: window.location.href } as PerformanceEntry]);
+    renderHook(() => useSavedPage());
+    await ready;
+    await Promise.resolve();
+    expect(postMessage).toHaveBeenCalledWith({ type: "pu-save-page", url: "/rooms/r1/standings" });
+    entry.mockRestore();
+  });
+
+  it("ignores a late answer to a read the previous page started", async () => {
+    const { renderHook, act } = await import("@testing-library/react");
+    const { useSavedAt } = await import("./saved");
+    const seen = renderHook(() => useSavedAt());
+    const first = renderHook(() => useSavedPage());
+    const startedByFirst = currentLoad();
+    first.unmount();
+    renderHook(() => useSavedPage()); // the next page
+    act(() => noteRead(new Headers({ [SAVED_HEADER]: "2000" }), "/late", startedByFirst));
+    expect(seen.result.current).toBeNull();
+    act(() => noteRead(new Headers({ [SAVED_HEADER]: "3000" }), "/now", currentLoad()));
+    expect(seen.result.current).toBe(3000);
   });
 
   it("does nothing when told it is not a page to save", async () => {

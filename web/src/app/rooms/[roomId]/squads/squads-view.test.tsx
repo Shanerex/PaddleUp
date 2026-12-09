@@ -455,6 +455,42 @@ describe("SquadsView from the saved copy", () => {
   });
 });
 
+describe("SquadsView during a short drop", () => {
+  it("keeps the reconnecting note, not the saved banner, while the live snapshot is on screen", async () => {
+    setup();
+    render(<SquadsView roomId="room-1" />);
+    await screen.findAllByTestId("squad-player");
+    // The poll is answered from the saved copy, which is older than what the live feed holds.
+    vi.mocked(getAuction).mockImplementation(async () => {
+      noteRead(new Headers({ [SAVED_HEADER]: "2000" }), "/api/rooms/room-1/auction");
+      return auction({ lastSeq: 1 });
+    });
+    vi.mocked(getTicket).mockRejectedValue(new Error("down"));
+    await act(async () => sockets[0].handlers.onClose());
+
+    expect(await screen.findByTestId("squads-offline")).toBeTruthy();
+    await waitFor(() => expect(vi.mocked(getAuction).mock.calls.length).toBeGreaterThan(1));
+    expect(screen.queryByTestId("offline-banner")).toBeNull();
+    expect(screen.getByTestId("squads-offline")).toBeTruthy();
+  });
+
+  it("shows the saved banner when the saved copy is what is on screen", async () => {
+    vi.mocked(getAuction).mockReset();
+    setup(auction({ lastSeq: 1 }));
+    render(<SquadsView roomId="room-1" />);
+    await screen.findAllByTestId("squad-player");
+    vi.mocked(getAuction).mockImplementation(async () => {
+      noteRead(new Headers({ [SAVED_HEADER]: "2000" }), "/api/rooms/room-1/auction");
+      return auction({ lastSeq: 5 });
+    });
+    vi.mocked(getTicket).mockRejectedValue(new Error("down"));
+    await act(async () => sockets[0].handlers.onClose());
+
+    expect(await screen.findByTestId("offline-banner")).toBeTruthy();
+    expect(screen.queryByTestId("squads-offline")).toBeNull();
+  });
+});
+
 describe("SquadsView season points", () => {
   it("adds the SEASON PTS tile and each player's PTS, which add up, and links the row to the player's matches", async () => {
     setup();

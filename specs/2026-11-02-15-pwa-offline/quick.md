@@ -8,7 +8,7 @@ FR-111: the service worker (`web/public/sw.js`, today install-only) caches the s
 pages and the `/api` GET reads they use, so a member who opened them online can reopen them offline.
 Offline they show the Room `offline` banner (cloud_off, "You're offline.", saved-at time in local
 time). The auction keeps needing a connection and keeps its reconnecting state; nothing auction, POST
-or auth is cached. Design refs: App Screens Room `offline` (standings + banner), `squad`, `lobbyOffline`.
+or auth is cached. Design refs: App Screens Room `offline` (standings + banner), `squad`, `lobbyOffline`, Home `offlinePage` (11a).
 
 ## Acceptance criteria
 - AC-1: Online, visiting standings or squads stores the page and its `/api` GET responses; offline, reopening the same URL (reload or new tab) renders it from cache with the offline banner and the saved-at time.

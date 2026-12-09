@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 
 /** Set by the service worker on an answer it served from its cache: when it was saved (epoch ms). */
 export const SAVED_HEADER = "x-pu-saved-at";
@@ -11,6 +11,9 @@ export const SAVE_PAGE_MESSAGE = "pu-save-page";
 const DATA_PREFIX = "pu-data-";
 
 let savedAt: number | null = null;
+// Which page load the reads belong to: bumped when a saveable page mounts and when it goes, so an
+// answer to a read the previous page started cannot light the next page's banner.
+let load = 0;
 // The latest answer of each read this load made: when it was saved, or null when it came live.
 const reads = new Map<string, number | null>();
 const subscribers = new Set<() => void>();
@@ -25,20 +28,28 @@ function publish() {
 
 /** Nothing saved on screen: the start of a load. */
 function reset() {
+  load++;
   reads.clear();
   publish();
 }
 
 /**
- * Called with the headers of every GET answer and the read it answers. The page is in its offline
+ * Called with the headers of every GET answer and the read it answers (`from` is the load it
+ * started in; an answer from an earlier load is ignored). The page is in its offline
  * state while any read of this load shows a saved copy, with the oldest save it drew on: a live
  * answer for one read does not end it while another is still from the copy. Reading the same url
  * again replaces its earlier answer, so when every read goes live again the state ends.
  */
-export function noteRead(headers: Pick<Headers, "get"> | undefined, key: string = ""): void {
+export function noteRead(headers: Pick<Headers, "get"> | undefined, key: string = "", from: number = load): void {
+  if (from !== load) return; // a late answer for an earlier page
   const saved = Number(headers?.get?.(SAVED_HEADER));
   reads.set(key, Number.isFinite(saved) && saved > 0 ? saved : null);
   publish();
+}
+
+/** The page load a read starts in; hand it back to `noteRead` when the read ends. */
+export function currentLoad(): number {
+  return load;
 }
 
 /** True when the browser loaded this url itself (a reload, a new tab): the worker saw that request. */
@@ -69,12 +80,18 @@ function tellWorker(message: { type: string; url?: string }): void {
  * document, so the worker has not seen it), and hands nothing on to the next page when it goes.
  */
 export function useSavedPage(on: boolean = true): void {
-  useEffect(() => {
+  // A layout effect: it runs before any read of this page starts (those start in passive effects).
+  useLayoutEffect(() => {
     if (!on) return;
     reset();
-    // Only a page reached by a link needs asking; one the browser loaded was saved by the worker itself.
-    if (!loadedByBrowser()) tellWorker({ type: SAVE_PAGE_MESSAGE, url: window.location.pathname + window.location.search });
     return () => reset();
+  }, [on]);
+  useEffect(() => {
+    if (!on) return;
+    // A page the browser loaded under a controlling worker was saved by that worker itself. With no
+    // controller (a first visit, a Shift+Reload) nothing saw the request, so the worker is asked.
+    const seen = typeof navigator !== "undefined" && !!navigator.serviceWorker?.controller && loadedByBrowser();
+    if (!seen) tellWorker({ type: SAVE_PAGE_MESSAGE, url: window.location.pathname + window.location.search });
   }, [on]);
 }
 

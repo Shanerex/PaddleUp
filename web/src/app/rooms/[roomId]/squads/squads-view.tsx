@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getAuction, getPlayerSeason, type AuctionState, type Member, type PlayerSeason } from "../../../../api/client";
+import { auctionPath, getAuction, getPlayerSeason, type AuctionState, type Member, type PlayerSeason } from "../../../../api/client";
 import { squadView } from "../../../../auction/squads";
 import { useLive } from "../../../../auction/useLive";
 import { HOME } from "../../../../auth/redirect";
-import { useSavedAt, useSavedPage } from "../../../../pwa/saved";
+import { noteRead, useSavedAt, useSavedPage } from "../../../../pwa/saved";
 import { useScoringRead } from "../../../../rooms/use-scoring-read";
 import { AppShell, shell } from "../../../../ui/AppShell";
 import { Button, ButtonLink } from "../../../../ui/Button";
@@ -61,7 +61,13 @@ export function SquadsView({ roomId, initialFranchise = null }: { roomId: string
   // The offline banner already says it all when the page is drawn from the saved copy.
   const savedAt = useSavedAt();
   const fetched = useFallbackState(roomId, offline);
-  const state = fetched && (!snapshot.state || fetched.lastSeq >= snapshot.state.lastSeq) ? fetched : snapshot.state;
+  const showsFetched = !!fetched && (!snapshot.state || fetched.lastSeq >= snapshot.state.lastSeq);
+  const state = showsFetched ? fetched : snapshot.state;
+  // The poll's answer may be the saved copy. It counts as saved only while it is what is on screen:
+  // when the live snapshot is newer, the auction read is live again.
+  useEffect(() => {
+    if (offline && fetched && !showsFetched) noteRead(undefined, auctionPath(roomId));
+  }, [offline, fetched, showsFetched, roomId]);
   const [picked, setPicked] = useState<string | null>(initialFranchise);
   // Season points follow the server on focus, like the standings they add up to.
   const season = useScoringRead<PlayerSeason[]>(`${roomId}:players`, () => getPlayerSeason(roomId));

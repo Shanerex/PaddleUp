@@ -218,6 +218,56 @@ describe("service worker routing", () => {
     expect(sw.stores.size).toBe(0);
   });
 
+  it.each([
+    ["an opaque redirect (status 0)", () => Object.defineProperty(new Response(null), "type", { value: "opaqueredirect" })],
+    ["a followed redirect", () => Object.defineProperty(new Response("<html>sign in</html>"), "redirected", { value: true })],
+    ["a 302", () => new Response(null, { status: 302, headers: { Location: "/sign-in" } })],
+  ])("clears what was saved when a saved page's navigation is sent to sign-in: %s", async (_name, make) => {
+    const html = () => new Response("<html>page</html>", { status: 200, headers: { "Content-Type": "text/html" } });
+    await keepOfflinePage(sw);
+    sw.net.mockResolvedValueOnce(html());
+    await sw.fetchEvent("/rooms/r1/standings", { mode: "navigate" });
+    await sw.flush();
+    sw.net.mockResolvedValueOnce(json({ a: 1 }));
+    await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS);
+    await sw.flush();
+    expect(sw.stores.has("pu-data-v1")).toBe(true);
+
+    sw.net.mockResolvedValueOnce(make());
+    await sw.fetchEvent("/rooms/r1/standings", { mode: "navigate" });
+    await sw.flush();
+
+    expect(sw.stores.has("pu-data-v1")).toBe(false);
+    expect(sw.stores.has("pu-static-v1")).toBe(true); // the offline page holds no user data
+  });
+
+  it.each([500, 502, 503, 504])("serves the saved copy of a page and of a read when the backend answers %i", async (status) => {
+    await keepOfflinePage(sw);
+    sw.net.mockResolvedValueOnce(new Response("<html>page</html>", { status: 200 })).mockResolvedValueOnce(json({ rows: 1 }));
+    await sw.fetchEvent("/rooms/r1/standings", { mode: "navigate" });
+    await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS);
+    await sw.flush();
+
+    sw.net.mockImplementation(async () => new Response("bad gateway", { status }));
+    const page = (await sw.fetchEvent("/rooms/r1/standings", { mode: "navigate" })) as Response;
+    const api = (await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS)) as Response;
+    expect(await page.text()).toBe("<html>page</html>");
+    expect(await api.json()).toEqual({ rows: 1 });
+    expect(api.headers.get("x-pu-saved-at")).toBeTruthy();
+    // The 5xx did not overwrite or delete the saved copy.
+    await sw.flush();
+    expect(saved(sw)).toBe(3);
+  });
+
+  it("passes a 5xx through when nothing is saved, and never serves a copy for the auction screen", async () => {
+    sw.net.mockImplementation(async () => new Response("down", { status: 503 }));
+    const page = (await sw.fetchEvent("/rooms/r1/standings", { mode: "navigate" })) as Response;
+    const api = (await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS)) as Response;
+    expect(page.status).toBe(503);
+    expect(api.status).toBe(503);
+    expect(saved(sw)).toBe(0);
+  });
+
   it("serves the offline page for a navigation that fails with nothing saved, for any other page", async () => {
     sw.net.mockResolvedValueOnce(new Response("<html>offline page</html>"));
     await sw.dispatch("install");

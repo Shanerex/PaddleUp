@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const order: string[] = [];
 vi.mock("../pwa/saved", () => ({
   SAVED_HEADER: "x-pu-saved-at",
+  currentLoad: () => 0,
   noteRead: vi.fn(() => order.push("noteRead")),
   clearSavedData: vi.fn(async () => void order.push("clear")),
 }));
