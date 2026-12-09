@@ -35,11 +35,11 @@ import org.springframework.util.LinkedMultiValueMap;
 /**
  * NFR-12, the P0 exit check: one scripted season cycle on the stub football pack, over the public
  * REST API and the auction runner (only the match fixture and the repeat recomputes call the
- * services directly), with zero core changes. A Commissioner creates the room from the
- * pack's preset, managers join by invite code, an app admin imports the season pool, the auction
- * runs to its end (sold lots, unsold lots, a refused bid, the summary and the audit log), the
- * Commissioner enters a manual stat sheet, and the standings, the match view and the point
- * breakdown show totals worked out from the pack's own default rule set.
+ * services directly), with zero core changes. A Commissioner creates the room from the pack's
+ * preset, managers join by invite code, an app admin imports the season pool, the auction runs to
+ * its end (sold lots, unsold lots, a refused bid, the summary and the audit log), the Commissioner
+ * enters a manual stat sheet, and the standings, the match view and the point breakdown show totals
+ * worked out from the pack's own default rule set.
  *
  * <p>Every role, tag, stat, rule and currency id used below is read from the loaded pack, so the
  * test names no sport itself.
