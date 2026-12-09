@@ -70,7 +70,8 @@
           {"tag": "uncapped", "prices": [400, 400]}
         ],
         "rtmFromSeason": 2,
-        "rtmCounterRaise": true
+        "rtmCounterRaise": true,
+        "defaultMode": "fresh"
       }
     },
     {
@@ -101,7 +102,8 @@
           {"tag": "uncapped", "prices": [400, 400]}
         ],
         "rtmFromSeason": 2,
-        "rtmCounterRaise": true
+        "rtmCounterRaise": true,
+        "defaultMode": "fresh"
       }
     }
   ],

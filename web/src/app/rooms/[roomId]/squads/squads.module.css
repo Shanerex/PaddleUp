@@ -577,3 +577,18 @@
   font-size: 12px;
   color: var(--ink-3);
 }
+
+/* 17 retention-rtm: the RTM cards chip (Room `squadLive`, AuctionSquad). */
+.rtmChip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--team-tint);
+  color: var(--team-ink);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}

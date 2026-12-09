@@ -84,7 +84,7 @@ function room(state: RoomState, overrides: Record<string, unknown> = {}): Room {
     configVersion: 1,
     franchiseCount: 2,
     myFranchiseId: null,
-    advanceTo: state === "setup" ? ["retention", "auction_scheduled"] : state === "retention" ? ["auction_scheduled"] : [],
+    advanceTo: state === "setup" || state === "retention" ? ["auction_scheduled"] : [],
     createdAt: "2031-01-01T00:00:00Z",
     packLabels: {
       packId: "p",
@@ -279,19 +279,28 @@ describe("RoomView as a manager (Room `setupManager`)", () => {
 });
 
 describe("RoomView as the Commissioner (Room `setup`, `setupReady`, `setupAdmin`)", () => {
-  it("counts managers against the minimum and offers the next states after a confirmation", async () => {
-    vi.mocked(advanceRoom).mockResolvedValue({ from: "setup", to: "retention", occurredAt: "2031-01-02T00:00:00Z" });
-    const user = userEvent.setup();
+  it("counts managers against the minimum and offers Schedule auction and Previous squads, not Open retention", async () => {
     render(<RoomView roomId="room-1" />);
 
     expect(await screen.findByText("That's enough to start. Room for 8 more.")).toBeTruthy();
-    vi.mocked(getRoom).mockResolvedValue(room("retention"));
-    await user.click(screen.getByRole("button", { name: "Open retention" }));
-    const sheet = within(screen.getByRole("dialog", { name: "Open retention?" }));
-    await user.click(sheet.getByRole("button", { name: "Open retention" }));
+    expect(screen.queryByRole("button", { name: "Open retention" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Schedule auction" })).toBeTruthy();
+    // The hero button and the Commissioner's rail item both lead to the page.
+    const links = screen.getAllByRole("link", { name: "Previous squads" });
+    expect(links.length).toBeGreaterThanOrEqual(2);
+    for (const l of links) expect(l.getAttribute("href")).toBe("/rooms/room-1/previous-squads");
+    expect(advanceRoom).not.toHaveBeenCalled();
+  });
 
-    await waitFor(() => expect(advanceRoom).toHaveBeenCalledWith("room-1", "retention"));
-    await waitFor(() => expect(screen.getByTestId("room-state").textContent).toBe("RETENTION"));
+  it("offers the Previous squads link in a legacy retention room too, where edits are still allowed", async () => {
+    vi.mocked(getRoom).mockResolvedValue(room("retention"));
+    render(<RoomView roomId="room-1" />);
+
+    await screen.findByRole("button", { name: "Schedule auction" });
+    // The hero button and the Commissioner's rail item, as in setup.
+    const links = screen.getAllByRole("link", { name: "Previous squads" });
+    expect(links.length).toBeGreaterThanOrEqual(2);
+    for (const l of links) expect(l.getAttribute("href")).toBe("/rooms/room-1/previous-squads");
   });
 
   it("opens the schedule sheet, not the room advance, and lands in the lobby once the server accepts", async () => {
@@ -308,7 +317,7 @@ describe("RoomView as the Commissioner (Room `setup`, `setupReady`, `setupAdmin`
     await user.click(sheet.getByRole("button", { name: "Schedule auction" }));
 
     // One instant, built from the local fields; the room is moved by the engine, not by an advance.
-    await waitFor(() => expect(scheduleAuction).toHaveBeenCalledWith("room-1", new Date(2031, 1, 3, 20, 15).toISOString()));
+    await waitFor(() => expect(scheduleAuction).toHaveBeenCalledWith("room-1", new Date(2031, 1, 3, 20, 15).toISOString(), { mode: "fresh" }));
     expect(advanceRoom).not.toHaveBeenCalled();
     await waitFor(() => expect(push).toHaveBeenCalledWith("/rooms/room-1/auction"));
   });
@@ -353,7 +362,7 @@ describe("RoomView as the Commissioner (Room `setup`, `setupReady`, `setupAdmin`
     render(<RoomView roomId="room-1" />);
 
     expect(await screen.findByText("2 more to go. Share the invite code.")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Open retention" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Open retention" })).toBeNull();
     expect((screen.getByRole("button", { name: "Schedule auction" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("Needs 3 managers to move on. Only franchises count.")).toBeTruthy();
   });

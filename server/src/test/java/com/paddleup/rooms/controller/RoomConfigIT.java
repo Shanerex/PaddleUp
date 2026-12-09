@@ -84,6 +84,34 @@ class RoomConfigIT extends AbstractRoomsIT {
     assertThat(configVersion(commissioner, roomId)).isEqualTo(1);
   }
 
+  /** AC-9: unset RTM timers read 30, 20 and 30; a save changes only the one that was edited. */
+  @Test
+  void rtmTimersDefaultTo30And20And30AndEachSavesAloneWithinFiveToOneTwenty() {
+    Person commissioner = person();
+    String roomId = createRoom(commissioner);
+    jdbc.update(
+        "UPDATE rooms SET config = config - 'rtmInvokeSeconds' - 'rtmRaiseSeconds'"
+            + " - 'rtmMatchSeconds' WHERE id = ?",
+        UUID.fromString(roomId));
+
+    ObjectNode stored = config(commissioner, roomId);
+    assertThat(stored.get("rtmInvokeSeconds").asInt()).isEqualTo(30);
+    assertThat(stored.get("rtmRaiseSeconds").asInt()).isEqualTo(20);
+    assertThat(stored.get("rtmMatchSeconds").asInt()).isEqualTo(30);
+
+    stored.put("rtmRaiseSeconds", 45);
+    assertThat(save(commissioner, roomId, 1, stored).getStatusCode()).isEqualTo(HttpStatus.OK);
+    JsonNode read = body(get(commissioner, "/api/rooms/" + roomId)).get("config");
+    assertThat(read.get("rtmInvokeSeconds").asInt()).isEqualTo(30);
+    assertThat(read.get("rtmRaiseSeconds").asInt()).isEqualTo(45);
+    assertThat(read.get("rtmMatchSeconds").asInt()).isEqualTo(30);
+
+    ObjectNode bad = config(commissioner, roomId);
+    bad.put("rtmInvokeSeconds", 4).put("rtmRaiseSeconds", 121).put("rtmMatchSeconds", 0);
+    assertThat(violationFields(save(commissioner, roomId, 2, bad)))
+        .containsExactlyInAnyOrder("rtmInvokeSeconds", "rtmRaiseSeconds", "rtmMatchSeconds");
+  }
+
   @Test
   void aValidSavePersistsBumpsTheVersionAndIsLogged() {
     Person commissioner = person();

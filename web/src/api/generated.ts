@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/auction/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["retention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{roomId}/auction/ready": {
         parameters: {
             query?: never;
@@ -77,6 +93,22 @@ export interface paths {
         };
         get?: never;
         put: operations["picks"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{id}/previous-squads/{franchiseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["save_1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -222,6 +254,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ticket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/auction/rtm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rtm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -772,6 +820,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{id}/previous-squads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{id}/pool": {
         parameters: {
             query?: never;
@@ -1042,6 +1106,10 @@ export interface components {
         ScheduleRequest: {
             /** Format: date-time */
             startsAt: string;
+            /** @enum {string} */
+            mode?: "fresh" | "continue";
+            /** Format: date-time */
+            retentionCloseAt?: string;
         };
         AuctionConfigDto: {
             /** Format: int32 */
@@ -1107,6 +1175,10 @@ export interface components {
             resumeLobbySeconds: number;
             /** Format: int32 */
             lotsClosed: number;
+            retentionMode?: string;
+            retention?: components["schemas"]["RetentionDto"];
+            rtm?: components["schemas"]["RtmDto"];
+            cards?: components["schemas"]["CardsDto"][];
         };
         BidLockDto: {
             reason: string;
@@ -1116,6 +1188,12 @@ export interface components {
             cap?: number;
             /** Format: int64 */
             above?: number;
+        };
+        CardsDto: {
+            /** Format: uuid */
+            franchiseId: string;
+            /** Format: int32 */
+            cards: number;
         };
         LastResultDto: {
             /** Format: int32 */
@@ -1168,6 +1246,68 @@ export interface components {
             id: string;
             value: string;
         };
+        RetentionDto: {
+            mode: string;
+            status: string;
+            /** Format: date-time */
+            closeAt?: string;
+            costMode?: string;
+            players: components["schemas"]["RetentionPlayer"][];
+            mine?: components["schemas"]["RetentionSummary"];
+            franchises?: components["schemas"]["RetentionSummary"][];
+            poolShort?: string;
+        };
+        RetentionPlayer: {
+            /** Format: uuid */
+            playerId: string;
+            /** Format: uuid */
+            franchiseId: string;
+            name: string;
+            country: string;
+            role: string;
+            tags: string[];
+            /** Format: int64 */
+            cost?: number;
+        };
+        RetentionSummary: {
+            /** Format: uuid */
+            franchiseId: string;
+            hasPrevious: boolean;
+            /** Format: int32 */
+            maxRetentions: number;
+            /** Format: int32 */
+            used: number;
+            tags: components["schemas"]["RetentionTagUse"][];
+            /** Format: int64 */
+            cost: number;
+            /** Format: int64 */
+            purseAfter: number;
+            /** Format: int32 */
+            cards: number;
+            picks: string[];
+        };
+        RetentionTagUse: {
+            tag: string;
+            /** Format: int32 */
+            used: number;
+            /** Format: int32 */
+            limit: number;
+        };
+        RtmDto: {
+            step: string;
+            /** Format: uuid */
+            rtmFranchiseId: string;
+            /** Format: uuid */
+            winnerFranchiseId: string;
+            /** Format: int64 */
+            offered: number;
+            /** Format: int64 */
+            standing: number;
+            /** Format: int64 */
+            nextRaise: number;
+            /** Format: int32 */
+            stepSeconds: number;
+        };
         SquadEntryDto: {
             /** Format: int32 */
             lot?: number;
@@ -1175,6 +1315,7 @@ export interface components {
             playerId?: string;
             /** Format: int64 */
             price?: number;
+            retained?: boolean;
         };
         StandingDto: {
             /** Format: uuid */
@@ -1189,17 +1330,10 @@ export interface components {
             /** Format: int64 */
             step?: number;
         };
-        ReadyRequest: {
-            ready: boolean;
-        };
-        PresenceDto: {
-            connected: string[];
-            ready: string[];
-        };
-        PicksRequest: {
+        RetentionRequest: {
             /** Format: uuid */
             intentId: string;
-            lots: number[];
+            players: string[];
         };
         IntentResultDto: {
             outcome: string;
@@ -1214,6 +1348,49 @@ export interface components {
             deadline?: string;
             /** Format: date-time */
             serverNow: string;
+        };
+        ReadyRequest: {
+            ready: boolean;
+        };
+        PresenceDto: {
+            connected: string[];
+            ready: string[];
+        };
+        PicksRequest: {
+            /** Format: uuid */
+            intentId: string;
+            lots: number[];
+        };
+        PreviousSquadMember: {
+            /** Format: uuid */
+            playerId: string;
+            /** Format: int64 */
+            customCost?: number;
+        };
+        PreviousSquadRequest: {
+            players: components["schemas"]["PreviousSquadMember"][];
+        };
+        FranchiseSquad: {
+            /** Format: uuid */
+            franchiseId: string;
+            players: components["schemas"]["PreviousPlayer"][];
+        };
+        PreviousPlayer: {
+            /** Format: uuid */
+            playerId: string;
+            name: string;
+            country: string;
+            role: string;
+            tags: string[];
+            /** Format: int64 */
+            basePrice: number;
+            /** Format: int64 */
+            customCost?: number;
+        };
+        PreviousSquadsDto: {
+            costMode: string;
+            editable: boolean;
+            franchises: components["schemas"]["FranchiseSquad"][];
         };
         PoolSetsRequest: {
             /** Format: int32 */
@@ -1305,6 +1482,8 @@ export interface components {
             /** Format: int32 */
             rtmFromSeason?: number;
             rtmCounterRaise?: boolean;
+            defaultMode?: string;
+            costMode?: string;
         };
         RoomConfigDto: {
             name: string;
@@ -1346,6 +1525,21 @@ export interface components {
              * @description Seconds between one lot closing and the next opening; absent reads as 5, allowed 0 to 30
              */
             gapSeconds?: number;
+            /**
+             * Format: int32
+             * @description Seconds the previous franchise has to invoke or pass its right to match; absent reads as 30, allowed 5 to 120
+             */
+            rtmInvokeSeconds?: number;
+            /**
+             * Format: int32
+             * @description Seconds the winner has to raise or hold after an invoke; absent reads as 20, allowed 5 to 120
+             */
+            rtmRaiseSeconds?: number;
+            /**
+             * Format: int32
+             * @description Seconds the previous franchise has to match or decline; absent reads as 30, allowed 5 to 120
+             */
+            rtmMatchSeconds?: number;
         };
         SaveConfigRequest: {
             /** Format: int32 */
@@ -1526,6 +1720,16 @@ export interface components {
             ticket?: string;
             /** Format: date-time */
             expiresAt?: string;
+        };
+        RtmRequest: {
+            /** Format: uuid */
+            intentId: string;
+            /** Format: int32 */
+            lot: number;
+            /** @enum {string} */
+            action: "invoke" | "pass" | "raise" | "hold" | "match" | "decline";
+            /** Format: int64 */
+            amount?: number;
         };
         PassRequest: {
             /** Format: uuid */
@@ -2106,6 +2310,32 @@ export interface operations {
             };
         };
     };
+    retention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetentionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IntentResultDto"];
+                };
+            };
+        };
+    };
     ready: {
         parameters: {
             query?: never;
@@ -2154,6 +2384,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["IntentResultDto"];
+                };
+            };
+        };
+    };
+    save_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                franchiseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviousSquadRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PreviousSquadsDto"];
                 };
             };
         };
@@ -2430,6 +2687,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TicketDto"];
+                };
+            };
+        };
+    };
+    rtm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RtmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IntentResultDto"];
                 };
             };
         };
@@ -3403,6 +3686,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RoomDto"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PreviousSquadsDto"];
                 };
             };
         };

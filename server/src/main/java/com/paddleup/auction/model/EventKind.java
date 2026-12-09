@@ -32,7 +32,18 @@ public enum EventKind {
   PICKS_SUBMITTED,
   ROUND_STARTED,
   LIFELINE_SPENT,
-  LIFELINE_REFUNDED;
+  LIFELINE_REFUNDED,
+  RETENTION_SAVED,
+  RETENTION_CLOSED,
+  POOL_SHORT,
+  RTM_OFFERED,
+  RTM_INVOKED,
+  RTM_PASSED,
+  RTM_RAISED,
+  RTM_HELD,
+  RTM_MATCHED,
+  RTM_DECLINED,
+  RTM_REVERSED;
 
   /** The wire and database form, such as {@code bid_accepted}. */
   public String value() {

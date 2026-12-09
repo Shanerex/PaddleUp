@@ -93,9 +93,11 @@ public record PresetDto(
 
   /**
    * Retention limits. The remaining fields are optional: {@code tagLimits} caps retentions per tag,
-   * {@code slabs} lists the price of each retention pick per tag, {@code rtmFromSeason} is the
-   * first season a right to match is available and {@code rtmCounterRaise} says whether the
-   * original holder may raise after a counter. Missing values read as empty or null.
+   * {@code slabs} lists the price of each retention pick per tag, {@code rtmFromSeason} and {@code
+   * rtmCounterRaise} are unused (the single raise and the cards are fixed by the auction rules),
+   * {@code defaultMode} ({@code fresh} or {@code continue}, absent reads as fresh) preselects the
+   * schedule sheet, and {@code costMode} ({@code slab} or {@code custom}, absent reads as slab) is
+   * the room's choice of how a retention is priced. Missing values read as empty or null.
    */
   public record Retention(
       int maxRetentions,
@@ -103,15 +105,42 @@ public record PresetDto(
       Map<String, Integer> tagLimits,
       List<Slab> slabs,
       Integer rtmFromSeason,
-      Boolean rtmCounterRaise) {
+      Boolean rtmCounterRaise,
+      String defaultMode,
+      String costMode) {
+
+    public static final String FRESH = "fresh";
+    public static final String CONTINUE = "continue";
+    public static final String SLAB = "slab";
+    public static final String CUSTOM = "custom";
 
     public Retention(int maxRetentions, int rtmCards) {
-      this(maxRetentions, rtmCards, null, null, null, null);
+      this(maxRetentions, rtmCards, null, null, null, null, null, null);
+    }
+
+    public Retention(
+        int maxRetentions,
+        int rtmCards,
+        Map<String, Integer> tagLimits,
+        List<Slab> slabs,
+        Integer rtmFromSeason,
+        Boolean rtmCounterRaise) {
+      this(maxRetentions, rtmCards, tagLimits, slabs, rtmFromSeason, rtmCounterRaise, null, null);
     }
 
     public Retention {
       tagLimits = copyOf("retention.tagLimits", tagLimits);
       slabs = copyOf("retention.slabs", slabs);
+    }
+
+    /** The schedule mode a new schedule starts from. */
+    public String mode() {
+      return CONTINUE.equals(defaultMode) ? CONTINUE : FRESH;
+    }
+
+    /** True when each retention is priced by the Commissioner per player. */
+    public boolean customCosts() {
+      return CUSTOM.equals(costMode);
     }
   }
 

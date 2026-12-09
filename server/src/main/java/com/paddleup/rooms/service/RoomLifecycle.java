@@ -130,11 +130,20 @@ public class RoomLifecycle {
 
   /** The auction locks the pool, so it needs enough players to fill every squad to its minimum. */
   java.util.Optional<String> poolRefusal(Room room) {
+    return poolRefusal(room, 0, 0);
+  }
+
+  /**
+   * As {@link #poolRefusal(Room)}, with {@code excluded} players already taken out of the pool and
+   * {@code filled} squad places they already fill (retained players, up to each squad's minimum).
+   */
+  java.util.Optional<String> poolRefusal(Room room, int excluded, int filled) {
     if (!pools.exists(room.id())) {
       return java.util.Optional.of("No player pool yet; load season data first");
     }
-    int players = pools.countPlayers(room.id());
-    long needed = Math.max(1L, (long) franchises.count(room.id()) * room.config().squadMin());
+    int players = pools.countPlayers(room.id()) - excluded;
+    long needed =
+        Math.max(1L, (long) franchises.count(room.id()) * room.config().squadMin() - filled);
     if (players < needed) {
       return java.util.Optional.of(
           "The pool has "

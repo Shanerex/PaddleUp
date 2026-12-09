@@ -63,7 +63,17 @@ class PackParserPackTest {
                 11,
                 18,
                 Map.of("gk", 1, "def", 3, "mid", 3, "fwd", 2),
-                new PresetDto.Retention(2, 1)));
+                new PresetDto.Retention(
+                    2,
+                    1,
+                    Map.of("local", 1, "foreign", 1),
+                    List.of(
+                        new PresetDto.Slab("local", List.of(3_000_000L)),
+                        new PresetDto.Slab("foreign", List.of(2_000_000L))),
+                    null,
+                    null,
+                    "continue",
+                    null)));
     assertThat(pack.statSchema())
         .hasSize(6)
         .startsWith(

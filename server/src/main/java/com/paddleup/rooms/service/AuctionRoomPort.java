@@ -4,19 +4,25 @@ import com.paddleup.accounts.dto.UserId;
 import com.paddleup.packs.dto.CareerRecordDto;
 import com.paddleup.packs.dto.CareerStatsBlockDto;
 import com.paddleup.packs.dto.PickedStatsDto;
+import com.paddleup.packs.dto.PresetDto;
 import com.paddleup.packs.dto.RestrictedCategoryDto;
 import com.paddleup.packs.service.CareerStatsPicker;
 import com.paddleup.packs.service.SeasonDatasetService;
 import com.paddleup.rooms.dto.AuctionInputsDto;
 import com.paddleup.rooms.dto.PoolOrigin;
+import com.paddleup.rooms.dto.RetentionInputsDto;
+import com.paddleup.rooms.dto.RetentionLogEntryDto;
 import com.paddleup.rooms.dto.RoomAccessDto;
 import com.paddleup.rooms.dto.RoomState;
 import com.paddleup.rooms.exception.RoomNotFoundException;
 import com.paddleup.rooms.model.Franchise;
+import com.paddleup.rooms.model.LogKind;
 import com.paddleup.rooms.model.PoolPlayer;
 import com.paddleup.rooms.model.Room;
 import com.paddleup.rooms.model.RoomPool;
 import com.paddleup.rooms.repository.FranchiseRepository;
+import com.paddleup.rooms.repository.PreviousSquadRepository;
+import com.paddleup.rooms.repository.RoomLogRepository;
 import com.paddleup.rooms.repository.RoomPoolRepository;
 import com.paddleup.rooms.repository.RoomRepository;
 import java.util.ArrayList;
@@ -26,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,6 +51,8 @@ public class AuctionRoomPort {
   private final RoomPoolRepository pools;
   private final RoomLifecycle lifecycle;
   private final SeasonDatasetService datasets;
+  private final PreviousSquadRepository previous;
+  private final RoomLogRepository log;
 
   AuctionRoomPort(
       MembershipGuard guard,
@@ -51,13 +60,118 @@ public class AuctionRoomPort {
       FranchiseRepository franchises,
       RoomPoolRepository pools,
       RoomLifecycle lifecycle,
-      SeasonDatasetService datasets) {
+      SeasonDatasetService datasets,
+      PreviousSquadRepository previous,
+      RoomLogRepository log) {
     this.guard = guard;
     this.rooms = rooms;
     this.franchises = franchises;
     this.pools = pools;
     this.lifecycle = lifecycle;
     this.datasets = datasets;
+    this.previous = previous;
+    this.log = log;
+  }
+
+  /**
+   * The retention rules and every previous squad of the room, as they stand now. The auction
+   * freezes this into the {@code scheduled} event of a Continue schedule.
+   */
+  @Transactional(readOnly = true)
+  public RetentionInputsDto retentionInputs(UUID roomId) {
+    Room room = rooms.find(roomId).orElseThrow(RoomNotFoundException::new);
+    PresetDto.Retention r =
+        room.config().retention() == null
+            ? new PresetDto.Retention(0, 0)
+            : room.config().retention();
+    Map<UUID, PoolPlayer> players = new HashMap<>();
+    pools.players(roomId).forEach(p -> players.put(p.id(), p));
+    var squads = new ArrayList<RetentionInputsDto.Squad>();
+    previous
+        .grouped(roomId)
+        .forEach(
+            (franchiseId, rows) -> {
+              var members = new ArrayList<RetentionInputsDto.Member>();
+              for (var row : rows) {
+                PoolPlayer p = players.get(row.playerId());
+                if (p != null) {
+                  members.add(
+                      new RetentionInputsDto.Member(
+                          p.id(),
+                          p.name(),
+                          p.country(),
+                          p.role(),
+                          List.copyOf(p.tags()),
+                          row.customCost()));
+                }
+              }
+              squads.add(new RetentionInputsDto.Squad(franchiseId, members));
+            });
+    return new RetentionInputsDto(
+        r.mode(),
+        r.maxRetentions(),
+        r.tagLimits(),
+        r.customCosts() ? PresetDto.Retention.CUSTOM : PresetDto.Retention.SLAB,
+        r.slabs(),
+        room.config().purse(),
+        squads);
+  }
+
+  /**
+   * Why the auction pool cannot fill every squad once the {@code retained} players (player id to
+   * the franchise that keeps it) are taken out of it, or empty when it can. Only players of active
+   * franchises count: a removed franchise keeps nothing at go-live. A retained player takes a squad
+   * place, up to the squad minimum, so it counts toward what the pool must still supply.
+   */
+  @Transactional(readOnly = true)
+  public Optional<String> poolRefusal(UUID roomId, Map<UUID, UUID> retained) {
+    Room room = rooms.find(roomId).orElseThrow(RoomNotFoundException::new);
+    Set<UUID> inPool = new java.util.HashSet<>();
+    pools.players(roomId).forEach(p -> inPool.add(p.id()));
+    Set<UUID> active = new java.util.HashSet<>();
+    franchises.findByRoom(roomId).forEach(f -> active.add(f.id()));
+    Map<UUID, Integer> perFranchise = new HashMap<>();
+    int present = 0;
+    for (var e : retained.entrySet()) {
+      // Only an active franchise keeps a player at go-live; a removed one's picks stay in the pool.
+      if (inPool.contains(e.getKey()) && active.contains(e.getValue())) {
+        present++;
+        perFranchise.merge(e.getValue(), 1, Integer::sum);
+      }
+    }
+    int squadMin = room.config().squadMin();
+    int filled = perFranchise.values().stream().mapToInt(n -> Math.min(n, squadMin)).sum();
+    return lifecycle.poolRefusal(room, present, filled);
+  }
+
+  /**
+   * Locks or unlocks edits to previous-squad players in the room's pool. The auction locks it with
+   * a Continue schedule and unlocks it at go-live, in the same transaction as its event.
+   */
+  @Transactional
+  public void setRetentionLocked(UUID roomId, boolean locked) {
+    rooms.setRetentionLocked(roomId, locked);
+  }
+
+  /** The room log's retention entries, oldest first. */
+  @Transactional(readOnly = true)
+  public List<RetentionLogEntryDto> retentionLog(UUID roomId) {
+    List<RetentionLogEntryDto> out = new ArrayList<>();
+    for (LogKind kind : List.of(LogKind.RETENTION_SQUAD_SAVED, LogKind.RETENTION_CONFIG_SAVED)) {
+      for (var e : log.byKind(roomId, kind)) {
+        Object franchise = e.detail().get("franchiseId");
+        out.add(
+            new RetentionLogEntryDto(
+                e.id(),
+                e.kind().value(),
+                franchise == null ? null : UUID.fromString(String.valueOf(franchise)),
+                e.occurredAt(),
+                e.detail()));
+      }
+    }
+    out.sort(
+        Comparator.comparing(RetentionLogEntryDto::at).thenComparingLong(RetentionLogEntryDto::id));
+    return out;
   }
 
   /**

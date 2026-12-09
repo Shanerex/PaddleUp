@@ -172,6 +172,10 @@
     if (scene === 'outbid') { s.feed = []; placeBid('BB', 800); placeBid('MR', 840); placeBid('CC', 860); s.frozenLeft = 12000; if (s.toast) s.toast.sticky = true; }
     if (scene === 'rejected') { me.purse = 900; placeBid('CC', 800); placeBid('BB', 820); s.frozenLeft = 11000; const g = guard(nextAmt()); toast('rejected', 'Bid bounced', g.reason + '.', true); }
     if (scene === 'rtm') { placeBid('CC', 900); placeBid('MR', 980); s.phase = 'rtm'; s.rtm = { team: 'BB', stage: 'raise', raise: 1005 }; s.frozenLeft = 21000; }
+    // 17 retention-rtm (approved 2026-12-04): the RTM franchise's own prompts. You (MR) held the player last season; CC won the lot.
+    // rtmOffer: invoke or pass (T_invoke). rtmMatch: CC made its final raise; match or decline (T_match).
+    if (scene === 'rtmOffer') { placeBid('BB', 900); placeBid('CC', 980); s.phase = 'rtm'; s.rtm = { team: 'MR', winner: 'CC', stage: 'offer', raise: 980, cards: 2 }; s.frozenLeft = 26000; }
+    if (scene === 'rtmMatch') { placeBid('BB', 900); placeBid('CC', 980); s.bid = 1050; s.phase = 'rtm'; s.rtm = { team: 'MR', winner: 'CC', stage: 'match', raise: 1050, held: 980, cards: 2 }; s.frozenLeft = 24000; }
     if (scene === 'paused') { placeBid('CC', 760); placeBid('SS', 780); s.phase = 'paused'; s.frozenLeft = 9000; }
     if (scene === 'adjourned') { s.phase = 'adjourned'; s.lotN = 87; s.frozenLeft = 30000; }
     if (scene === 'reconnecting') { placeBid('CC', 760); placeBid('SS', 780); s.connected = false; s.frozenLeft = 7000; }
@@ -277,7 +281,14 @@
         isOutbid: s.toast.kind === 'outbid', isRejected: s.toast.kind === 'rejected', isWon: s.toast.kind === 'won', isRefund: s.toast.kind === 'refund', isAdmin: s.toast.kind === 'admin',
         leaderBg: leaderT ? `oklch(0.56 0.15 ${leaderT.hue})` : 'var(--ink)', leaderId: leaderT ? leaderT.id : ''
       }) : { show: false };
-      const rtm = s.rtm ? { team: team(s.rtm.team).name, id: s.rtm.team, bg: `oklch(0.56 0.15 ${team(s.rtm.team).hue})`, amount: fmt(s.bid), raise: fmt(s.rtm.raise), time: '0:' + String(secs).padStart(2, '0'), stage: s.rtm.stage, isRaise: s.rtm.stage === 'raise', isWaiting: s.rtm.stage === 'waiting', isDone: s.rtm.stage === 'done', result: s.rtm.result } : null;
+      const rtmMine = s.rtm && team(s.rtm.team).me; const rtmWin = s.rtm && s.rtm.winner ? team(s.rtm.winner) : null;
+      const rtmT = s.rtm ? (rtmMine ? rtmWin : team(s.rtm.team)) : null;
+      const rtm = s.rtm ? { team: team(s.rtm.team).name, id: rtmT.id, bg: `oklch(0.56 0.15 ${rtmT.hue})`, amount: fmt(s.bid), raise: fmt(s.rtm.raise), time: '0:' + String(secs).padStart(2, '0'), stage: s.rtm.stage,
+        isRaise: s.rtm.stage === 'raise', isWaiting: s.rtm.stage === 'waiting' || s.rtm.stage === 'counter', isDone: s.rtm.stage === 'done', isOffer: s.rtm.stage === 'offer', isMatch: s.rtm.stage === 'match', result: s.rtm.result,
+        head: !rtmMine ? team(s.rtm.team).name + ' played their RTM card' : s.rtm.stage === 'match' ? rtmWin.name + ' raised to ' + fmt(s.bid) : rtmWin.name + ' won at ' + fmt(s.bid),
+        sub: !rtmMine ? 'on ' + l.name + ', their player last season' : 'on ' + l.name + ', your player last season',
+        waitText: s.rtm.stage === 'counter' ? rtmWin.name + ' is making their one final raise…' : team(s.rtm.team).name + ' is deciding whether to match ' + fmt(s.bid) + '…',
+        cards: s.rtm.cards, cardsAfter: Math.max(0, (s.rtm.cards || 0) - 1), held: s.rtm.held ? fmt(s.rtm.held) : '' } : null;
       const urgent = !resolved && !blocked && secs <= 5;
       // Commissioner controls (auction-controls P-1). Skip is only offered before the first bid: bids stand.
       const paused = s.phase === 'paused'; const lastN = s.lotN - 1; const lastTo = team('CC');
@@ -317,7 +328,7 @@
         soldTo: leaderT ? (leaderT.me ? 'You' : leaderT.name) : '', soldBg: leaderT ? `oklch(0.56 0.15 ${leaderT.hue})` : '', soldId: leaderT ? leaderT.id : '',
         bidReady: bidState === 'ready', bidTop: bidState === 'top', bidSending: bidState === 'sending', bidLocked: bidState === 'locked', bidBlocked: bidState === 'blocked', bidResolved: bidState === 'resolved', bidObserver: bidState === 'observer',
         lockReason: g.reason || '', blockLabel,
-        me: { purse: fmt(me.purse), purseShort: fmtShort(me.purse), max: fmt(Math.max(0, g.max)), squad: me.squad.length, squadRange: SQUAD_MIN + '–' + SQUAD_MAX, os: me.os + '/' + OS_MAX,
+        me: { rtm: 2, hasRtm: true, purse: fmt(me.purse), purseShort: fmtShort(me.purse), max: fmt(Math.max(0, g.max)), squad: me.squad.length, squadRange: SQUAD_MIN + '–' + SQUAD_MAX, os: me.os + '/' + OS_MAX,
           spentPct: (spent / PURSE * 100).toFixed(1) + '%', reservePct: (reserve / PURSE * 100).toFixed(1) + '%', roles, osSlots,
           players: me.squad.map((p) => ({ name: p.name, role: p.role, price: fmt(p.price), tags: p.tags, roleBg: `var(--role${ROLE_SLOT[p.role]}-bg)`, roleInk: `var(--role${ROLE_SLOT[p.role]}-ink)` })).reverse() },
         rivals, feed, hasFeed: feed.length > 0, toast: toastV, rtm, session, hasSession: !!session,
@@ -349,8 +360,12 @@
         const a = /max/i.test(q) ? `Analyst: ${fmt(l.fit.ceil)} for value. Your hard limit is ${fmt(Math.max(0, g.max))}.` : /stop/i.test(q) ? `Analyst: Yes. Past ${fmt(l.fit.ceil)} you're paying for the name.` : `Bottom line: ${l.ai.bottom}`;
         s.session.follow.push({ q, a }); onChange(view());
       },
-      rtmRaise() { if (!s.rtm) return; s.bid = s.rtm.raise; push('MR', s.bid); s.rtm.stage = 'waiting'; onChange(view()); setTimeout(() => { s.rtm.stage = 'done'; s.rtm.result = 'Bandra Blasters declined. He\'s yours at ' + fmt(s.bid) + '.'; onChange(view()); }, 2200); },
-      rtmDecline() { if (!s.rtm) return; s.rtm.stage = 'done'; s.rtm.result = 'You held at ' + fmt(s.bid) + '. Bandra Blasters matched and keep him.'; onChange(view()); },
+      rtmRaise() { if (!s.rtm) return;
+        if (s.rtm.stage === 'offer') { s.rtm.stage = 'counter'; onChange(view()); setTimeout(() => { if (!s.rtm) return; s.rtm.held = s.bid; s.bid = s.bid + inc(s.bid) * 3; s.rtm.stage = 'match'; onChange(view()); }, 2200); return; }
+        if (s.rtm.stage === 'match') { s.rtm.stage = 'done'; s.rtm.result = 'You matched ' + fmt(s.bid) + '. He stays with you, and you have ' + Math.max(0, s.rtm.cards - 1) + ' RTM cards left.'; onChange(view()); return; } s.bid = s.rtm.raise; push('MR', s.bid); s.rtm.stage = 'waiting'; onChange(view()); setTimeout(() => { s.rtm.stage = 'done'; s.rtm.result = 'Bandra Blasters declined. He\'s yours at ' + fmt(s.bid) + '.'; onChange(view()); }, 2200); },
+      rtmDecline() { if (!s.rtm) return;
+        if (s.rtm.stage === 'offer') { s.rtm.stage = 'done'; s.rtm.result = 'You passed. ' + team(s.rtm.winner).name + ' gets him at ' + fmt(s.bid) + '. Your RTM card is still yours.'; onChange(view()); return; }
+        if (s.rtm.stage === 'match') { s.rtm.stage = 'done'; s.rtm.result = 'You declined. ' + team(s.rtm.winner).name + ' gets him at ' + fmt(s.bid) + '. Your RTM card is still yours.'; onChange(view()); return; } s.rtm.stage = 'done'; s.rtm.result = 'You held at ' + fmt(s.bid) + '. Bandra Blasters matched and keep him.'; onChange(view()); },
       rtmStep(d) { if (!s.rtm) return; s.rtm.raise = Math.max(s.bid + inc(s.bid), s.rtm.raise + d * inc(s.rtm.raise)); onChange(view()); },
       dismissToast() { s.toast = null; onChange(view()); },
       reconnect() { s.connected = true; onChange(view()); },

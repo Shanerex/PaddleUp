@@ -6,6 +6,7 @@ import type { RoomConfig } from "../../../../api/client";
 import type { FranchiseSquad, SquadPlayer } from "../../../../auction/squads";
 import { formatPoints } from "../../../../rooms/leaderboard";
 import { formatMoney } from "../../../../rooms/money";
+import { Icon } from "../../../../ui/Icon";
 import { Monogram } from "../../../../ui/kit";
 import s from "./squads.module.css";
 
@@ -51,7 +52,19 @@ type Common = {
   poolPending?: boolean;
   /** The pool read failed: the placeholders stay, but nothing is still loading. */
   poolFailed?: boolean;
+  /** Right-to-match cards the franchise holds; the chip and the sheet row show only when there are some. */
+  rtmCards?: number;
 };
+
+/** The RTM cards chip (Room `squadLive`, AuctionSquad): a card icon and how many are left. */
+function RtmChip({ cards }: { cards: number }) {
+  return (
+    <span className={s.rtmChip} data-testid="squad-rtm">
+      <Icon name="style" size={14} />
+      <span className="num">{cards}</span> LEFT
+    </span>
+  );
+}
 
 const roleStyle = (slot: number): CSSProperties => ({ background: `var(--role${slot}-bg)`, color: `var(--role${slot}-ink)` });
 
@@ -91,7 +104,7 @@ function Money({ n, config }: { n: number; config: RoomConfig }) {
   return <>{formatMoney(n, config)}</>;
 }
 
-function PageBody({ squad, who, config, phase, startsAt, firstHammer, season }: Common) {
+function PageBody({ squad, who, config, phase, startsAt, firstHammer, season, rtmCards = 0 }: Common) {
   const live = phase === "live";
   const seasonTotal = season ? squad.groups.reduce((sum, g) => g.players.reduce((n, p) => n + (season.points.get(p.playerId) ?? 0), sum), 0) : 0;
   const empty = squad.empty;
@@ -110,6 +123,7 @@ function PageBody({ squad, who, config, phase, startsAt, firstHammer, season }: 
               {squad.count === 1 ? "player" : "players"}
             </span>
           </div>
+          {rtmCards > 0 && <RtmChip cards={rtmCards} />}
           <span className={`${s.pill} ${live ? s.pillLive : ""}`} data-testid="squad-pill">
             {live && <span className={s.pillDot} />}
             {pillText(phase, startsAt)}
@@ -253,7 +267,7 @@ function PlayerRow({ p, config, season }: { p: SquadPlayer; config: RoomConfig; 
 }
 
 /** AuctionSquad: purse, role chips, squad count, the restricted slots and the players, newest first. */
-function SheetBody({ squad, config, poolPending = false, poolFailed = false }: Common) {
+function SheetBody({ squad, config, poolPending = false, poolFailed = false, rtmCards = 0 }: Common) {
   const hold = (n: number) => (poolPending ? <span className={s.pending} role="img" aria-label="Loading" data-testid="pending" /> : n);
   const free = Math.max(0, squad.purse);
   const spentPct = squad.spent + free > 0 ? Math.round((100 * squad.spent) / (squad.spent + free)) : 0;
@@ -299,6 +313,12 @@ function SheetBody({ squad, config, poolPending = false, poolFailed = false }: C
           {squad.count} <span className={s.sheetMuted}>/ {squad.range.min}–{squad.range.max}</span>
         </span>
       </div>
+      {rtmCards > 0 && (
+        <div className={s.sheetLine}>
+          <span className={s.sheetMuted}>RTM cards</span>
+          <RtmChip cards={rtmCards} />
+        </div>
+      )}
       {squad.restricted.map((c) => (
         <div className={s.sheetLine} key={c.id}>
           <span className={s.sheetMuted}>

@@ -33,7 +33,10 @@ class StubPackRoomIT extends AbstractRoomsIT {
     Person ben = joinNew(roomId, code, "teal");
     assertThat(get(ann, "/api/rooms/" + roomId).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(
-            post(commissioner, "/api/rooms/" + roomId + "/transitions", Map.of("to", "retention"))
+            post(
+                    commissioner,
+                    "/api/rooms/" + roomId + "/transitions",
+                    Map.of("to", "auction_scheduled"))
                 .getStatusCode())
         .isEqualTo(HttpStatus.OK);
     assertThat(ben).isNotNull();

@@ -1,3 +1,4 @@
+import { rtmRefusal } from "./copy";
 import { describe, expect, it } from "vitest";
 import { adjournedLine, rejectedNotice, reopenedNotice } from "./copy";
 
@@ -25,5 +26,15 @@ describe("adjournedLine", () => {
 describe("reopenedNotice", () => {
   it("names the lot number given", () => {
     expect(reopenedNotice(12, "timer bug", null).title).toBe("Lot 12 is back");
+  });
+});
+
+describe("rtmRefusal", () => {
+  it("says what the server refused, and always that nothing changed", () => {
+    expect(rtmRefusal("wrong_step").body).toBe("That step is already decided. Nothing changed.");
+    expect(rtmRefusal("raise_too_low").body).toContain("next increment");
+    expect(rtmRefusal("not_your_turn").body).toContain("isn't yours");
+    expect(rtmRefusal("mystery").body).toBe("The server turned that down (mystery). Nothing changed.");
+    expect(rtmRefusal(undefined).title).toBe("Couldn't do that");
   });
 });

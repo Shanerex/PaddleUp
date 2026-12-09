@@ -189,6 +189,7 @@ class CricketPackTest {
                   new PresetDto.Slab("uncapped", List.of(400L, 400L)));
           assertThat(r.rtmFromSeason()).isEqualTo(2);
           assertThat(r.rtmCounterRaise()).isTrue();
+          assertThat(r.defaultMode()).isEqualTo("fresh");
           assertThat(preset(pack, "standard").poolSize()).isNull();
         });
   }

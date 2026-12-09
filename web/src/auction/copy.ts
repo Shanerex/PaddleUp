@@ -171,6 +171,9 @@ export function controlRefusal(action: string, reason: string | undefined, lotNo
     not_unsold: "One of those players is no longer in the unsold pool.",
     over_slots: "That is more than your open squad slots.",
     not_a_franchise: "Only a franchise can pick players.",
+    retention_open: "The retention window is still open. Close it first.",
+    rtm_pending: "A right to match is still being decided on this lot.",
+    retained: "That player was retained before the auction, so the lot can't be re-opened.",
   };
   return {
     title: action === "reopen" ? `Couldn't re-open${lot}` : action === "skip" ? `Couldn't skip${lot}` : action === "picks" ? "Couldn't send your picks" : "Couldn't do that",
@@ -191,4 +194,22 @@ export function reopenedNotice(lot: number | null, reason: string | null, refund
   const why = reason ? ` "${reason}"` : "";
   const back = refund ? ` ${refund.name} get ${refund.amount} back and bidding restarts at base.` : " Bidding restarts at base.";
   return { title: lot ? `Lot ${lot} is back` : "A lot is back", body: `The Commissioner re-opened it:${why}.${back}` };
+}
+
+/** What a refused right-to-match decision says, by the server's reason code. Nothing changed in any case. */
+export function rtmRefusal(reason: string | undefined): Notice {
+  const WHY: Record<string, string> = {
+    no_rtm: "There is no right to match on this lot any more.",
+    not_your_turn: "That decision isn't yours.",
+    wrong_step: "That step is already decided.",
+    raise_too_low: "A raise has to be at least the next increment.",
+    purse: "That is more than the purse can cover.",
+    squad_full: "Your squad has no place left for the player.",
+    quota: "A squad limit stops that.",
+    reserve: "That would leave too little purse to fill the squad.",
+    no_room: "Your squad can't be completed with that player.",
+    not_a_franchise: "Only a franchise can decide.",
+    lot_closed: "That lot has already closed.",
+  };
+  return { title: "Couldn't do that", body: `${(reason && WHY[reason]) ?? `The server turned that down${reason ? ` (${reason})` : ""}.`} Nothing changed.` };
 }

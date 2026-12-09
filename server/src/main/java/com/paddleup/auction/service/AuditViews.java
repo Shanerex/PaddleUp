@@ -80,11 +80,39 @@ final class AuditViews {
       CATEGORY.put(k, Filter.ADMIN);
     }
 
+    for (EventKind k :
+        List.of(
+            EventKind.RTM_OFFERED,
+            EventKind.RTM_INVOKED,
+            EventKind.RTM_PASSED,
+            EventKind.RTM_RAISED,
+            EventKind.RTM_HELD,
+            EventKind.RTM_MATCHED,
+            EventKind.RTM_DECLINED,
+            EventKind.RTM_REVERSED)) {
+      CATEGORY.put(k, Filter.RTM);
+    }
+    for (EventKind k :
+        List.of(EventKind.RETENTION_SAVED, EventKind.RETENTION_CLOSED, EventKind.POOL_SHORT)) {
+      CATEGORY.put(k, Filter.ADMIN);
+    }
+
+    DETAIL.put(EventKind.RTM_OFFERED, List.of("amount", "winner"));
+    DETAIL.put(EventKind.RTM_PASSED, List.of("timeout"));
+    DETAIL.put(EventKind.RTM_RAISED, List.of("amount"));
+    DETAIL.put(EventKind.RTM_HELD, List.of("amount", "timeout"));
+    DETAIL.put(EventKind.RTM_MATCHED, List.of("amount"));
+    DETAIL.put(EventKind.RTM_DECLINED, List.of("amount", "timeout"));
+    DETAIL.put(EventKind.RTM_REVERSED, List.of("amount"));
+    DETAIL.put(EventKind.RETENTION_SAVED, List.of("players"));
+    PRIVATE.put(EventKind.RETENTION_SAVED, List.of("players"));
+    DETAIL.put(EventKind.RETENTION_CLOSED, List.of("early"));
+    DETAIL.put(EventKind.POOL_SHORT, List.of("reason"));
     DETAIL.put(EventKind.BID_ACCEPTED, List.of("amount"));
     DETAIL.put(EventKind.LOT_SOLD, List.of("amount"));
     DETAIL.put(EventKind.LIFELINE_SPENT, List.of("type"));
     DETAIL.put(EventKind.LIFELINE_REFUNDED, List.of("type"));
-    DETAIL.put(EventKind.SCHEDULED, List.of("startsAt"));
+    DETAIL.put(EventKind.SCHEDULED, List.of("startsAt", "mode", "closeAt"));
     DETAIL.put(EventKind.RESCHEDULED, List.of("from", "to"));
     DETAIL.put(EventKind.START_REFUSED, List.of("reason"));
     DETAIL.put(EventKind.PAUSED, List.of("heldMs", "gap"));
@@ -98,10 +126,14 @@ final class AuditViews {
     PRIVATE.put(EventKind.PICKS_SUBMITTED, List.of("lots"));
   }
 
-  /** The event kinds a filter lists, as wire values; the rtm filter lists none until RTM exists. */
-  static List<String> kinds(Filter filter) {
+  /**
+   * The event kinds a filter lists, as wire values; the rtm filter lists the right-to-match kinds.
+   * The short-pool warning is the Commissioner's, so a manager's list leaves it out.
+   */
+  static List<String> kinds(Filter filter, boolean commissioner) {
     return Arrays.stream(EventKind.values())
         .filter(CATEGORY::containsKey)
+        .filter(k -> commissioner || k != EventKind.POOL_SHORT)
         .filter(k -> filter == Filter.ALL || CATEGORY.get(k) == filter)
         .map(EventKind::value)
         .toList();
@@ -116,6 +148,11 @@ final class AuditViews {
 
   /** {@code viewerFranchise} is the franchise reading the log, or null if it has none. */
   static AuditEntryDto entry(AuctionEvent e, AuctionState state, UUID viewerFranchise) {
+    return entry(e, state, viewerFranchise, false);
+  }
+
+  static AuditEntryDto entry(
+      AuctionEvent e, AuctionState state, UUID viewerFranchise, boolean commissioner) {
     Filter category = CATEGORY.get(e.kind());
     boolean lifeline = category == Filter.LIFELINES;
     boolean own = AuctionViews.isOwn(e, viewerFranchise);
@@ -133,7 +170,9 @@ final class AuditViews {
         e.at(),
         category == null ? "other" : category.value(),
         e.kind().value(),
-        lifeline ? null : e.franchiseId(),
+        lifeline || AuctionViews.hidesFranchise(e, state, viewerFranchise, commissioner)
+            ? null
+            : e.franchiseId(),
         e.lot(),
         lifeline ? null : playerOf(e, state),
         detail);

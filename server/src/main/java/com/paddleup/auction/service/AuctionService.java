@@ -15,6 +15,8 @@ import com.paddleup.auction.dto.PassRequest;
 import com.paddleup.auction.dto.PicksRequest;
 import com.paddleup.auction.dto.PresenceDto;
 import com.paddleup.auction.dto.ReadyRequest;
+import com.paddleup.auction.dto.RetentionRequest;
+import com.paddleup.auction.dto.RtmRequest;
 import com.paddleup.auction.dto.ScheduleRequest;
 import com.paddleup.auction.dto.TicketDto;
 import com.paddleup.auction.exception.AuctionBusyException;
@@ -26,12 +28,17 @@ import com.paddleup.auction.model.Control;
 import com.paddleup.auction.model.Intent;
 import com.paddleup.auction.model.Phase;
 import com.paddleup.auction.model.Picks;
+import com.paddleup.auction.model.RetentionPicks;
 import com.paddleup.auction.repository.AuctionEventRepository;
 import com.paddleup.rooms.dto.RoomAccessDto;
 import com.paddleup.rooms.exception.RoomForbiddenException;
 import com.paddleup.rooms.service.AuctionRoomPort;
+import com.paddleup.rooms.service.PreviousSquadService;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -90,7 +97,8 @@ public class AuctionService {
     if (request == null || request.startsAt() == null) {
       throw new AuctionRequestException("startsAt", "A start time is required");
     }
-    AuctionState state = await(registry.runner(roomId).schedule(caller, request.startsAt()));
+    AuctionState state =
+        withLivePoolShort(roomId, await(registry.runner(roomId).schedule(caller, request)));
     return AuctionViews.state(
         state,
         clock.instant(),
@@ -98,6 +106,7 @@ public class AuctionService {
         readiness.ready(roomId),
         List.of(),
         access.franchiseId(),
+        access.commissioner(),
         props.resumeLobby());
   }
 
@@ -108,6 +117,7 @@ public class AuctionService {
     if (state.phase() == Phase.NONE) {
       throw new AuctionNotFoundException();
     }
+    state = withLivePoolShort(roomId, state);
     return AuctionViews.state(
         state,
         clock.instant(),
@@ -115,7 +125,28 @@ public class AuctionService {
         readiness.ready(roomId),
         bidLimits(state, access.franchiseId()),
         access.franchiseId(),
+        access.commissioner(),
         props.resumeLobby());
+  }
+
+  /**
+   * Before go-live the pool-short warning is read from the pool as it is now, not from the close
+   * event, so it clears once the Commissioner fixes the pool (and shows if it later falls short).
+   */
+  private AuctionState withLivePoolShort(UUID roomId, AuctionState state) {
+    var w = state.retention();
+    if (w == null || w.open() || state.phase() != Phase.SCHEDULED) {
+      return state;
+    }
+    Map<UUID, UUID> kept = new LinkedHashMap<>();
+    w.applied().forEach((franchise, list) -> list.forEach(r -> kept.put(r.playerId(), franchise)));
+    String reason = port.poolRefusal(roomId, kept).orElse(null);
+    if (java.util.Objects.equals(reason, w.poolShort())) {
+      return state;
+    }
+    AuctionState.Builder b = state.edit();
+    b.retention = w.withPoolShort(reason);
+    return b.build();
   }
 
   /**
@@ -139,7 +170,9 @@ public class AuctionService {
 
   /** Events with a seq above {@code after}, at most {@code limit}. */
   public EventsDto events(UserId caller, UUID roomId, long after, Integer limit) {
-    UUID viewer = port.access(roomId, caller).franchiseId();
+    RoomAccessDto access = port.access(roomId, caller);
+    UUID viewer = access.franchiseId();
+    boolean commissioner = access.commissioner();
     int max = props.eventsPageMax();
     int page = limit == null ? max : Math.max(1, Math.min(limit, max));
     if (after < 0) {
@@ -150,7 +183,10 @@ public class AuctionService {
     boolean more = found.size() > page;
     var now = clock.instant();
     List<AuctionEventDto> dtos =
-        found.stream().limit(page).map(e -> AuctionViews.event(e, state, null, viewer)).toList();
+        found.stream()
+            .limit(page)
+            .map(e -> AuctionViews.event(e, state, null, viewer, commissioner))
+            .toList();
     long last = dtos.isEmpty() ? Math.max(after, 0) : dtos.get(dtos.size() - 1).seq();
     return new EventsDto(dtos, last, more, now);
   }
@@ -160,24 +196,98 @@ public class AuctionService {
    * admin actions in time order, filtered by {@code kind}. Empty before there is anything to show.
    */
   public AuditDto audit(UserId caller, UUID roomId, String kind, long after, Integer limit) {
-    UUID viewer = port.access(roomId, caller).franchiseId();
+    RoomAccessDto access = port.access(roomId, caller);
+    UUID viewer = access.franchiseId();
     AuditViews.Filter filter =
         AuditViews.Filter.fromValue(kind == null ? "all" : kind)
             .orElseThrow(() -> new AuctionRequestException("kind", "Unknown filter"));
-    if (after < 0) {
-      throw new AuctionRequestException("after", "Must be 0 or more");
-    }
     int max = props.eventsPageMax();
     int page = limit == null ? max : Math.max(1, Math.min(limit, max));
-    List<String> kinds = AuditViews.kinds(filter);
-    List<AuctionEvent> found =
-        kinds.isEmpty() ? List.of() : events.afterOfKinds(roomId, kinds, after, page + 1);
-    boolean more = found.size() > page;
-    AuctionState state = registry.runner(roomId).state();
+    boolean withLog = filter == AuditViews.Filter.ALL || filter == AuditViews.Filter.ADMIN;
+    List<AuditEntryDto> log =
+        withLog
+            ? retentionEntries(roomId, !access.commissioner() && squadsPrivate(roomId))
+            : List.of();
+    // A negative cursor is the seq of a room log row; room log rows all come before the events.
+    int logFrom = 0;
+    long eventsAfter = after;
+    if (after < 0) {
+      int at = -1;
+      for (int i = 0; i < log.size(); i++) {
+        if (log.get(i).seq() == after) {
+          at = i;
+        }
+      }
+      if (at < 0) {
+        throw new AuctionRequestException(
+            "after", "That cursor is not in this filter's list; start again from the top");
+      }
+      logFrom = at + 1;
+      eventsAfter = 0;
+    } else if (after > 0) {
+      logFrom = log.size();
+    }
     List<AuditEntryDto> entries =
-        found.stream().limit(page).map(e -> AuditViews.entry(e, state, viewer)).toList();
+        new ArrayList<>(log.subList(logFrom, Math.min(log.size(), logFrom + page)));
+    int room = page - entries.size();
+    List<String> kinds = AuditViews.kinds(filter, access.commissioner());
+    boolean more = logFrom + entries.size() < log.size();
+    if (!kinds.isEmpty() && (room > 0 || !more)) {
+      List<AuctionEvent> found = events.afterOfKinds(roomId, kinds, eventsAfter, room + 1);
+      AuctionState state = registry.runner(roomId).state();
+      found.stream()
+          .limit(room)
+          .map(e -> AuditViews.entry(e, state, viewer, access.commissioner()))
+          .forEach(entries::add);
+      more = found.size() > room;
+    }
     long last = entries.isEmpty() ? after : entries.get(entries.size() - 1).seq();
     return new AuditDto(entries, last, more, clock.instant());
+  }
+
+  /**
+   * The room log's retention entries (a previous squad or a retention setting saved), as admin
+   * audit rows. They were all written before the schedule, so they come first; their seq is the
+   * negated log id, which cannot clash with an event's.
+   */
+  private List<AuditEntryDto> retentionEntries(UUID roomId, boolean hideSquads) {
+    return port.retentionLog(roomId).stream()
+        .map(
+            e -> {
+              // Previous squads stay private until the window closes: a manager sees that one was
+              // saved, not whose or how big.
+              boolean hide = hideSquads && e.kind().equals("retention_squad_saved");
+              Map<String, Object> detail = new LinkedHashMap<>();
+              if (!hide && e.detail().get("players") instanceof List<?> players) {
+                detail.put("count", players.size());
+              }
+              if (e.detail().get("costMode") != null) {
+                detail.put("costMode", e.detail().get("costMode"));
+              }
+              return new AuditEntryDto(
+                  -e.id(),
+                  e.at(),
+                  "admin",
+                  e.kind(),
+                  hide ? null : e.franchiseId(),
+                  null,
+                  null,
+                  detail);
+            })
+        .toList();
+  }
+
+  /**
+   * True while previous squads are still private: before the auction is scheduled, or while the
+   * retention window is open. A Fresh auction never opens a window, so its squads stay private
+   * until it goes live.
+   */
+  private boolean squadsPrivate(UUID roomId) {
+    AuctionState state = registry.runner(roomId).state();
+    if (state.retention() != null) {
+      return state.retention().open();
+    }
+    return state.phase() == Phase.NONE || state.phase() == Phase.SCHEDULED;
   }
 
   public IntentResultDto bid(UserId caller, UUID roomId, BidRequest request) {
@@ -224,6 +334,54 @@ public class AuctionService {
         new Control(
             action, request.intentId(), caller.value(), lot, request.reason(), request.resumeAt());
     return AuctionViews.result(await(registry.runner(roomId).control(control)), clock.instant());
+  }
+
+  /** A franchise's retention picks; only a franchise owner may send them. */
+  public IntentResultDto retention(UserId caller, UUID roomId, RetentionRequest request) {
+    if (request == null || request.intentId() == null || request.players() == null) {
+      throw new AuctionRequestException("body", "intentId and players are required");
+    }
+    if (request.players().stream().anyMatch(java.util.Objects::isNull)) {
+      throw new AuctionRequestException("players", "player ids must not be null");
+    }
+    if (request.players().size() > PreviousSquadService.SQUAD_MAX) {
+      throw new AuctionRequestException(
+          "players", "At most " + PreviousSquadService.SQUAD_MAX + " player ids");
+    }
+    RoomAccessDto access = port.access(roomId, caller);
+    var picks =
+        new RetentionPicks(
+            request.intentId(), caller.value(), access.franchiseId(), request.players());
+    return AuctionViews.result(await(registry.runner(roomId).retention(picks)), clock.instant());
+  }
+
+  /** A right-to-match decision by the caller's franchise. */
+  public IntentResultDto rtm(UserId caller, UUID roomId, RtmRequest request) {
+    if (request == null
+        || request.intentId() == null
+        || request.lot() == null
+        || request.action() == null) {
+      throw new AuctionRequestException("body", "intentId, lot and action are required");
+    }
+    Intent.Kind kind =
+        Intent.Kind.fromRtmAction(request.action())
+            .orElseThrow(() -> new AuctionRequestException("action", "Unknown action"));
+    if (request.lot() < 1) {
+      throw new AuctionRequestException("lot", "lot must be positive");
+    }
+    if (kind == Intent.Kind.RTM_RAISE && (request.amount() == null || request.amount() < 1)) {
+      throw new AuctionRequestException("amount", "A raise needs a positive amount");
+    }
+    RoomAccessDto access = port.access(roomId, caller);
+    var intent =
+        Intent.rtm(
+            kind,
+            request.intentId(),
+            caller.value(),
+            access.franchiseId(),
+            request.lot(),
+            request.amount() == null ? 0 : request.amount());
+    return AuctionViews.result(await(registry.runner(roomId).intent(intent)), clock.instant());
   }
 
   /** A franchise's accelerated-round picks; only a franchise owner may send them. */

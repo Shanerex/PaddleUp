@@ -120,7 +120,7 @@ export async function seedRoom({ managers = 2, startInSec = 60, open = 8, bid = 
   if (schedule) {
     must(await call(commissioner, "POST", `/api/rooms/${room.id}/transitions`, { to: "auction_scheduled" }), "schedule room");
     startsAt = new Date(Date.now() + startInSec * 1000).toISOString();
-    must(await call(commissioner, "PUT", `/api/rooms/${room.id}/auction/schedule`, { startsAt }), "schedule auction");
+    must(await call(commissioner, "PUT", `/api/rooms/${room.id}/auction/schedule`, { startsAt, mode: "fresh" }), "schedule auction");
   }
   const members = must(await call(commissioner, "GET", `/api/rooms/${room.id}/members`), "members");
   for (const p of people) {
@@ -194,11 +194,48 @@ export async function seedStatsRoom({ startInSec = 600, tag = Date.now().toStrin
   }
   must(await call(commissioner, "POST", `/api/rooms/${room.id}/transitions`, { to: "auction_scheduled" }), "schedule room");
   const startsAt = new Date(Date.now() + startInSec * 1000).toISOString();
-  must(await call(commissioner, "PUT", `/api/rooms/${room.id}/auction/schedule`, { startsAt }), "schedule auction");
+  must(await call(commissioner, "PUT", `/api/rooms/${room.id}/auction/schedule`, { startsAt, mode: "fresh" }), "schedule auction");
   return { roomId: room.id, commissioner, managers, startsAt, tag, datasetVersion: imported.version };
 }
 
 /** The Commissioner skips the open lot (no bids yet); the next lot opens after the gap. */
 export async function skipLot(fx) {
   return call(fx.commissioner, "POST", `/api/rooms/${fx.roomId}/auction/controls`, { intentId: crypto.randomUUID(), action: "skip" });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Retention and right to match (spec 2026-11-02-17-retention-rtm). A stub-pack room with three
+// franchises: Club 1 and Club 2 held players last season, Club 3 is new. The auction is not
+// scheduled: the spec schedules it as a Continue auction through the sheet.
+
+/** A pool player's id by its name ("Fake 3"). */
+export async function poolPlayer(fx, name) {
+  const pool = must(await call(fx.commissioner, "GET", `/api/rooms/${fx.roomId}/pool`), "pool");
+  const p = pool.players.find((x) => x.name === name);
+  if (!p) throw new Error(`no pool player ${name}`);
+  return p.id;
+}
+
+/** Sets one franchise's previous squad, by player name. */
+export async function setPrevious(fx, franchiseId, names) {
+  const players = [];
+  for (const n of names) players.push({ playerId: await poolPlayer(fx, n) });
+  return call(fx.commissioner, "PUT", `/api/rooms/${fx.roomId}/previous-squads/${franchiseId}`, { players });
+}
+
+/** The room of the retention spec: setup, 3 franchises, no previous squads, no auction. */
+export async function seedRetentionRoom({ tag = Date.now().toString(36) } = {}) {
+  const fx = await seedRoom({ managers: 3, schedule: false, squadMin: 2, open: 8, bid: 6, gap: 2, tag });
+  return fx;
+}
+
+/** The auction's retention window and RTM offer as the server holds them. */
+export async function retentionOf(fx, cookie = fx.commissioner) {
+  const s = await auctionState(fx, cookie);
+  return { retention: s.retention ?? null, rtm: s.rtm ?? null, state: s };
+}
+
+/** An RTM decision as a manager. */
+export async function rtmAs(fx, who, lot, action, amount) {
+  return call(who.cookie, "POST", `/api/rooms/${fx.roomId}/auction/rtm`, { intentId: crypto.randomUUID(), lot, action, ...(amount ? { amount } : {}) });
 }

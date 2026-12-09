@@ -57,7 +57,7 @@ export function usePoolData(roomId: string) {
 }
 
 /** What the room frame needs from a loaded room: hue, header line and the caller's franchise. */
-export function frameOf(data: PoolData | null) {
+export function frameOf(data: Pick<PoolData, "room" | "members"> | null) {
   const room = data?.room;
   const mine = data?.members.find((m) => m.franchise && m.franchise.id === room?.myFranchiseId)?.franchise ?? null;
   const commish = room?.myRole === "commissioner";

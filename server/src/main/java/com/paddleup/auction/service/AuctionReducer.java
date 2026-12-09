@@ -6,6 +6,11 @@ import com.paddleup.auction.model.AuctionState;
 import com.paddleup.auction.model.LastResult;
 import com.paddleup.auction.model.Lot;
 import com.paddleup.auction.model.Phase;
+import com.paddleup.auction.model.Retained;
+import com.paddleup.auction.model.RetentionSnapshot;
+import com.paddleup.auction.model.RetentionWindow;
+import com.paddleup.auction.model.Rtm;
+import com.paddleup.auction.model.RtmSetup;
 import com.paddleup.auction.model.SquadEntry;
 import com.paddleup.auction.model.SquadRules;
 import com.paddleup.auction.model.Step;
@@ -52,6 +57,7 @@ public final class AuctionReducer {
         b.phase = Phase.SCHEDULED;
         b.startsAt = e.instant("startsAt");
         b.startRefusal = null;
+        b.retention = window(e);
       }
       case RESCHEDULED -> {
         b.startsAt = e.instant("to");
@@ -124,6 +130,53 @@ public final class AuctionReducer {
       case PICKS_SUBMITTED -> b.picks.put(e.franchiseId(), ints(e.payload().get("lots")));
       case ROUND_STARTED -> roundStarted(b, e);
       case LIFELINE_SPENT, LIFELINE_REFUNDED -> {}
+      case RETENTION_SAVED -> {
+        if (b.retention != null) {
+          b.retention = b.retention.withPicks(e.franchiseId(), uuids(e.payload().get("players")));
+        }
+      }
+      case RETENTION_CLOSED -> retentionClosed(b, e);
+      case POOL_SHORT -> {
+        if (b.retention != null) {
+          b.retention = b.retention.withPoolShort(e.text("reason"));
+        }
+      }
+      case RTM_OFFERED -> {
+        b.rtm = new Rtm(Rtm.OFFER, e.franchiseId(), e.number("amount"));
+        b.deadline = e.instant("deadline");
+      }
+      case RTM_INVOKED -> {
+        b.rtm = new Rtm(Rtm.RAISE, e.franchiseId(), b.rtm == null ? b.currentBid : b.rtm.offered());
+        b.deadline = e.instant("deadline");
+      }
+      case RTM_PASSED, RTM_DECLINED -> {}
+      case RTM_RAISED -> {
+        b.currentBid = e.number("amount");
+        b.rtm = match(b);
+        b.deadline = e.instant("deadline");
+      }
+      case RTM_HELD -> {
+        b.rtm = match(b);
+        b.deadline = e.instant("deadline");
+      }
+      case RTM_MATCHED -> {
+        if (b.rtmSetup != null) {
+          b.rtmSetup =
+              b.rtmSetup
+                  .withCardChange(e.franchiseId(), -1)
+                  .withTagUsed(e.franchiseId(), b.lots.get(e.lot() - 1).tags(), 1)
+                  .withMatched(e.lot(), true);
+        }
+      }
+      case RTM_REVERSED -> {
+        if (b.rtmSetup != null) {
+          b.rtmSetup =
+              b.rtmSetup
+                  .withCardChange(e.franchiseId(), 1)
+                  .withTagUsed(e.franchiseId(), b.lots.get(e.lot() - 1).tags(), -1)
+                  .withMatched(e.lot(), false);
+        }
+      }
     }
     return b.build();
   }
@@ -228,6 +281,120 @@ public final class AuctionReducer {
     return no;
   }
 
+  /** The offer moves to its match step; a log that lost its offer keeps what it can. */
+  private static Rtm match(AuctionState.Builder b) {
+    return b.rtm == null
+        ? new Rtm(Rtm.MATCH, null, b.currentBid)
+        : new Rtm(Rtm.MATCH, b.rtm.rtmFranchise(), b.rtm.offered());
+  }
+
+  /** The retention window a {@code scheduled} event opens; null for a Fresh or older schedule. */
+  private static RetentionWindow window(AuctionEvent e) {
+    if (!"continue".equals(e.text("mode"))
+        || !(e.payload().get("snapshot") instanceof Map<?, ?> snap)) {
+      return null;
+    }
+    return RetentionWindow.opened(e.instant("closeAt"), RetentionSnapshot.fromPayload(snap));
+  }
+
+  private static void retentionClosed(AuctionState.Builder b, AuctionEvent e) {
+    if (b.retention == null) {
+      return;
+    }
+    Map<UUID, List<Retained>> applied = new LinkedHashMap<>();
+    if (e.payload().get("applied") instanceof Map<?, ?> kept) {
+      kept.forEach(
+          (franchise, list) -> {
+            List<Retained> out = new ArrayList<>();
+            if (list instanceof List<?> items) {
+              for (Object item : items) {
+                if (item instanceof Map<?, ?> m && m.get("cost") instanceof Number cost) {
+                  out.add(
+                      new Retained(
+                          UUID.fromString(String.valueOf(m.get("player"))), cost.longValue()));
+                }
+              }
+            }
+            applied.put(UUID.fromString(String.valueOf(franchise)), out);
+          });
+    }
+    b.retention =
+        b.retention.closed(
+            applied, intMap(e.payload().get("cards")), uuidMap(e.payload().get("prevFranchise")));
+  }
+
+  private static Map<UUID, Integer> intMap(Object value) {
+    Map<UUID, Integer> out = new TreeMap<>();
+    if (value instanceof Map<?, ?> m) {
+      m.forEach(
+          (k, v) -> {
+            if (v instanceof Number n) {
+              out.put(UUID.fromString(String.valueOf(k)), n.intValue());
+            }
+          });
+    }
+    return out;
+  }
+
+  private static Map<UUID, UUID> uuidMap(Object value) {
+    Map<UUID, UUID> out = new TreeMap<>();
+    if (value instanceof Map<?, ?> m) {
+      m.forEach(
+          (k, v) ->
+              out.put(UUID.fromString(String.valueOf(k)), UUID.fromString(String.valueOf(v))));
+    }
+    return out;
+  }
+
+  private static List<UUID> uuids(Object value) {
+    List<UUID> out = new ArrayList<>();
+    if (value instanceof List<?> list) {
+      list.forEach(x -> out.add(UUID.fromString(String.valueOf(x))));
+    }
+    return out;
+  }
+
+  /** The frozen right-to-match rules of a go-live payload; null when it carries none. */
+  private static RtmSetup rtmSetup(Object value) {
+    if (!(value instanceof Map<?, ?> m)) {
+      return null;
+    }
+    Map<UUID, Map<String, Integer>> used = new TreeMap<>();
+    if (m.get("tagUsed") instanceof Map<?, ?> byFranchise) {
+      byFranchise.forEach(
+          (f, tags) -> {
+            Map<String, Integer> perTag = new TreeMap<>();
+            if (tags instanceof Map<?, ?> t) {
+              t.forEach(
+                  (tag, n) -> {
+                    if (n instanceof Number number) {
+                      perTag.put(String.valueOf(tag), number.intValue());
+                    }
+                  });
+            }
+            used.put(UUID.fromString(String.valueOf(f)), perTag);
+          });
+    }
+    Map<String, Integer> limits = new TreeMap<>();
+    if (m.get("tagLimits") instanceof Map<?, ?> l) {
+      l.forEach(
+          (tag, n) -> {
+            if (n instanceof Number number) {
+              limits.put(String.valueOf(tag), number.intValue());
+            }
+          });
+    }
+    return new RtmSetup(
+        size(m.get("invokeSeconds"), 30),
+        size(m.get("raiseSeconds"), 20),
+        size(m.get("matchSeconds"), 30),
+        intMap(m.get("cards")),
+        used,
+        limits,
+        uuidMap(m.get("prevFranchise")),
+        java.util.Set.of());
+  }
+
   private static List<Lot> byPrice(List<Lot> lots) {
     return lots.stream()
         .sorted(Comparator.comparingLong(Lot::basePrice).thenComparingInt(Lot::no))
@@ -288,11 +455,42 @@ public final class AuctionReducer {
               card.basePrice(),
               card.stats()));
     }
+    // Retained players are numbered after every lot that is played and never enter the queue.
+    List<Integer> playable = lots.stream().map(Lot::no).toList();
+    if (e.payload().get("retained") instanceof List<?> kept) {
+      for (Object item : kept) {
+        if (item instanceof Map<?, ?> r && r.get("price") instanceof Number price) {
+          UUID franchise = UUID.fromString(String.valueOf(r.get("franchise")));
+          UUID player = UUID.fromString(String.valueOf(r.get("player")));
+          Lot card = b.catalog.get(player);
+          if (card == null) {
+            throw new IllegalStateException("No lot card for retained player " + player);
+          }
+          Lot lot =
+              new Lot(
+                  lots.size() + 1,
+                  card.playerId(),
+                  card.name(),
+                  card.country(),
+                  card.role(),
+                  card.tags(),
+                  card.set(),
+                  card.position(),
+                  card.basePrice(),
+                  card.stats());
+          lots.add(lot);
+          List<SquadEntry> squad = new ArrayList<>(b.squads.getOrDefault(franchise, List.of()));
+          squad.add(new SquadEntry(lot.no(), player, price.longValue(), true));
+          b.squads.put(franchise, squad);
+        }
+      }
+    }
+    b.rtmSetup = rtmSetup(e.payload().get("rtm"));
     b.lots = lots;
     b.lotsByPrice = byPrice(lots);
     b.currentLot = 0;
     b.lotOpen = false;
-    b.queue = new LinkedHashSet<>(lots.stream().map(Lot::no).toList());
+    b.queue = new LinkedHashSet<>(playable);
     b.unsold = new ArrayList<>();
     b.nextOpenAt = null;
     b.lastResult = null;
@@ -363,6 +561,7 @@ public final class AuctionReducer {
   }
 
   private static void clearLot(AuctionState.Builder b) {
+    b.rtm = null;
     b.currentBid = 0;
     b.leader = null;
     b.deadline = null;

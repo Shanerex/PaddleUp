@@ -9,7 +9,7 @@
 <x-dc>
 <div style="width:100%;max-width:420px;background:var(--surface);color:var(--ink);border-radius:28px;padding:22px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px;box-shadow:0 20px 60px oklch(0 0 0 / 0.3);font-family:'Plus Jakarta Sans',system-ui,sans-serif">
   <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:11px;font-weight:800;letter-spacing:0.06em;padding:5px 10px;border-radius:999px;background:var(--warn-tint);color:var(--warn-ink)">RIGHT TO MATCH</span><span style="font-family:'DM Mono',monospace;font-size:22px;font-weight:500;color:var(--warn-ink)">{{ v.rtm.time }}</span></div>
-  <div style="display:flex;gap:12px;align-items:center"><span style="width:48px;height:48px;border-radius:14px;background:{{ v.rtm.bg }};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex-shrink:0">{{ v.rtm.id }}</span><div style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:800;font-size:18px;letter-spacing:-0.02em;line-height:1.2">{{ v.rtm.team }} played their RTM card</span><span style="font-size:13px;color:var(--ink-2)">on {{ v.lot.name }}, their player last season</span></div></div>
+  <div style="display:flex;gap:12px;align-items:center"><span style="width:48px;height:48px;border-radius:14px;background:{{ v.rtm.bg }};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex-shrink:0">{{ v.rtm.id }}</span><div style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:800;font-size:18px;letter-spacing:-0.02em;line-height:1.2">{{ v.rtm.head }}</span><span style="font-size:13px;color:var(--ink-2)">{{ v.rtm.sub }}</span></div></div>
   <sc-if value="{{ v.rtm.isRaise }}" hint-placeholder-val="{{ true }}">
     <div style="display:flex;flex-direction:column;gap:14px">
       <div style="font-size:14px;line-height:1.5;color:var(--ink-2);text-wrap:pretty">They'll match your <b style="font-family:'DM Mono',monospace;font-weight:500;color:var(--ink)">{{ v.rtm.amount }}</b>. You get <b style="color:var(--ink)">one final raise</b>. If they match that too, they keep him and pay it.</div>
@@ -20,8 +20,26 @@
       <div style="font-size:12px;color:var(--ink-2)">One decision. No take-backs. Your guard still applies.</div>
     </div>
   </sc-if>
+  <!-- 17 retention-rtm (approved 2026-12-04): the RTM franchise's prompts. isOffer = use the card or pass (T_invoke; timeout = pass).
+       isMatch = after the winner's one final raise, match or decline (T_match; timeout = decline). The card is spent only on a match. -->
+  <sc-if value="{{ v.rtm.isOffer }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div style="font-size:14px;line-height:1.5;color:var(--ink-2);text-wrap:pretty">Play an RTM card to take him back at <b style="font-family:'DM Mono',monospace;font-weight:500;color:var(--ink)">{{ v.rtm.amount }}</b>. They get <b style="color:var(--ink)">one final raise</b> first, then you decide whether to match it.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:16px;background:var(--team-tint)"><span style="font-size:13px;font-weight:700;color:var(--team-ink)">RTM cards</span><span style="font-family:'DM Mono',monospace;font-size:16px;color:var(--team-ink)">{{ v.rtm.cards }}</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button onClick="{{ onRaise }}" style="flex:1 1 160px;height:52px;border:0;border-radius:14px;background:var(--team);color:var(--on-team);font:inherit;font-weight:700;font-size:15px;cursor:pointer">Play RTM card</button><button onClick="{{ onDecline }}" style="flex:1 1 140px;height:52px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;font-weight:700;font-size:15px;cursor:pointer">Pass</button></div>
+      <div style="font-size:12px;color:var(--ink-2)">One decision. No reply by the timer counts as a pass. Passing keeps your card.</div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ v.rtm.isMatch }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div style="font-size:14px;line-height:1.5;color:var(--ink-2);text-wrap:pretty">Their final raise took it from <span style="font-family:'DM Mono',monospace;color:var(--ink)">{{ v.rtm.held }}</span> to <b style="font-family:'DM Mono',monospace;font-weight:500;color:var(--ink)">{{ v.rtm.amount }}</b>. Match it and he's yours; that uses one card. Decline and he goes to them, and you keep the card.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:16px;background:var(--surface-2)"><span style="font-size:13px;color:var(--ink-2)">RTM cards after a match</span><span style="font-family:'DM Mono',monospace;font-size:16px">{{ v.rtm.cardsAfter }}</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button onClick="{{ onRaise }}" style="flex:1 1 160px;height:52px;border:0;border-radius:14px;background:var(--team);color:var(--on-team);font:inherit;font-weight:700;font-size:15px;cursor:pointer">Match {{ v.rtm.amount }}</button><button onClick="{{ onDecline }}" style="flex:1 1 140px;height:52px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;font-weight:700;font-size:15px;cursor:pointer">Decline</button></div>
+      <div style="font-size:12px;color:var(--ink-2)">One decision. No reply by the timer counts as a decline. Your guard still applies.</div>
+    </div>
+  </sc-if>
   <sc-if value="{{ v.rtm.isWaiting }}" hint-placeholder-val="{{ false }}">
-    <div style="display:flex;align-items:center;gap:10px;padding:14px;border-radius:16px;background:var(--surface-2);font-size:14px;font-weight:600"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1">progress_activity</span>{{ v.rtm.team }} is deciding whether to match {{ v.bid }}…</div>
+    <div style="display:flex;align-items:center;gap:10px;padding:14px;border-radius:16px;background:var(--surface-2);font-size:14px;font-weight:600"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1">progress_activity</span>{{ v.rtm.waitText }}</div>
   </sc-if>
   <sc-if value="{{ v.rtm.isDone }}" hint-placeholder-val="{{ false }}">
     <div style="display:flex;align-items:center;gap:10px;padding:14px;border-radius:16px;background:var(--ok-tint);font-size:14px;font-weight:600;line-height:1.45"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;color:var(--ok)">gavel</span>{{ v.rtm.result }}</div>

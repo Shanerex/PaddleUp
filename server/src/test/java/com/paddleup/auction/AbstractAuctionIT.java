@@ -109,9 +109,12 @@ public abstract class AbstractAuctionIT extends AbstractRoomsIT {
         room);
   }
 
+  /** A Fresh schedule (or a reschedule): no retention, whatever the pack's default mode is. */
   protected ResponseEntity<String> schedule(Room room, Instant startsAt) {
     return put(
-        room.commissioner(), auction(room, "/schedule"), Map.of("startsAt", startsAt.toString()));
+        room.commissioner(),
+        auction(room, "/schedule"),
+        Map.of("startsAt", startsAt.toString(), "mode", "fresh"));
   }
 
   /** Schedules for {@link #T0}, moves the clock there and ticks: lot 1 is open. */

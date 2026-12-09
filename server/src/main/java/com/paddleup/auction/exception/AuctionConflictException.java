@@ -9,6 +9,9 @@ public class AuctionConflictException extends RuntimeException {
   /** The auction is live or finished and can no longer be scheduled. */
   public static final String LOCKED = "locked";
 
+  /** The schedule's mode or retention close cannot change once scheduled. */
+  public static final String MODE_LOCKED = "mode_locked";
+
   private final String code;
 
   public AuctionConflictException(String code, String message) {

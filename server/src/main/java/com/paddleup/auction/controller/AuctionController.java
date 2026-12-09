@@ -11,6 +11,8 @@ import com.paddleup.auction.dto.PassRequest;
 import com.paddleup.auction.dto.PicksRequest;
 import com.paddleup.auction.dto.PresenceDto;
 import com.paddleup.auction.dto.ReadyRequest;
+import com.paddleup.auction.dto.RetentionRequest;
+import com.paddleup.auction.dto.RtmRequest;
 import com.paddleup.auction.dto.ScheduleRequest;
 import com.paddleup.auction.dto.TicketDto;
 import com.paddleup.auction.service.AuctionService;
@@ -86,6 +88,16 @@ class AuctionController {
   @PutMapping(value = "/picks", consumes = MediaType.APPLICATION_JSON_VALUE)
   IntentResultDto picks(@PathVariable UUID roomId, @RequestBody PicksRequest request) {
     return auction.picks(currentUser.require(), roomId, request);
+  }
+
+  @PutMapping(value = "/retention", consumes = MediaType.APPLICATION_JSON_VALUE)
+  IntentResultDto retention(@PathVariable UUID roomId, @RequestBody RetentionRequest request) {
+    return auction.retention(currentUser.require(), roomId, request);
+  }
+
+  @PostMapping(value = "/rtm", consumes = MediaType.APPLICATION_JSON_VALUE)
+  IntentResultDto rtm(@PathVariable UUID roomId, @RequestBody RtmRequest request) {
+    return auction.rtm(currentUser.require(), roomId, request);
   }
 
   @PutMapping(value = "/ready", consumes = MediaType.APPLICATION_JSON_VALUE)
