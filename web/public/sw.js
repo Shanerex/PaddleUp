@@ -14,7 +14,8 @@ const MAX_ASSETS = 200;
 const OFFLINE_URL = "/offline.html";
 const SAVED_HEADER = "x-pu-saved-at";
 
-const PAGE = /^\/rooms\/[^/]+\/(standings|squads)\/?$/;
+const PAGE = /^\/rooms\/[^/]+\/(standings|squads)$/;
+const SIGN_IN = /^\/sign-in(\/|$)/;
 // The /api reads those two pages make (the room's auction state included: squads reads it). They
 // are saved and served only for a request made by one of those two pages (see allowedRequester),
 // so the auction screen and every other page never get a saved answer. /api/rooms/packs is the
@@ -136,9 +137,40 @@ async function offlinePage() {
   );
 }
 
-/** A page navigation the server answered with a redirect: the middleware sending an ended session to sign-in. */
+/** A page navigation the server answered with a redirect. */
 function sentAway(response) {
   return response.type === "opaqueredirect" || response.redirected || (response.status >= 300 && response.status < 400);
+}
+
+/** Where a redirect leads when the worker can see it (a followed one, or a 3xx with its Location); else null. */
+function destination(response, requestUrl) {
+  try {
+    if (response.redirected) return new URL(response.url);
+    const location = response.headers.get("Location");
+    if (response.status >= 300 && response.status < 400 && location) return new URL(location, requestUrl);
+  } catch {
+    // Not a url worth reading.
+  }
+  return null;
+}
+
+/**
+ * The middleware sends an ended session to sign-in: that, and only that, wipes what was saved (a
+ * redirect anywhere else says nothing about the session). A navigation's redirect is opaque, so
+ * its destination is found by asking again and following it.
+ */
+async function clearIfSignedOut(response, request) {
+  let to = destination(response, request.url);
+  if (!to && response.type === "opaqueredirect") {
+    try {
+      const probe = await fetch(request.url, { credentials: "same-origin" });
+      to = probe.redirected ? new URL(probe.url) : null;
+      await probe.body?.cancel?.();
+    } catch {
+      return; // offline or refused: nothing says the session ended
+    }
+  }
+  if (to && to.origin === self.location.origin && SIGN_IN.test(to.pathname)) await clearSaved();
 }
 
 /** The backend is restarting or cold: a gateway or server error is no answer for a page or a read. */
@@ -159,9 +191,9 @@ async function fromNetworkFirst(event, kind) {
     if (request.mode === "navigate") return offlinePage();
     throw error;
   }
-  // The session ended: the page was sent to sign-in. What was saved for that user goes.
+  // A page sent away: to sign-in means the session ended, and what was saved for that user goes.
   if (kind === "page" && sentAway(response)) {
-    event.waitUntil(clearSaved());
+    event.waitUntil(clearIfSignedOut(response, request));
     return response;
   }
   // Online but the backend is down (a restart, a cold start): the saved copy, when there is one.
@@ -188,6 +220,38 @@ async function navigateOther(event) {
   }
 }
 
+const ASSET_REF = /\/_next\/static\/[^"'\\\s<>)]+/g;
+const MAX_REFERENCED = 80;
+
+/**
+ * The app files a saved page needs to start offline. A page saved on request (a first visit, a
+ * link) was loaded before the worker could see its files, so they are fetched and kept now: those
+ * its HTML names, then the files its stylesheets name (the fonts).
+ */
+async function keepFilesOf(html, started) {
+  const done = new Set();
+  const queue = [html];
+  const cache = await caches.open(ASSET_CACHE);
+  while (queue.length && done.size < MAX_REFERENCED) {
+    const text = queue.shift();
+    for (const ref of text.match(ASSET_REF) ?? []) {
+      const url = new URL(ref.replace(/&amp;/g, "&"), self.location.origin);
+      if (done.has(url.href) || done.size >= MAX_REFERENCED) continue;
+      done.add(url.href);
+      if (started !== generation) return; // signed out meanwhile
+      if (await cache.match(url.href)) continue;
+      try {
+        const file = await fetch(url.href);
+        if (!storable(file)) continue;
+        if (url.pathname.endsWith(".css")) queue.push(await file.clone().text());
+        await store(ASSET_CACHE, new Request(url.href), file, started);
+      } catch {
+        // A file that cannot be had now is kept the next time the page is opened online.
+      }
+    }
+  }
+}
+
 /** Fetches and keeps the standings or squads page the visitor is on, for pages reached by a link. */
 async function savePage(raw) {
   let u;
@@ -201,7 +265,10 @@ async function savePage(raw) {
   try {
     const request = new Request(u.href, { headers: { Accept: "text/html" }, credentials: "same-origin" });
     const response = await fetch(request);
-    if (storable(response)) await store(DATA_CACHE, request, response, started);
+    if (!storable(response)) return;
+    const html = await response.clone().text();
+    await store(DATA_CACHE, request, response, started);
+    await keepFilesOf(html, started);
   } catch {
     // Offline or refused: the page is saved the next time it is opened online.
   }

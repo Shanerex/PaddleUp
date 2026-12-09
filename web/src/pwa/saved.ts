@@ -16,6 +16,11 @@ let savedAt: number | null = null;
 let load = 0;
 // The latest answer of each read this load made: when it was saved, or null when it came live.
 const reads = new Map<string, number | null>();
+// A start order for the reads: an answer that started before the one already recorded for the same
+// url is ignored (answers can arrive out of order). `started` holds the urls this load has read.
+let sequence = 0;
+const recorded = new Map<string, number>();
+const started = new Set<string>();
 const subscribers = new Set<() => void>();
 
 function publish() {
@@ -30,6 +35,8 @@ function publish() {
 function reset() {
   load++;
   reads.clear();
+  recorded.clear();
+  started.clear();
   publish();
 }
 
@@ -38,13 +45,37 @@ function reset() {
  * started in; an answer from an earlier load is ignored). The page is in its offline
  * state while any read of this load shows a saved copy, with the oldest save it drew on: a live
  * answer for one read does not end it while another is still from the copy. Reading the same url
- * again replaces its earlier answer, so when every read goes live again the state ends.
+ * again replaces its earlier answer, so when every read goes live again the state ends. `seq`
+ * (from `readStarted`) orders the answers: one that started before the recorded one is ignored.
  */
-export function noteRead(headers: Pick<Headers, "get"> | undefined, key: string = "", from: number = load): void {
+export function noteRead(
+  headers: Pick<Headers, "get"> | undefined,
+  key: string = "",
+  from: number = load,
+  seq: number = ++sequence,
+): void {
   if (from !== load) return; // a late answer for an earlier page
+  if ((recorded.get(key) ?? -1) > seq) return; // a late answer to an older read of the same url
+  recorded.set(key, seq);
   const saved = Number(headers?.get?.(SAVED_HEADER));
   reads.set(key, Number.isFinite(saved) && saved > 0 ? saved : null);
   publish();
+}
+
+/** A read of `key` starts now: its place in the order of answers (hand it back to `noteRead`). */
+export function readStarted(key: string): number {
+  if (key) started.add(key);
+  return ++sequence;
+}
+
+/**
+ * The worker has just taken control of this page (a first visit, a Shift+Reload): the reads it made
+ * before that went to the network unseen, so they are asked for again, and the worker keeps them.
+ */
+function rereadForWorker(): void {
+  for (const key of started) {
+    if (key.startsWith("/api/")) void fetch(key, { credentials: "same-origin" }).catch(() => {});
+  }
 }
 
 /** The page load a read starts in; hand it back to `noteRead` when the read ends. */
@@ -92,6 +123,11 @@ export function useSavedPage(on: boolean = true): void {
     // controller (a first visit, a Shift+Reload) nothing saw the request, so the worker is asked.
     const seen = typeof navigator !== "undefined" && !!navigator.serviceWorker?.controller && loadedByBrowser();
     if (!seen) tellWorker({ type: SAVE_PAGE_MESSAGE, url: window.location.pathname + window.location.search });
+    const sw = typeof navigator !== "undefined" ? navigator.serviceWorker : undefined;
+    if (!sw || sw.controller || typeof sw.addEventListener !== "function") return;
+    const onControl = () => rereadForWorker();
+    sw.addEventListener("controllerchange", onControl, { once: true });
+    return () => sw.removeEventListener("controllerchange", onControl);
   }, [on]);
 }
 

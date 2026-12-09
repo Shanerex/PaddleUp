@@ -35,7 +35,7 @@ vi.mock("../../../../auction/live", async (importOriginal) => ({
 import { getAuction, getMembers, getPlayerSeason, getPool, getRoom, getTicket, type AuctionState, type Member, type Pool, type Room } from "../../../../api/client";
 import { noteRead, resetSaved, SAVED_HEADER } from "../../../../pwa/saved";
 import { startText } from "./squad-panel";
-import { FALLBACK_MS, SquadsView } from "./squads-view";
+import { FALLBACK_MS, SquadsView, useFallbackState } from "./squads-view";
 
 afterEach(() => {
   cleanup();
@@ -461,15 +461,19 @@ describe("SquadsView during a short drop", () => {
     render(<SquadsView roomId="room-1" />);
     await screen.findAllByTestId("squad-player");
     // The poll is answered from the saved copy, which is older than what the live feed holds.
-    vi.mocked(getAuction).mockImplementation(async () => {
-      noteRead(new Headers({ [SAVED_HEADER]: "2000" }), "/api/rooms/room-1/auction");
+    let polls = 0;
+    vi.mocked(getAuction).mockImplementation(async (_id, mode, onHeaders) => {
+      if (mode === "poll") {
+        polls++;
+        onHeaders?.(new Headers({ [SAVED_HEADER]: "2000" }));
+      }
       return auction({ lastSeq: 1 });
     });
     vi.mocked(getTicket).mockRejectedValue(new Error("down"));
     await act(async () => sockets[0].handlers.onClose());
 
     expect(await screen.findByTestId("squads-offline")).toBeTruthy();
-    await waitFor(() => expect(vi.mocked(getAuction).mock.calls.length).toBeGreaterThan(1));
+    await waitFor(() => expect(polls).toBeGreaterThan(0));
     expect(screen.queryByTestId("offline-banner")).toBeNull();
     expect(screen.getByTestId("squads-offline")).toBeTruthy();
   });
@@ -479,8 +483,8 @@ describe("SquadsView during a short drop", () => {
     setup(auction({ lastSeq: 1 }));
     render(<SquadsView roomId="room-1" />);
     await screen.findAllByTestId("squad-player");
-    vi.mocked(getAuction).mockImplementation(async () => {
-      noteRead(new Headers({ [SAVED_HEADER]: "2000" }), "/api/rooms/room-1/auction");
+    vi.mocked(getAuction).mockImplementation(async (_id, mode, onHeaders) => {
+      if (mode === "poll") onHeaders?.(new Headers({ [SAVED_HEADER]: "2000" }));
       return auction({ lastSeq: 5 });
     });
     vi.mocked(getTicket).mockRejectedValue(new Error("down"));
@@ -525,8 +529,37 @@ describe("SquadsView season points", () => {
 
   it("opens on the franchise named in the link", async () => {
     setup();
+    window.history.pushState({}, "", "/rooms/room-1/squads?franchise=fb");
     render(<SquadsView roomId="room-1" initialFranchise="fb" />);
 
     expect((await screen.findByTestId("squad-panel")).getAttribute("data-franchise")).toBe("fb");
+    window.history.pushState({}, "", "/");
+  });
+
+  it("opens on the franchise in the address, not the one the page was saved with (a copy served for another ?franchise=)", async () => {
+    setup();
+    window.history.pushState({}, "", "/rooms/room-1/squads?franchise=fb");
+    render(<SquadsView roomId="room-1" initialFranchise="fa" />);
+    await waitFor(() => expect(screen.getByTestId("squad-panel").getAttribute("data-franchise")).toBe("fb"));
+    cleanup();
+    // The address names none: the default (my own squad), not the saved copy's pick.
+    window.history.pushState({}, "", "/rooms/room-1/squads");
+    render(<SquadsView roomId="room-1" initialFranchise="fb" />);
+    await waitFor(() => expect(screen.getByTestId("squad-panel").getAttribute("data-franchise")).toBe("fa"));
+    window.history.pushState({}, "", "/");
+  });
+});
+
+describe("useFallbackState", () => {
+  it("drops the old outage's answer when the feed comes back, so the next outage starts empty", async () => {
+    const { renderHook } = await import("@testing-library/react");
+    vi.mocked(getAuction).mockResolvedValueOnce(auction({ lastSeq: 9 }));
+    const hook = renderHook(({ active }) => useFallbackState("room-1", active), { initialProps: { active: true } });
+    await waitFor(() => expect(hook.result.current?.state.lastSeq).toBe(9));
+    hook.rerender({ active: false });
+    expect(hook.result.current).toBeNull();
+    vi.mocked(getAuction).mockReturnValue(new Promise(() => {})); // the next poll has not answered
+    hook.rerender({ active: true });
+    expect(hook.result.current).toBeNull();
   });
 });

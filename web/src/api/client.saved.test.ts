@@ -4,12 +4,13 @@ const order: string[] = [];
 vi.mock("../pwa/saved", () => ({
   SAVED_HEADER: "x-pu-saved-at",
   currentLoad: () => 0,
+  readStarted: vi.fn(() => 7),
   noteRead: vi.fn(() => order.push("noteRead")),
   clearSavedData: vi.fn(async () => void order.push("clear")),
 }));
 
-import { clearSavedData, noteRead } from "../pwa/saved";
-import { getMe, getRoom, signOut, updateProfile, verifyCode, verifyLink } from "./client";
+import { clearSavedData, noteRead, readStarted } from "../pwa/saved";
+import { getAuction, getMe, getRoom, signOut, updateProfile, verifyCode, verifyLink } from "./client";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -30,6 +31,22 @@ describe("saved copies in the api client", () => {
     expect(noteRead).toHaveBeenCalledTimes(1);
     expect(vi.mocked(noteRead).mock.calls[0][0]?.get("x-pu-saved-at")).toBe("5000");
     expect(vi.mocked(noteRead).mock.calls[0][1]).toBe("/api/rooms/r1");
+  });
+
+  it("orders a read's answer by when the read started, so a late older answer can be ignored", async () => {
+    vi.stubGlobal("fetch", ok());
+    await getRoom("r1");
+    expect(readStarted).toHaveBeenCalledWith("/api/rooms/r1");
+    expect(vi.mocked(noteRead).mock.calls[0][3]).toBe(7);
+  });
+
+  it("hands a poll's headers to its caller instead of the tracker (the caller notes it only if it shows it)", async () => {
+    vi.stubGlobal("fetch", ok({ "x-pu-saved-at": "5000" }));
+    const seen = vi.fn();
+    await getAuction("r1", "poll", seen);
+    expect(noteRead).not.toHaveBeenCalled();
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(seen.mock.calls[0][0].get("x-pu-saved-at")).toBe("5000");
   });
 
   it("does not let a write's answer end the offline state", async () => {

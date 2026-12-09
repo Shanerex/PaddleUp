@@ -1,6 +1,6 @@
 import { pageClock } from "../auction/clock";
 import type { components } from "./generated";
-import { clearSavedData, currentLoad, noteRead, SAVED_HEADER } from "../pwa/saved";
+import { clearSavedData, currentLoad, noteRead, readStarted, SAVED_HEADER } from "../pwa/saved";
 
 export type Profile = components["schemas"]["ProfileDto"];
 export type ProfileUpdate = components["schemas"]["UpdateProfileRequest"];
@@ -119,8 +119,14 @@ export class ApiError extends Error {
  * `live`: the answer must be the server's own. One the service worker served from what this device
  * saved is refused (a 503), so a live feed never installs a stale state or feeds a stale clock.
  */
-async function request(path: string, init: RequestInit = {}, opts: { live?: boolean } = {}): Promise<Response> {
+async function request(
+  path: string,
+  init: RequestInit = {},
+  opts: { live?: boolean; onRead?: (headers: Headers) => void } = {},
+): Promise<Response> {
   const load = currentLoad();
+  const isRead = !init.method || init.method === "GET";
+  const order = isRead ? readStarted(path) : 0;
   // A FormData body sets its own multipart Content-Type (with the boundary).
   const headers = init.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : undefined;
   const sentAt = performance.now();
@@ -133,7 +139,11 @@ async function request(path: string, init: RequestInit = {}, opts: { live?: bool
   const date = saved ? NaN : Date.parse(response.headers?.get?.("Date") ?? "");
   if (Number.isFinite(date)) pageClock.observe(date + 500, sentAt, performance.now());
   // A read the service worker answered from what this device saved says so in a header.
-  if (!init.method || init.method === "GET") noteRead(response.headers, path, load);
+  // `onRead`: the caller notes it, once it knows the answer is what the page shows.
+  if (isRead) {
+    if (opts.onRead) opts.onRead(response.headers);
+    else noteRead(response.headers, path, load, order);
+  }
   if (!response.ok) {
     const retry = Number(response.headers?.get?.("Retry-After"));
     throw new ApiError(
@@ -337,8 +347,11 @@ export async function importDataset(packId: string, file: File): Promise<ImportR
 }
 
 /** The auction's full state; rejects with a 404 `no_auction` until one is scheduled. */
-export async function getAuction(id: string, mode?: "live"): Promise<AuctionState> {
-  return (await request(auctionPath(id), {}, { live: mode === "live" })).json();
+export async function getAuction(id: string, mode?: "live" | "poll", onHeaders?: (headers: Headers) => void): Promise<AuctionState> {
+  // "poll": the answer's headers go to `onHeaders`, not the saved-at tracker, so the caller can
+  // count the answer only while it is what the page shows.
+  const opts = mode === "poll" ? { onRead: (h: Headers) => onHeaders?.(h) } : { live: mode === "live" };
+  return (await request(auctionPath(id), {}, opts)).json();
 }
 
 /** The read key (and url) of a room's auction state. */

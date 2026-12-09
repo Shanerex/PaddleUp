@@ -114,6 +114,30 @@ test.describe("offline standings and squads", () => {
     await context.close();
   });
 
+  test("a first visit (no worker yet) is saved too, with its reads and app files: offline right after, with no reload under the worker in between", async ({ browser }) => {
+    test.setTimeout(180_000);
+    const fx = await seedRoom({ managers: 2, startInSec: 600 });
+    const context = await contextFor(browser, fx.managers[0].cookie);
+    const page = await context.newPage();
+    await page.goto(standingsUrl(fx)); // the worker is not installed yet: nothing of this load is seen by it
+    await expect(page.getByTestId("standings").first()).toBeVisible({ timeout: 15_000 });
+    const live = await page.getByTestId("standing-row").allInnerTexts();
+    expect(live.length).toBeGreaterThan(0);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await controlled(page); // taking control makes the page ask for its reads again, through the worker
+    await sleep(2500); // let the worker store the page, its files and those reads
+    const saved = await savedUrls(page);
+    expect(saved).toContain(standingsUrl(fx));
+    expect(saved.some((u) => u.includes("/scoring/standings"))).toBe(true);
+
+    await offline(context);
+    await page.reload();
+    await expect(page.getByTestId("standing-row")).toHaveCount(live.length, { timeout: 15_000 });
+    await expect(page.getByTestId("offline-banner")).toContainText("Showing standings saved at");
+    expect(await page.getByTestId("standing-row").allInnerTexts()).toEqual(live);
+    await context.close();
+  });
+
   test("a page never opened, and any other room page, show the plain offline fallback; the auction keeps its reconnecting state", async ({ browser }) => {
     test.setTimeout(180_000);
     const fx = await seedRoom({ managers: 2, startInSec: 600, open: 30, bid: 20 });

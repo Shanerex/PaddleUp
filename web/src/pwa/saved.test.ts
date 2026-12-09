@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearSavedData, currentLoad, noteRead, resetSaved, savedTimeText, SAVED_HEADER, useSavedPage } from "./saved";
+import { clearSavedData, currentLoad, noteRead, readStarted, resetSaved, savedTimeText, SAVED_HEADER, useSavedPage } from "./saved";
 
 afterEach(() => {
   resetSaved();
@@ -38,6 +38,21 @@ describe("saved-at tracking", () => {
     renderHook(() => useSavedPage()); // the next load starts live
     act(() => noteRead(new Headers()));
     expect(seen.result.current).toBeNull();
+  });
+
+  it("ignores an answer that started before the one already recorded for the same read (answers arrive out of order)", async () => {
+    const { renderHook, act } = await import("@testing-library/react");
+    const { useSavedAt } = await import("./saved");
+    const seen = renderHook(() => useSavedAt());
+    renderHook(() => useSavedPage());
+    const older = readStarted("/a");
+    const newer = readStarted("/a");
+    act(() => noteRead(new Headers(), "/a", currentLoad(), newer)); // the newer read came live first
+    act(() => noteRead(new Headers({ [SAVED_HEADER]: "2000" }), "/a", currentLoad(), older)); // the older one, from the copy, lands late
+    expect(seen.result.current).toBeNull();
+    const later = readStarted("/a");
+    act(() => noteRead(new Headers({ [SAVED_HEADER]: "2000" }), "/a", currentLoad(), later));
+    expect(seen.result.current).toBe(2000);
   });
 
   it("ignores a header that is not a time", () => {
@@ -113,6 +128,44 @@ describe("a page that keeps its own saved copy", () => {
     expect(seen.result.current).toBeNull();
     act(() => noteRead(new Headers({ [SAVED_HEADER]: "3000" }), "/now", currentLoad()));
     expect(seen.result.current).toBe(3000);
+  });
+
+  it("re-runs the page's reads once the worker takes control, so the worker stores them (first visit, Shift+Reload)", async () => {
+    const { renderHook } = await import("@testing-library/react");
+    const bus = new EventTarget();
+    const sw = Object.assign(bus, { controller: null as unknown, ready: new Promise(() => {}) });
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: sw });
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}"));
+    vi.stubGlobal("fetch", fetchMock);
+    renderHook(() => useSavedPage());
+    readStarted("/api/rooms/r1/members");
+    readStarted("/api/rooms/r1/scoring/standings");
+    expect(fetchMock).not.toHaveBeenCalled(); // nothing worker-side yet: they went to the network unseen
+    sw.controller = {};
+    bus.dispatchEvent(new Event("controllerchange"));
+    expect(fetchMock.mock.calls.map((c) => c[0]).sort()).toEqual(["/api/rooms/r1/members", "/api/rooms/r1/scoring/standings"]);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ credentials: "same-origin" });
+  });
+
+  it("does not re-run the reads for a page the worker already controlled, after the page went, or for a page it may not keep", async () => {
+    const { renderHook } = await import("@testing-library/react");
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}"));
+    vi.stubGlobal("fetch", fetchMock);
+    const controlled = Object.assign(new EventTarget(), { controller: { postMessage: vi.fn() } });
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: controlled });
+    renderHook(() => useSavedPage());
+    readStarted("/api/rooms/r1/members");
+    controlled.dispatchEvent(new Event("controllerchange"));
+
+    const bare = Object.assign(new EventTarget(), { controller: null as unknown, ready: new Promise(() => {}) });
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: bare });
+    const gone = renderHook(() => useSavedPage());
+    readStarted("/api/rooms/r1/members");
+    gone.unmount();
+    bare.dispatchEvent(new Event("controllerchange"));
+    renderHook(() => useSavedPage(false));
+    bare.dispatchEvent(new Event("controllerchange"));
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("does nothing when told it is not a page to save", async () => {

@@ -218,11 +218,11 @@ describe("service worker routing", () => {
     expect(sw.stores.size).toBe(0);
   });
 
-  it.each([
-    ["an opaque redirect (status 0)", () => Object.defineProperty(new Response(null), "type", { value: "opaqueredirect" })],
-    ["a followed redirect", () => Object.defineProperty(new Response("<html>sign in</html>"), "redirected", { value: true })],
-    ["a 302", () => new Response(null, { status: 302, headers: { Location: "/sign-in" } })],
-  ])("clears what was saved when a saved page's navigation is sent to sign-in: %s", async (_name, make) => {
+  const withUrl = (res: Response, url: string) => Object.defineProperty(res, "url", { value: `${ORIGIN}${url}` });
+  const followedTo = (url: string) => withUrl(Object.defineProperty(new Response("<html>x</html>"), "redirected", { value: true }), url);
+  const opaque = () => Object.defineProperty(new Response(null), "type", { value: "opaqueredirect" });
+  /** Saves the standings page and one read, then answers the next navigation to it with `answer`. */
+  async function signedAway(answer: () => Response, probe?: () => Response) {
     const html = () => new Response("<html>page</html>", { status: 200, headers: { "Content-Type": "text/html" } });
     await keepOfflinePage(sw);
     sw.net.mockResolvedValueOnce(html());
@@ -232,13 +232,51 @@ describe("service worker routing", () => {
     await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS);
     await sw.flush();
     expect(sw.stores.has("pu-data-v1")).toBe(true);
-
-    sw.net.mockResolvedValueOnce(make());
+    sw.net.mockResolvedValueOnce(answer());
+    if (probe) sw.net.mockResolvedValueOnce(probe());
     await sw.fetchEvent("/rooms/r1/standings", { mode: "navigate" });
     await sw.flush();
+  }
 
+  it.each([
+    ["a followed redirect to sign-in", () => followedTo("/sign-in?next=%2Frooms%2Fr1%2Fstandings")],
+    ["a 302 to sign-in", () => new Response(null, { status: 302, headers: { Location: "/sign-in" } })],
+  ])("clears what was saved when a saved page's navigation is sent to sign-in: %s", async (_name, make) => {
+    await signedAway(make);
     expect(sw.stores.has("pu-data-v1")).toBe(false);
     expect(sw.stores.has("pu-static-v1")).toBe(true); // the offline page holds no user data
+  });
+
+  it("clears what was saved when an opaque redirect (a navigation's) turns out to lead to sign-in", async () => {
+    await signedAway(opaque, () => followedTo("/sign-in?next=%2Frooms%2Fr1%2Fstandings"));
+    expect(sw.net).toHaveBeenLastCalledWith(`${ORIGIN}/rooms/r1/standings`, expect.anything());
+    expect(sw.stores.has("pu-data-v1")).toBe(false);
+  });
+
+  it.each([
+    ["a followed redirect elsewhere", () => followedTo("/rooms/r1")],
+    ["a 308 elsewhere", () => new Response(null, { status: 308, headers: { Location: "/rooms/r1/standings?x=1" } })],
+    ["a followed redirect to a page that only starts with sign-in", () => followedTo("/sign-in-help")],
+  ])("keeps what was saved when the redirect does not lead to sign-in: %s", async (_name, make) => {
+    await signedAway(make);
+    expect(sw.stores.has("pu-data-v1")).toBe(true);
+  });
+
+  it("keeps what was saved when an opaque redirect leads elsewhere, or the probe cannot be made", async () => {
+    await signedAway(opaque, () => new Response("<html>moved</html>"));
+    expect(sw.stores.has("pu-data-v1")).toBe(true);
+    sw.net.mockResolvedValueOnce(opaque()).mockImplementationOnce(down);
+    await sw.fetchEvent("/rooms/r1/standings", { mode: "navigate" });
+    await sw.flush();
+    expect(sw.stores.has("pu-data-v1")).toBe(true);
+  });
+
+  it("matches the standings and squads pages without a trailing slash only", async () => {
+    sw.net.mockResolvedValue(new Response("<html>x</html>"));
+    await keepOfflinePage(sw);
+    await sw.fetchEvent("/rooms/r1/standings/", { mode: "navigate" });
+    await sw.flush();
+    expect(sw.stores.has("pu-data-v1")).toBe(false);
   });
 
   it.each([500, 502, 503, 504])("serves the saved copy of a page and of a read when the backend answers %i", async (status) => {
@@ -471,6 +509,37 @@ describe("service worker routing", () => {
     const res = (await sw.fetchEvent("/rooms/r1/squads?franchise=f1", { mode: "navigate" })) as Response;
     expect(await res.text()).toBe("<html>squads</html>");
     expect(res.headers.get("x-pu-saved-at")).not.toBeNull();
+  });
+
+  it("keeps the /_next/static files the page it saves names, and the fonts their stylesheets name, so it starts offline (first visit)", async () => {
+    const files: Record<string, string> = {
+      "/rooms/r1/standings": '<html><script src="/_next/static/chunks/a.js?v=1&amp;w=2"></script><link href="/_next/static/css/b.css"></html>',
+      "/_next/static/chunks/a.js": "js",
+      "/_next/static/css/b.css": "@font-face{src:url(/_next/static/media/f.woff2)}",
+      "/_next/static/media/f.woff2": "font",
+    };
+    sw.net.mockImplementation(async (r) => {
+      const url = new URL(typeof r === "string" ? r : r.url, ORIGIN);
+      return new Response(files[url.pathname] ?? "x", { headers: { "Content-Type": "text/plain" } });
+    });
+    await sw.dispatch("message", { data: { type: "pu-save-page", url: "/rooms/r1/standings" } });
+    sw.net.mockImplementation(down);
+    for (const path of ["/_next/static/chunks/a.js?v=1&w=2", "/_next/static/css/b.css", "/_next/static/media/f.woff2"]) {
+      const res = (await sw.fetchEvent(path)) as Response;
+      expect(res.ok, path).toBe(true);
+    }
+  });
+
+  it("does not fetch an app file it already holds", async () => {
+    const page = '<html><script src="/_next/static/chunks/a.js"></script><script src="/_next/static/chunks/b.js"></script></html>';
+    const cache = new FakeCache();
+    await cache.put("/_next/static/chunks/a.js", new Response("held"));
+    sw.stores.set("pu-assets-v1", cache);
+    sw.net.mockImplementation(async (r) => new Response((typeof r === "string" ? r : r.url).endsWith("standings") ? page : "js"));
+    await sw.dispatch("message", { data: { type: "pu-save-page", url: "/rooms/r1/standings" } });
+    const asked = sw.net.mock.calls.map((c) => String(typeof c[0] === "string" ? c[0] : (c[0] as Request).url));
+    expect(asked.some((u) => u.endsWith("chunks/a.js"))).toBe(false);
+    expect(asked.some((u) => u.endsWith("chunks/b.js"))).toBe(true);
   });
 
   it.each([

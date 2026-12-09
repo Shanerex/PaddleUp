@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Offline · PaddleUp</title>
-<!-- Design ref: App Screens 11a (Home `offlinePage`), approved 2026-12-09. Inline SVG stands in for the cloud_off glyph: the icon font may not be on the device. -->
+<!-- --on-brand is the mock's own button ink (#fffaf6): docs/design/README.md has no token for it. Design ref: App Screens 11a (Home `offlinePage`), approved 2026-12-09. Inline SVG stands in for the cloud_off glyph: the icon font may not be on the device. -->
 <style>
-  :root { --bg: oklch(0.975 0.006 75); --surface: oklch(0.995 0.003 75); --line: oklch(0.905 0.008 75); --ink: oklch(0.23 0.012 60); --ink-2: oklch(0.46 0.012 60); --info: oklch(0.55 0.13 245); --info-tint: oklch(0.95 0.03 245); --brand: oklch(0.62 0.19 38); --shadow: 0 1px 2px oklch(0.3 0.02 60 / 0.06), 0 6px 20px oklch(0.3 0.02 60 / 0.07); }
+  :root { --bg: oklch(0.975 0.006 75); --surface: oklch(0.995 0.003 75); --line: oklch(0.905 0.008 75); --ink: oklch(0.23 0.012 60); --ink-2: oklch(0.46 0.012 60); --info: oklch(0.55 0.13 245); --info-tint: oklch(0.95 0.03 245); --brand: oklch(0.62 0.19 38); --on-brand: #fffaf6; --shadow: 0 1px 2px oklch(0.3 0.02 60 / 0.06), 0 6px 20px oklch(0.3 0.02 60 / 0.07); }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: oklch(0.17 0.008 60); --surface: oklch(0.215 0.009 60); --line: oklch(0.3 0.01 60); --ink: oklch(0.96 0.005 75); --ink-2: oklch(0.78 0.01 70); --info: oklch(0.74 0.11 245); --info-tint: oklch(0.28 0.05 245); --shadow: 0 1px 2px oklch(0 0 0 / 0.3), 0 6px 20px oklch(0 0 0 / 0.25); }
+    :root { --bg: oklch(0.17 0.008 60); --surface: oklch(0.215 0.009 60); --line: oklch(0.3 0.01 60); --ink: oklch(0.96 0.005 75); --ink-2: oklch(0.78 0.01 70); --info: oklch(0.74 0.11 245); --info-tint: oklch(0.28 0.05 245); --brand: oklch(0.66 0.18 38); --shadow: 0 1px 2px oklch(0 0 0 / 0.3), 0 6px 20px oklch(0 0 0 / 0.25); }
   }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 20px; background: var(--bg); color: var(--ink); font-family: "Plus Jakarta Sans", system-ui, sans-serif; }
@@ -16,7 +16,7 @@
   .icon { width: 72px; height: 72px; border-radius: 22px; background: var(--info-tint); color: var(--info); display: flex; align-items: center; justify-content: center; }
   h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
   p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
-  button { height: 48px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--brand); color: #fffaf6; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+  button { height: 48px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--brand); color: var(--on-brand); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 </style>
 </head>
 <body>

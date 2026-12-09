@@ -1,23 +1,21 @@
 ---
 status: draft
 ---
-# QA review: 2026-11-02-15-pwa-offline (re-verify after fix loop 2)
-Ran: `cd web && npm test` 846/846 green (72 files); `npm run lint` clean. Server suite and e2e not run (builder ran e2e 6/6 on a production build, per state.md).
-- AC-1 PASS: sw.test.ts "saves the standings and squads pages and serves them offline", "saves a page it is asked to" (link arrival); saved.test.ts and offline-banner.test.tsx cover the saved-at time; e2e "reopens offline, by reload and new tab" (read, not re-run).
-- AC-2 PASS with approved deviation: network-first proven by "never returns the cached copy and refreshes it"; non-GET, /api/me, auth, ws never cached (classify + tests). The `/auction` state read IS cached, only for a standings/squads referrer (tests at sw.test.ts:238 and :251); the auction screen never gets a saved copy. Human approved (state.md).
-- AC-3 PASS: "serves the offline page for a navigation that fails with nothing saved"; "serves the auction screen's navigation from the network only"; e2e fallback and nav-link-to-auction tests.
-- AC-4 PASS: client.saved.test.ts clears before and after the sign-out POST (also on failure), on verify code/link and on a 401 from /api/me; sw tests "sign-out that lands during the put deletes what was just put" and "clears everything saved on a clear message".
-- AC-5 PASS (web part): manifest not in the diff; lifecycle tests drop old cache versions and keep the offline page; installability e2e exists. `make test` server half not run here.
-- CR-11 FIXED: client.clock.test.ts (a saved copy is ignored for the server clock); sw `stamped()` drops Date.
-- CR-12 FIXED: layout.tsx crossOrigin="anonymous" with layout.test.ts; sw test keeps a CORS stylesheet answer.
-- CR-13 FIXED: `trim` keeps /_next/static files that saved pages reference; two tests (kept, then freed).
-- CR-14 FIXED: signOut clears again in `finally`; client.saved.test.ts covers success and failure.
-- CR-15 FIXED: sw `forget` on 401/403/404; test "forgets a saved read on a 404 too".
-- CR-16 FIXED: per-read tracking in saved.ts; test keeps the banner until every read is live. Matches the logged deviation.
-- CR-17 FIXED: `loadedByBrowser` gate; saved.test.ts both cases.
-- CR-18 FIXED: continue-redirect awaits clearSavedData before router.replace; test blocks on a pending promise.
-- T-1..T-5 all have code and tests; e2e T-5 not re-run by me.
-- Design: web/public/offline.html matches Home `offlinePage` (card radius 28 + shadow, 72px icon tile, 24px/800 title, copy, 48px brand button, dark tokens); built-offline-page-390/1440 sit beside mock-11a. Only difference: system font (documented, a static page cannot reference hashed next/font files).
-- Design: pair-390/1440 standings and squads show the banner (cloud_off, "You're offline.", saved-at time) as in Room `offline`; the data differs only because the e2e room is seeded. Non-blocking: the 390 standings shot has no bottom tab bar where the mock has one; no bottom nav is in this branch's diff, so it is not caused by this feature.
-- Note: App Screens 11a title text in mock-11a-offline-page.png says "pending approval" (Home.dc.html comment too); the committed App Screens label says "approved". Harmless.
-Verdict: PASS. Blocking AC-n: none.
+# QA review: 2026-11-02-15-pwa-offline (final re-verify after fix loop 3)
+Ran: `cd web && npm test` 861/861 green (74 files); `npm run lint` clean. Server suite and e2e not run (builder ran the production-build e2e 6/6, per state.md); e2e specs read only.
+- AC-1 PASS: sw.test.ts "saves the standings and squads pages and serves them offline", "saves a page it is asked to"; saved.test.ts and offline-banner.test.tsx cover the saved-at time; e2e "reopens offline, by reload and new tab".
+- AC-2 PASS with approved deviation: "never returns the cached copy and refreshes it"; non-GET, /api/me, auth, ws never cached. Auction-state read cached only for standings/squads referrers (sw.test.ts "keeps the auction state for a squads page only", "does not keep ... when the auction screen asks"); live feed never uses it (CR-21).
+- AC-3 PASS: "serves the offline page for a navigation that fails with nothing saved"; "serves the auction screen's navigation from the network only"; e2e fallback and nav-link-to-auction tests; offline page matches approved mock 11a (shots built-offline-page-390/1440).
+- AC-4 PASS: client.saved.test.ts (clear before and after sign-out POST, verify code/link, 401); sw tests "clears everything saved on a clear message", "sign-out ... during the put deletes what was just put"; e2e sign-out test.
+- AC-5 PASS (web part): no manifest file in the branch diff; lifecycle tests drop old cache versions on activate; installability e2e exists. Server half of `make test` not run here.
+- CR-19 FIXED: saved.test.ts "asks the worker even for a page the browser loaded itself when no worker controls the tab" and "asks only for a client-side arrival".
+- CR-20 FIXED: sw.test.ts it.each over opaqueredirect and followed redirect clears pu-data (tests in "does not save a redirect" block).
+- CR-21 FIXED: client.live.test.ts getAuction(id,"live") rejects 503 on x-pu-saved-at, no clock or banner; useLive.test.tsx asserts the "live" call.
+- CR-22 FIXED: squads-view.test.tsx "keeps the reconnecting note, not the saved banner, while the live snapshot is on screen" and the saved-copy counterpart.
+- CR-23 FIXED: sw.test.ts it.each 500/502/503/504 serves saved copy; "passes a 5xx through when nothing is saved".
+- CR-24 FIXED: saved.test.ts "ignores a late answer to a read the previous page started".
+- CR-25 FIXED: quick.md Design refs now lists Home `offlinePage` (11a); quick.md read, line 11.
+- CR-26 ACCEPTED: lot-stats.spec.ts typing fix is test-only, logged in state.md as done in this spec; not a QA blocker.
+- Note: middleware.ts matcher gains offline.html (static page reachable signed out); no dedicated unit test, covered by e2e fallback only. Non-blocking.
+- T-1..T-5 all have code and tests.
+Verdict: PASS. No blocking ACs.
