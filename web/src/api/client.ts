@@ -145,7 +145,11 @@ export async function getMe(): Promise<Profile | null> {
   try {
     return (await request("/api/me")).json();
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) return null;
+    if (e instanceof ApiError && e.status === 401) {
+      // The session has ended, however it ended: nothing saved for it may be shown to the next one.
+      await clearSavedData();
+      return null;
+    }
     throw e;
   }
 }
@@ -163,11 +167,16 @@ export async function startEmail(email: string): Promise<void> {
 }
 
 export async function verifyCode(email: string, code: string): Promise<Profile> {
-  return (await send("POST", "/api/auth/email/verify", { email, code })).json();
+  const profile = await (await send("POST", "/api/auth/email/verify", { email, code })).json();
+  // A new session starts clean: what an earlier one saved on this device is not shown to it.
+  await clearSavedData();
+  return profile;
 }
 
 export async function verifyLink(token: string): Promise<Profile> {
-  return (await send("POST", "/api/auth/email/verify", { token })).json();
+  const profile = await (await send("POST", "/api/auth/email/verify", { token })).json();
+  await clearSavedData();
+  return profile;
 }
 
 export async function signOut(): Promise<void> {

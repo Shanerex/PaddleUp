@@ -22,6 +22,7 @@ export function StandingsView({ roomId }: { roomId: string }) {
       active="standings"
       read={read}
       what="the standings"
+      saveable
       back={{ href: `/rooms/${roomId}`, label: "Back to the room" }}
       sub={(d) => (d ? `Standings · ${standingsSub(d.matchesScored)}` : undefined)}
     >

@@ -27,6 +27,9 @@ class FakeCache {
   async delete(r: Request | string) {
     return this.entries.delete(this.key(r));
   }
+  async keys() {
+    return [...this.entries.keys()].map((k) => new Request(k));
+  }
 }
 
 function boot() {
@@ -35,12 +38,18 @@ function boot() {
     if (!stores.has(name)) stores.set(name, new FakeCache());
     return stores.get(name)!;
   };
+  /** A test sets this to hold every caches.open until it resolves it. */
+  const gate = { open: null as Promise<void> | null };
   const caches = {
-    open: async (name: string) => open(name),
+    open: async (name: string) => {
+      if (gate.open) await gate.open;
+      return open(name);
+    },
     keys: async () => [...stores.keys()],
     delete: async (name: string) => stores.delete(name),
-    match: async (r: string) => {
-      for (const c of stores.values()) {
+    match: async (r: string, opts?: { cacheName?: string }) => {
+      for (const [name, c] of stores) {
+        if (opts?.cacheName && opts.cacheName !== name) continue;
         const hit = await c.match(r);
         if (hit) return hit;
       }
@@ -79,12 +88,25 @@ function boot() {
     listeners.get(type)!({ ...extra, waitUntil: (p: Promise<unknown>) => w.push(p) });
     await Promise.all(w);
   };
-  return { stores, net, clients, scope, fetchEvent, dispatch, flush: () => Promise.all(waits) };
+  return { stores, net, clients, scope, gate, fetchEvent, dispatch, flush: () => Promise.all(waits) };
 }
 
 const json = (body: unknown, init: ResponseInit = {}) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" }, ...init });
+/** How many answers are held across all the worker's caches. */
+const saved = (sw: { stores: Map<string, FakeCache> }) => [...sw.stores.values()].reduce((n, c) => n + c.entries.size, 0);
+/** The offline page already precached, so an online page load has nothing to re-fetch. */
+const keepOfflinePage = async (sw: { stores: Map<string, FakeCache> }) => {
+  const cache = new FakeCache();
+  await cache.put("/offline.html", new Response("<html>offline page</html>"));
+  sw.stores.set("pu-static-v1", cache);
+};
 const down = () => Promise.reject(new TypeError("Failed to fetch"));
 const STANDINGS_API = "/api/rooms/r1/scoring/standings";
+/** A read made by the standings page, the squads page, and a page that may not keep reads. */
+const FROM_STANDINGS = { referrer: `${ORIGIN}/rooms/r1/standings` };
+const FROM_SQUADS = { referrer: `${ORIGIN}/rooms/r1/squads` };
+const FROM_MATCHES = { referrer: `${ORIGIN}/rooms/r1/matches` };
+const FROM_AUCTION = { referrer: `${ORIGIN}/rooms/r1/auction` };
 
 describe("service worker routing", () => {
   let sw: ReturnType<typeof boot>;
@@ -104,22 +126,23 @@ describe("service worker routing", () => {
     ["the event log", "GET", "/api/rooms/r1/auction/events"],
     ["the audit log", "GET", "/api/rooms/r1/audit"],
     ["the room list", "GET", "/api/rooms"],
+    ["the pack list", "GET", "/api/rooms/packs"],
     ["a third party", "GET", "https://example.com/x.js"],
   ])("leaves %s to the browser", async (_name, method, url) => {
-    expect(await sw.fetchEvent(url, { method })).toBe("ignored");
+    expect(await sw.fetchEvent(url, { method, ...FROM_STANDINGS })).toBe("ignored");
     expect(sw.net).not.toHaveBeenCalled();
     expect(sw.stores.size).toBe(0);
   });
 
   it("never stores a non-GET even to an allowed path, and never touches the cache for it", async () => {
-    await sw.fetchEvent("/api/rooms/r1/pool", { method: "POST" });
+    await sw.fetchEvent("/api/rooms/r1/pool", { method: "POST", ...FROM_STANDINGS });
     expect(sw.stores.size).toBe(0);
   });
 
   it("serves a read from the network when online and keeps a copy stamped with the time", async () => {
     sw.net.mockResolvedValueOnce(json({ rows: 1 }));
     const before = Date.now();
-    const res = (await sw.fetchEvent(STANDINGS_API)) as Response;
+    const res = (await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS)) as Response;
     expect(await res.json()).toEqual({ rows: 1 });
     expect(res.headers.get("x-pu-saved-at")).toBeNull(); // a fresh answer carries no saved time
     await sw.flush();
@@ -130,8 +153,8 @@ describe("service worker routing", () => {
 
   it("is network first: with the network up it never returns the cached copy and refreshes it", async () => {
     sw.net.mockResolvedValueOnce(json({ v: 1 })).mockResolvedValueOnce(json({ v: 2 }));
-    await sw.fetchEvent(STANDINGS_API);
-    const second = (await sw.fetchEvent(STANDINGS_API)) as Response;
+    await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS);
+    const second = (await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS)) as Response;
     expect(await second.json()).toEqual({ v: 2 });
     await sw.flush();
     expect(await (await sw.stores.get("pu-data-v1")!.match(STANDINGS_API))!.json()).toEqual({ v: 2 });
@@ -139,39 +162,42 @@ describe("service worker routing", () => {
 
   it("serves the saved copy, with its saved time, when the network fails", async () => {
     sw.net.mockResolvedValueOnce(json({ v: 1 }));
-    await sw.fetchEvent(STANDINGS_API);
+    await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS);
+    await sw.flush();
     sw.net.mockImplementationOnce(down);
-    const res = (await sw.fetchEvent(STANDINGS_API)) as Response;
+    const res = (await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS)) as Response;
     expect(await res.json()).toEqual({ v: 1 });
     expect(res.headers.get("x-pu-saved-at")).not.toBeNull();
   });
 
   it("lets a read fail when offline with nothing saved", async () => {
     sw.net.mockImplementationOnce(down);
-    await expect(sw.fetchEvent(STANDINGS_API)).rejects.toThrow("Failed to fetch");
+    await expect(sw.fetchEvent(STANDINGS_API, FROM_STANDINGS)).rejects.toThrow("Failed to fetch");
   });
 
   it("does not store an error answer, and forgets the saved copy on a 401", async () => {
     sw.net.mockResolvedValueOnce(json({ v: 1 }));
-    await sw.fetchEvent(STANDINGS_API);
+    await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS);
     await sw.flush();
     sw.net.mockResolvedValueOnce(json({ error: "no" }, { status: 401 }));
-    await sw.fetchEvent(STANDINGS_API);
+    await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS);
+    await sw.flush();
     expect(await sw.stores.get("pu-data-v1")!.match(STANDINGS_API)).toBeUndefined();
     sw.net.mockResolvedValueOnce(json({ error: "boom" }, { status: 500 }));
-    await sw.fetchEvent("/api/rooms/r1/members");
+    await sw.fetchEvent("/api/rooms/r1/members", FROM_STANDINGS);
     expect(await sw.stores.get("pu-data-v1")!.match("/api/rooms/r1/members")).toBeUndefined();
   });
 
   it.each(["/api/rooms/r1", "/api/rooms/r1/members", "/api/rooms/r1/pool", "/api/rooms/r1/scoring/players", STANDINGS_API])("saves the page read %s", async (url) => {
     sw.net.mockResolvedValueOnce(json({}));
-    await sw.fetchEvent(url);
+    await sw.fetchEvent(url, FROM_SQUADS);
     await sw.flush();
     expect(await sw.stores.get("pu-data-v1")!.match(url)).toBeDefined();
   });
 
   it("saves the standings and squads pages and serves them offline, a squads deep link by its path", async () => {
     const html = () => new Response("<html>page</html>", { status: 200, headers: { "Content-Type": "text/html" } });
+    await keepOfflinePage(sw);
     sw.net.mockResolvedValueOnce(html()).mockResolvedValueOnce(html());
     await sw.fetchEvent("/rooms/r1/standings", { mode: "navigate" });
     await sw.fetchEvent("/rooms/r1/squads?franchise=f1", { mode: "navigate" });
@@ -209,37 +235,163 @@ describe("service worker routing", () => {
     expect(sw.stores.has("pu-data-v1")).toBe(false);
   });
 
-  it("keeps the auction state for a squads page only", async () => {
-    sw.clients.get.mockResolvedValue({ url: `${ORIGIN}/rooms/r1/squads` });
+  it("keeps the auction state for a squads page only, by the request's referrer", async () => {
     sw.net.mockResolvedValueOnce(json({ lotOpen: false }));
-    await sw.fetchEvent("/api/rooms/r1/auction", { clientId: "c1" });
+    await sw.fetchEvent("/api/rooms/r1/auction", FROM_SQUADS);
     await sw.flush();
     expect(await sw.stores.get("pu-data-v1")!.match("/api/rooms/r1/auction")).toBeDefined();
 
     sw.net.mockImplementation(down);
-    expect(await (((await sw.fetchEvent("/api/rooms/r1/auction", { clientId: "c1" })) as Response).json())).toEqual({ lotOpen: false });
-    // The auction screen asking offline gets no saved lot: its own reconnecting state shows.
-    sw.clients.get.mockResolvedValue({ url: `${ORIGIN}/rooms/r1/auction` });
-    await expect(sw.fetchEvent("/api/rooms/r1/auction", { clientId: "c2" })).rejects.toThrow("Failed to fetch");
+    expect(await (((await sw.fetchEvent("/api/rooms/r1/auction", FROM_SQUADS)) as Response).json())).toEqual({ lotOpen: false });
+    // The auction screen asking offline gets no saved lot: its own reconnecting state shows. The
+    // referrer is the page's current url, so this holds after a link click from squads (pushState).
+    expect(await sw.fetchEvent("/api/rooms/r1/auction", FROM_AUCTION)).toBe("ignored");
   });
 
   it("does not keep the auction state when the auction screen asks, or when the asker is unknown", async () => {
-    sw.clients.get.mockResolvedValue({ url: `${ORIGIN}/rooms/r1/auction` });
     sw.net.mockResolvedValue(json({ lotOpen: true }));
-    await sw.fetchEvent("/api/rooms/r1/auction", { clientId: "c1" });
-    sw.clients.get.mockResolvedValue(undefined);
+    await sw.fetchEvent("/api/rooms/r1/auction", FROM_AUCTION);
     await sw.fetchEvent("/api/rooms/r1/auction");
     await sw.flush();
     expect(sw.stores.size).toBe(0);
   });
 
-  it("keeps the app's static files, icons and fonts", async () => {
+  it.each([
+    ["the room", "/api/rooms/r1"],
+    ["the members", "/api/rooms/r1/members"],
+    ["the pool", "/api/rooms/r1/pool"],
+    ["the standings read", STANDINGS_API],
+    ["the player scores", "/api/rooms/r1/scoring/players"],
+  ])("never saves or serves %s for a page other than standings and squads", async (_name, url) => {
+    sw.net.mockResolvedValue(json({}));
+    for (const from of [FROM_MATCHES, FROM_AUCTION, { referrer: `${ORIGIN}/rooms/r1` }, { referrer: "" }, { referrer: "https://evil.test/rooms/r1/squads" }]) {
+      expect(await sw.fetchEvent(url, from)).toBe("ignored");
+    }
+    await sw.flush();
+    expect(sw.stores.size).toBe(0);
+  });
+
+  it("keeps the app's static files, icons and fonts, in a cache apart from the saved data", async () => {
     sw.net.mockImplementation(async () => new Response("x"));
     for (const url of ["/_next/static/chunks/a.js", "/icons/icon-192.png", "https://fonts.googleapis.com/css2?family=X", "https://fonts.gstatic.com/s/x.woff2"]) {
       await sw.fetchEvent(url);
     }
     await sw.flush();
-    expect(sw.stores.get("pu-data-v1")!.entries.size).toBe(4);
+    expect(sw.stores.get("pu-assets-v1")!.entries.size).toBe(4);
+    expect(sw.stores.has("pu-data-v1")).toBe(false);
+  });
+
+  it("does not keep an opaque (no-CORS) font answer, but still hands it to the page", async () => {
+    const opaque = new Response(null, { status: 200 });
+    Object.defineProperty(opaque, "type", { value: "opaque" });
+    Object.defineProperty(opaque, "ok", { value: false });
+    sw.net.mockResolvedValueOnce(opaque);
+    const res = await sw.fetchEvent("https://fonts.gstatic.com/s/x.woff2");
+    expect(res).toBe(opaque);
+    await sw.flush();
+    expect(sw.stores.size).toBe(0);
+  });
+
+  it("caps the app's files, dropping the oldest first", async () => {
+    sw.net.mockImplementation(async () => new Response("x"));
+    for (let i = 0; i < 205; i++) await sw.fetchEvent(`/_next/static/chunks/${i}.js`);
+    await sw.flush();
+    const kept = [...sw.stores.get("pu-assets-v1")!.entries.keys()];
+    expect(kept).toHaveLength(200);
+    expect(kept[0]).toContain("/5.js");
+    expect(kept.at(-1)).toContain("/204.js");
+  });
+
+  it("answers at once and finishes the save in the background, kept alive by the event", async () => {
+    const slow = new FakeCache();
+    let release!: () => void;
+    const hold = new Promise<void>((r) => (release = r));
+    const put = slow.put.bind(slow);
+    slow.put = async (r, res) => {
+      await hold;
+      return put(r, res);
+    };
+    sw.stores.set("pu-data-v1", slow);
+    sw.net.mockResolvedValueOnce(json({ v: 1 }));
+    const res = (await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS)) as Response; // would hang if it waited for the save
+    expect(await res.json()).toEqual({ v: 1 });
+    expect(slow.entries.size).toBe(0);
+    release();
+    await sw.flush();
+    expect(slow.entries.size).toBe(1);
+  });
+
+  it("a sign-out that lands while the cache is opening wins: nothing is saved", async () => {
+    let open!: () => void;
+    sw.gate.open = new Promise<void>((r) => (open = r));
+    sw.net.mockResolvedValueOnce(json({ v: "old user" }));
+    await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS);
+    await new Promise((r) => setTimeout(r, 0)); // the save is now waiting on caches.open
+    await sw.dispatch("message", { data: { type: "pu-clear" } });
+    sw.gate.open = null;
+    open();
+    await sw.flush();
+    expect(saved(sw)).toBe(0);
+  });
+
+  it("a sign-out that lands during the put deletes what was just put", async () => {
+    const held = new FakeCache();
+    let release!: () => void;
+    const hold = new Promise<void>((r) => (release = r));
+    const put = held.put.bind(held);
+    held.put = async (r, res) => {
+      await hold;
+      return put(r, res);
+    };
+    sw.stores.set("pu-data-v1", held);
+    sw.net.mockResolvedValueOnce(json({ v: "old user" }));
+    await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS);
+    await new Promise((r) => setTimeout(r, 0));
+    await sw.dispatch("message", { data: { type: "pu-clear" } });
+    release();
+    await sw.flush();
+    expect(held.entries.size).toBe(0);
+  });
+
+  it("saves a page it is asked to, for a page reached by a link, and serves it offline", async () => {
+    sw.net.mockResolvedValueOnce(new Response("<html>squads</html>", { headers: { "Content-Type": "text/html" } }));
+    await sw.dispatch("message", { data: { type: "pu-save-page", url: "/rooms/r1/squads?franchise=f1" } });
+    sw.net.mockImplementation(down);
+    const res = (await sw.fetchEvent("/rooms/r1/squads?franchise=f1", { mode: "navigate" })) as Response;
+    expect(await res.text()).toBe("<html>squads</html>");
+    expect(res.headers.get("x-pu-saved-at")).not.toBeNull();
+  });
+
+  it.each([
+    ["the auction page", "/rooms/r1/auction"],
+    ["the matches page", "/rooms/r1/matches"],
+    ["an api read", "/api/me"],
+    ["another site", "https://evil.test/rooms/r1/squads"],
+    ["nonsense", "http://"],
+  ])("does not save %s on request", async (_name, url) => {
+    sw.net.mockResolvedValue(new Response("x"));
+    await sw.dispatch("message", { data: { type: "pu-save-page", url } });
+    expect(sw.net).not.toHaveBeenCalled();
+    expect(sw.stores.size).toBe(0);
+  });
+
+  it("does not save a requested page that redirects (the session ended), or one that failed", async () => {
+    const redirect = new Response("x");
+    Object.defineProperty(redirect, "redirected", { value: true });
+    sw.net.mockResolvedValueOnce(redirect).mockImplementationOnce(down);
+    await sw.dispatch("message", { data: { type: "pu-save-page", url: "/rooms/r1/standings" } });
+    await sw.dispatch("message", { data: { type: "pu-save-page", url: "/rooms/r1/standings" } });
+    expect(sw.stores.size).toBe(0);
+  });
+
+  it("does not save a requested page after a sign-out that came while it was loading", async () => {
+    let finish!: (r: Response) => void;
+    sw.net.mockImplementationOnce(() => new Promise<Response>((r) => (finish = r)));
+    const saving = sw.dispatch("message", { data: { type: "pu-save-page", url: "/rooms/r1/standings" } });
+    await sw.dispatch("message", { data: { type: "pu-clear" } });
+    finish(new Response("<html>old</html>"));
+    await saving;
+    expect(saved(sw)).toBe(0);
   });
 });
 
@@ -251,6 +403,30 @@ describe("service worker lifecycle", () => {
     expect(sw.net).toHaveBeenCalledWith("/offline.html", expect.anything());
     expect(sw.stores.get("pu-static-v1")!.entries.size).toBe(1);
     expect(sw.scope.skipWaiting).toHaveBeenCalled();
+  });
+
+  it("fetches the offline page on activate when install could not, and not again once it is held", async () => {
+    const sw = boot();
+    sw.net.mockImplementationOnce(down);
+    await sw.dispatch("install");
+    expect(sw.stores.get("pu-static-v1")?.entries.size ?? 0).toBe(0);
+    sw.net.mockResolvedValueOnce(new Response("<html>offline page</html>"));
+    await sw.dispatch("activate");
+    expect(sw.stores.get("pu-static-v1")!.entries.size).toBe(1);
+    sw.net.mockClear();
+    await sw.dispatch("activate");
+    expect(sw.net).not.toHaveBeenCalled();
+  });
+
+  it("fetches the offline page on the next online page load when it is missing", async () => {
+    const sw = boot();
+    sw.net.mockResolvedValueOnce(new Response("<html>other page</html>")).mockResolvedValueOnce(new Response("<html>offline page</html>"));
+    await sw.fetchEvent("/rooms/r1/matches", { mode: "navigate" });
+    await sw.flush();
+    expect(sw.stores.get("pu-static-v1")!.entries.size).toBe(1);
+    sw.net.mockImplementation(down); // offline now: the page that was fetched is the fallback
+    const res = (await sw.fetchEvent("/rooms/r1/matches", { mode: "navigate" })) as Response;
+    expect(await res.text()).toBe("<html>offline page</html>");
   });
 
   it("installs even when the offline page cannot be fetched", async () => {
@@ -270,7 +446,7 @@ describe("service worker lifecycle", () => {
     sw.stores.set("pu-static-v0", new FakeCache());
     sw.stores.set("other-app", new FakeCache());
     await sw.dispatch("activate");
-    expect([...sw.stores.keys()].sort()).toEqual(["other-app", "pu-data-v1", "pu-static-v1"]);
+    expect([...sw.stores.keys()].sort()).toEqual(["other-app", "pu-assets-v1", "pu-static-v1"]);
     expect(sw.clients.claim).toHaveBeenCalled();
   });
 
@@ -279,13 +455,13 @@ describe("service worker lifecycle", () => {
     sw.net.mockResolvedValueOnce(new Response("<html>offline</html>"));
     await sw.dispatch("install");
     sw.net.mockResolvedValueOnce(json({ v: 1 }));
-    await sw.fetchEvent(STANDINGS_API);
+    await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS);
     await sw.flush();
     await sw.dispatch("message", { data: { type: "pu-clear" } });
     expect(sw.stores.has("pu-data-v1")).toBe(false);
     expect(sw.stores.has("pu-static-v1")).toBe(true);
     sw.net.mockImplementation(down);
-    await expect(sw.fetchEvent(STANDINGS_API)).rejects.toThrow();
+    await expect(sw.fetchEvent(STANDINGS_API, FROM_STANDINGS)).rejects.toThrow();
   });
 
   it("ignores other messages, and a read that was in flight at sign-out is not saved afterwards", async () => {
@@ -293,11 +469,11 @@ describe("service worker lifecycle", () => {
     await sw.dispatch("message", { data: { type: "other" } });
     let finish!: (r: Response) => void;
     sw.net.mockImplementationOnce(() => new Promise<Response>((r) => (finish = r)));
-    const pending = sw.fetchEvent(STANDINGS_API) as Promise<Response>;
+    const pending = sw.fetchEvent(STANDINGS_API, FROM_STANDINGS) as Promise<Response>;
     await sw.dispatch("message", { data: { type: "pu-clear" } });
     finish(json({ v: "old user" }));
     await pending;
     await sw.flush();
-    expect(sw.stores.has("pu-data-v1")).toBe(false);
+    expect(saved(sw)).toBe(0);
   });
 });

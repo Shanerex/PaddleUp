@@ -6,7 +6,7 @@ import { getAuction, getPlayerSeason, type AuctionState, type Member, type Playe
 import { squadView } from "../../../../auction/squads";
 import { useLive } from "../../../../auction/useLive";
 import { HOME } from "../../../../auth/redirect";
-import { useSavedAt } from "../../../../pwa/saved";
+import { useSavedAt, useSavedPage } from "../../../../pwa/saved";
 import { useScoringRead } from "../../../../rooms/use-scoring-read";
 import { AppShell, shell } from "../../../../ui/AppShell";
 import { Button, ButtonLink } from "../../../../ui/Button";
@@ -53,6 +53,7 @@ function useFallbackState(roomId: string, active: boolean): AuctionState | null 
  * live feed refreshes them on each hammer. Every room member sees every squad.
  */
 export function SquadsView({ roomId, initialFranchise = null }: { roomId: string; initialFranchise?: string | null }) {
+  useSavedPage();
   const { data, missing, loadFailed, load } = usePoolData(roomId);
   const { live, snapshot } = useLive(roomId);
   // A lost or stale connection falls back to fetching the state until the feed is back.

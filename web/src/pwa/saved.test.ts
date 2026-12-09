@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearSavedData, noteRead, resetSaved, savedTimeText, SAVED_HEADER } from "./saved";
+import { clearSavedData, noteRead, resetSaved, savedTimeText, SAVED_HEADER, useSavedPage } from "./saved";
 
 afterEach(() => {
   resetSaved();
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, "serviceWorker");
 });
 
 describe("saved-at tracking", () => {
@@ -29,6 +30,38 @@ describe("saved-at tracking", () => {
   });
 });
 
+describe("a page that keeps its own saved copy", () => {
+  it("starts from nothing saved, and hands nothing on when it goes (a client-side navigation)", async () => {
+    const { renderHook, act } = await import("@testing-library/react");
+    const { useSavedAt } = await import("./saved");
+    act(() => noteRead(new Headers({ [SAVED_HEADER]: "2000" }))); // left by the page before
+    const seen = renderHook(() => useSavedAt());
+    const page = renderHook(() => useSavedPage());
+    expect(seen.result.current).toBeNull();
+    act(() => noteRead(new Headers({ [SAVED_HEADER]: "3000" })));
+    expect(seen.result.current).toBe(3000);
+    page.unmount();
+    expect(seen.result.current).toBeNull();
+  });
+
+  it("asks the worker to save its own address, through the controller", async () => {
+    const { renderHook } = await import("@testing-library/react");
+    const postMessage = vi.fn();
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { controller: { postMessage } } });
+    window.history.pushState({}, "", "/rooms/r1/squads?franchise=f1");
+    renderHook(() => useSavedPage());
+    expect(postMessage).toHaveBeenCalledWith({ type: "pu-save-page", url: "/rooms/r1/squads?franchise=f1" });
+  });
+
+  it("does nothing when told it is not a page to save", async () => {
+    const { renderHook } = await import("@testing-library/react");
+    const postMessage = vi.fn();
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { controller: { postMessage } } });
+    renderHook(() => useSavedPage(false));
+    expect(postMessage).not.toHaveBeenCalled();
+  });
+});
+
 describe("savedTimeText", () => {
   it("shows the time of day when saved today and the weekday with it otherwise", () => {
     const now = new Date(2026, 11, 9, 15, 0).getTime();
@@ -46,6 +79,18 @@ describe("clearSavedData", () => {
     Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { controller: { postMessage } } });
     await clearSavedData();
     expect(deleted).toEqual(["pu-data-v1"]);
+    expect(postMessage).toHaveBeenCalledWith({ type: "pu-clear" });
+  });
+
+  it("reaches the active worker through ready when the page is not controlled yet", async () => {
+    vi.stubGlobal("caches", { keys: async () => [], delete: async () => true });
+    const postMessage = vi.fn();
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: { controller: null, ready: Promise.resolve({ active: { postMessage } }) },
+    });
+    await clearSavedData();
+    await Promise.resolve();
     expect(postMessage).toHaveBeenCalledWith({ type: "pu-clear" });
   });
 

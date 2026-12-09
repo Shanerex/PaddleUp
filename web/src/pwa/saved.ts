@@ -1,11 +1,13 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 /** Set by the service worker on an answer it served from its cache: when it was saved (epoch ms). */
 export const SAVED_HEADER = "x-pu-saved-at";
 /** The message that makes the service worker forget everything it saved (sign-out). */
 export const CLEAR_MESSAGE = "pu-clear";
+/** The message that makes the service worker fetch and keep the page at a url (a standings or squads page). */
+export const SAVE_PAGE_MESSAGE = "pu-save-page";
 const DATA_PREFIX = "pu-data-";
 
 let savedAt: number | null = null;
@@ -25,6 +27,32 @@ export function noteRead(headers: Pick<Headers, "get"> | undefined): void {
   const saved = Number(headers?.get?.(SAVED_HEADER));
   if (Number.isFinite(saved) && saved > 0) set(savedAt === null ? saved : Math.min(savedAt, saved));
   else set(null);
+}
+
+/** Sends the worker a message: through the controller, or, when the page is not controlled yet, the active worker. */
+function tellWorker(message: { type: string; url?: string }): void {
+  try {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    const sw = navigator.serviceWorker;
+    if (sw.controller) sw.controller.postMessage(message);
+    else void sw.ready.then((registration) => registration.active?.postMessage(message)).catch(() => {});
+  } catch {
+    // No worker, no saved copy: nothing to tell.
+  }
+}
+
+/**
+ * For a page the worker may keep (standings, squads): it starts with nothing saved on screen, asks
+ * the worker to keep this page's own address (a page reached by a link was never fetched as a
+ * document, so the worker has not seen it), and hands nothing on to the next page when it goes.
+ */
+export function useSavedPage(on: boolean = true): void {
+  useEffect(() => {
+    if (!on) return;
+    set(null);
+    tellWorker({ type: SAVE_PAGE_MESSAGE, url: window.location.pathname + window.location.search });
+    return () => set(null);
+  }, [on]);
 }
 
 /** Epoch ms of the oldest saved answer on screen, or null when everything is live. */
@@ -58,9 +86,7 @@ export function resetSaved(): void {
 export async function clearSavedData(): Promise<void> {
   set(null);
   try {
-    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
-      navigator.serviceWorker.controller?.postMessage({ type: CLEAR_MESSAGE });
-    }
+    tellWorker({ type: CLEAR_MESSAGE });
     if (typeof caches !== "undefined") {
       const keys = await caches.keys();
       await Promise.all(keys.filter((k) => k.startsWith(DATA_PREFIX)).map((k) => caches.delete(k)));

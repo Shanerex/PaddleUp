@@ -7,7 +7,7 @@ vi.mock("../pwa/saved", () => ({
 }));
 
 import { clearSavedData, noteRead } from "../pwa/saved";
-import { getRoom, signOut, updateProfile } from "./client";
+import { getMe, getRoom, signOut, updateProfile, verifyCode, verifyLink } from "./client";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -40,5 +40,33 @@ describe("saved copies in the api client", () => {
     await signOut();
     expect(clearSavedData).toHaveBeenCalledTimes(1);
     expect(order.indexOf("clear")).toBeLessThan(order.findIndex((o) => o.startsWith("fetch /api/auth/sign-out")));
+  });
+
+  it("clears what an earlier session saved once a sign-in code or link is accepted", async () => {
+    vi.stubGlobal("fetch", ok());
+    await verifyCode("a@b.c", "123456");
+    expect(clearSavedData).toHaveBeenCalledTimes(1);
+    await verifyLink("tok");
+    expect(clearSavedData).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not clear anything when the sign-in is refused", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 401 })));
+    await expect(verifyCode("a@b.c", "000000")).rejects.toMatchObject({ status: 401 });
+    expect(clearSavedData).not.toHaveBeenCalled();
+  });
+
+  it("clears what was saved when the session is found to be over (the profile read answers 401)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 401 })));
+    expect(await getMe()).toBeNull();
+    expect(clearSavedData).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps what was saved when the profile read works or the network is down", async () => {
+    vi.stubGlobal("fetch", ok());
+    await getMe();
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    await expect(getMe()).rejects.toThrow();
+    expect(clearSavedData).not.toHaveBeenCalled();
   });
 });

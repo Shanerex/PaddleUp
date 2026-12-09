@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
+vi.mock("../../../pwa/saved", () => ({ clearSavedData: vi.fn(async () => {}) }));
+
 import { NEXT_KEY, rememberNext } from "../../../auth/redirect";
+import { clearSavedData } from "../../../pwa/saved";
 import { ContinueRedirect } from "./continue-redirect";
 
 beforeEach(() => localStorage.clear());
@@ -15,6 +18,12 @@ afterEach(() => {
 });
 
 describe("ContinueRedirect", () => {
+  it("forgets what an earlier session saved on this device before it leaves", () => {
+    render(<ContinueRedirect />);
+
+    expect(clearSavedData).toHaveBeenCalledTimes(1);
+  });
+
   it("sends the visitor to the page they were heading for, once", () => {
     rememberNext("/join/ABCDEFGHJKMN");
 

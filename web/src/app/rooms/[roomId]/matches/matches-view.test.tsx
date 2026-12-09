@@ -21,10 +21,15 @@ vi.mock("../../../../api/client", async (importOriginal) => ({
 }));
 
 import { ApiError, getMembers, getPool, getResults, getRoom, type ScoredMatch } from "../../../../api/client";
+import { act } from "@testing-library/react";
+import { noteRead, resetSaved, SAVED_HEADER } from "../../../../pwa/saved";
 import { commissionerRoom, members, pool, room } from "../season.test.fixtures";
 import { MatchesView } from "./matches-view";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetSaved();
+});
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getRoom).mockResolvedValue(room);
@@ -40,6 +45,14 @@ const match = (n: number, chip: string, over: Partial<ScoredMatch> = {}): Scored
 });
 
 describe("MatchesView", () => {
+  it("never shows the offline banner: only standings and squads are saved", async () => {
+    vi.mocked(getResults).mockResolvedValue([match(1, "PROVIDER")]);
+    render(<MatchesView roomId="room-1" />);
+    await screen.findAllByTestId("match-row");
+    act(() => noteRead(new Headers({ [SAVED_HEADER]: String(Date.now()) })));
+    expect(screen.queryByTestId("offline-banner")).toBeNull();
+  });
+
   it("lists the scored matches in the order given with number, label, points, rank and a link", async () => {
     vi.mocked(getResults).mockResolvedValue([match(3, "PROVIDER_MANUAL"), match(1, "PROVIDER", { myPoints: 0, myRank: 1 })]);
     render(<MatchesView roomId="room-1" />);

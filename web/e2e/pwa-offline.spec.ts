@@ -140,6 +140,68 @@ test.describe("offline standings and squads", () => {
     await context.close();
   });
 
+  test("a page reached by the room's own link (never loaded as a document) is saved too, and its reads are kept for it only", async ({ browser }) => {
+    test.setTimeout(180_000);
+    const fx = await seedRoom({ managers: 2, startInSec: 600 });
+    const context = await contextFor(browser, fx.managers[0].cookie, { width: 1440, height: 900 });
+    const page = await context.newPage();
+    await page.goto(`/rooms/${fx.roomId}`);
+    await controlled(page);
+    await page.reload();
+    await expect(page.locator('a[href$="/squads"]').first()).toBeVisible({ timeout: 15_000 });
+    await page.locator('a[href$="/squads"]').first().click(); // a client-side navigation: no document request
+    await page.waitForURL(/\/squads/);
+    await expect(page.getByTestId("squad-panel")).toBeVisible({ timeout: 15_000 });
+    const purse = await page.getByTestId("squad-purse").innerText();
+    await sleep(1500);
+    const saved = await savedUrls(page);
+    expect(saved).toContain(squadsUrl(fx));
+    expect(saved.some((u) => u.endsWith(`/api/rooms/${fx.roomId}/auction`))).toBe(true);
+    // The room page's own reads are not kept for it: only standings and squads pages hold reads.
+    await page.locator('a[href$="/pool"]').first().click();
+    await page.waitForURL(/\/pool/);
+    await sleep(1000);
+    await page.evaluate(async () => {
+      for (const name of await caches.keys()) if (name.startsWith("pu-data-")) await caches.delete(name);
+    });
+    await page.locator('a[href$="/squads"]').first().click();
+    await page.waitForURL(/\/squads/);
+    await expect(page.getByTestId("squad-panel")).toBeVisible();
+    await sleep(1500);
+    expect(await savedUrls(page)).toContain(squadsUrl(fx));
+
+    await offline(context);
+    await page.reload();
+    await expect(page.getByTestId("squad-panel")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("squad-purse")).toHaveText(purse);
+    await expect(page.getByTestId("offline-banner")).toContainText("Showing squads saved at");
+    await context.close();
+  });
+
+  test("squads then the auction by the nav link, then offline: the auction shows its reconnecting state, not the saved lot", async ({ browser }) => {
+    test.setTimeout(180_000);
+    const fx = await seedRoom({ managers: 2, startInSec: 600, open: 30, bid: 20 });
+    const context = await contextFor(browser, fx.managers[0].cookie, { width: 1440, height: 900 });
+    const page = await context.newPage();
+    await visit(page, squadsUrl(fx), "squad-panel");
+    await startIn(fx, 2);
+    for (let i = 0; i < 100 && (await auctionState(fx)).phase !== "live"; i++) await sleep(100);
+    await page.reload();
+    await expect(page.getByTestId("squad-panel")).toBeVisible({ timeout: 15_000 });
+    await sleep(1000);
+    expect((await savedUrls(page)).some((u) => u.endsWith(`/api/rooms/${fx.roomId}/auction`))).toBe(true);
+    await expect(page.locator('a[href$="/auction"]').first()).toBeVisible({ timeout: 15_000 });
+    await page.locator('a[href$="/auction"]').first().click();
+    await page.waitForURL(/\/auction/);
+    await expect(page.getByTestId("bid-button")).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
+
+    await offline(context);
+    await expect(page.getByTestId("notice-reconnecting")).toBeVisible({ timeout: 8000 });
+    await expect(page.getByTestId("bid-button")).toBeDisabled();
+    await expect(page.getByTestId("offline-banner")).toHaveCount(0);
+    await context.close();
+  });
+
   test("signing out clears what was saved, so the next person on the device sees none of it", async ({ browser }) => {
     test.setTimeout(180_000);
     const fx = await seedRoom({ managers: 2, startInSec: 600 });

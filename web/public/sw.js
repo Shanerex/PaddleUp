@@ -6,33 +6,39 @@
 
 const VERSION = "v1";
 const STATIC_CACHE = `pu-static-${VERSION}`; // the offline page: no user data, survives sign-out
-const DATA_CACHE = `pu-data-${VERSION}`; // everything saved from a visit: cleared on sign-out
+const DATA_CACHE = `pu-data-${VERSION}`; // what a visit saved (pages, reads): cleared on sign-out
+// The app's own files (hashed /_next/static, icons, fonts): no user data, survives sign-out. Every
+// deploy hashes new files, so it is capped, oldest first, instead of growing without end.
+const ASSET_CACHE = `pu-assets-${VERSION}`;
+const MAX_ASSETS = 200;
 const OFFLINE_URL = "/offline.html";
 const SAVED_HEADER = "x-pu-saved-at";
 
 const PAGE = /^\/rooms\/[^/]+\/(standings|squads)\/?$/;
-// The /api reads those two pages make. The room's auction state (the squads read it) is separate:
-// it is stored only when a squads or standings page asked for it, never for the auction screen.
-const API_READ = /^\/api\/rooms\/[^/]+(\/(members|pool|scoring\/standings|scoring\/players))?$/;
-const AUCTION_READ = /^\/api\/rooms\/[^/]+\/auction$/;
+// The /api reads those two pages make (the room's auction state included: squads reads it). They
+// are saved and served only for a request made by one of those two pages (see allowedRequester),
+// so the auction screen and every other page never get a saved answer. /api/rooms/packs is the
+// pack list, not a room.
+const API_READ = /^\/api\/rooms\/(?!packs$)[^/]+(\/(members|pool|auction|scoring\/standings|scoring\/players))?$/;
 const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
 
-/** What the worker does with a GET: "page", "api", "auction-read", "asset", "font", or null to leave it alone. */
+/** What the worker does with a GET: "page", "api", "asset", "font", "navigate", or null to leave it alone. */
 function classify(method, url, mode, origin) {
   if (method !== "GET") return null;
   const u = new URL(url);
   if (u.origin !== origin) return FONT_HOSTS.includes(u.hostname) ? "font" : null;
   const path = u.pathname;
-  if (path.startsWith("/api/")) {
-    if (AUCTION_READ.test(path)) return "auction-read";
-    return API_READ.test(path) ? "api" : null;
-  }
+  if (path.startsWith("/api/")) return API_READ.test(path) ? "api" : null;
   if (mode === "navigate") return PAGE.test(path) ? "page" : "navigate";
   if (path.startsWith("/_next/static/") || path.startsWith("/icons/") || path.startsWith("/avatars/")) return "asset";
   return null;
 }
 
-/** Whether the page that made a request is one allowed to keep the auction state. */
+/**
+ * Whether the page that made an /api read is one allowed to keep it: the standings or squads page.
+ * Decided from the request's referrer, which is the page's current url, history.pushState included
+ * (a link click between room pages is a client-side navigation the worker never sees as one).
+ */
 function allowedRequester(pageUrl, origin) {
   try {
     const u = new URL(pageUrl);
@@ -45,34 +51,56 @@ function allowedRequester(pageUrl, origin) {
 // Bumped by a sign-out: a fetch that started before it must not store its answer afterwards.
 let generation = 0;
 
+/** A fresh, same-origin answer worth keeping. An opaque (no-CORS) answer is not: it cannot be checked. */
 function storable(response) {
-  return (response.ok && !response.redirected) || response.type === "opaque";
+  return response.ok && !response.redirected;
 }
 
 /** A copy of the response with the time it was saved, as the page reads it. */
 async function stamped(response) {
-  if (response.type === "opaque") return response;
   const headers = new Headers(response.headers);
   headers.set(SAVED_HEADER, String(Date.now()));
   return new Response(await response.blob(), { status: response.status, statusText: response.statusText, headers });
 }
 
-async function store(request, response, started) {
+/** Drops the oldest files beyond the cap (a cache lists its keys oldest first). */
+async function trim(cache) {
+  const keys = await cache.keys();
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_ASSETS)).map((k) => cache.delete(k)));
+}
+
+async function store(cacheName, request, response, started) {
+  const data = cacheName === DATA_CACHE;
   try {
-    const copy = await stamped(response);
-    if (started !== generation) return;
-    await (await caches.open(DATA_CACHE)).put(request, copy);
+    const copy = data ? await stamped(response) : response;
+    // Open first, then check right before the put: a sign-out in between must win.
+    const cache = await caches.open(cacheName);
+    if (data && started !== generation) return;
+    await cache.put(request, copy);
+    if (data && started !== generation) await cache.delete(request);
+    else if (!data) await trim(cache);
   } catch {
     // A response the cache refuses (Vary: *, quota) is simply not kept.
   }
 }
 
-async function precache() {
+/** The session ended for this read: nothing saved for it may be shown again. */
+async function forget(request) {
   try {
+    await (await caches.open(DATA_CACHE)).delete(request);
+  } catch {
+    // Nothing to forget.
+  }
+}
+
+/** Keeps the offline page in its cache; with `force`, fetches a fresh copy even if one is there. */
+async function precache(force) {
+  try {
+    if (!force && (await caches.match(OFFLINE_URL, { cacheName: STATIC_CACHE }))) return;
     const response = await fetch(OFFLINE_URL, { cache: "reload" });
     if (response.ok && !response.redirected) await (await caches.open(STATIC_CACHE)).put(OFFLINE_URL, response);
   } catch {
-    // Offline while installing: the page is fetched on the next install.
+    // Offline: it is fetched on the next activate or online page load.
   }
 }
 
@@ -84,44 +112,54 @@ async function offlinePage() {
   );
 }
 
-async function fromNetworkFirst(request, kind) {
+async function fromNetworkFirst(event, kind) {
+  const request = event.request;
+  const cacheName = kind === "asset" || kind === "font" ? ASSET_CACHE : DATA_CACHE;
   const started = generation;
+  let response;
   try {
-    const response = await fetch(request);
-    if (storable(response)) {
-      await store(request, response.clone(), started);
-    } else if (response.status === 401 || response.status === 403) {
-      // The session ended: nothing saved for it may be shown again.
-      await (await caches.open(DATA_CACHE)).delete(request);
-    }
-    return response;
+    response = await fetch(request);
   } catch (error) {
-    const cache = await caches.open(DATA_CACHE);
+    const cache = await caches.open(cacheName);
     const hit =
       (await cache.match(request)) ?? (kind === "page" ? await cache.match(request, { ignoreSearch: true }) : undefined);
     if (hit) return hit;
     if (request.mode === "navigate") return offlinePage();
     throw error;
   }
+  // The answer goes back at once; the save finishes in the background, kept alive by the event.
+  if (storable(response)) event.waitUntil(store(cacheName, request, response.clone(), started));
+  else if (cacheName === DATA_CACHE && (response.status === 401 || response.status === 403)) event.waitUntil(forget(request));
+  if (request.mode === "navigate" && response.ok) event.waitUntil(precache(false));
+  return response;
 }
 
-async function auctionRead(event) {
-  const request = event.request;
-  const origin = self.location.origin;
-  let from = request.referrer;
-  if (event.clientId) {
-    const client = await self.clients.get(event.clientId);
-    if (client) from = client.url;
-  }
-  if (allowedRequester(from, origin)) return fromNetworkFirst(request, "auction-read");
-  return fetch(request);
-}
-
-async function navigateOther(request) {
+async function navigateOther(event) {
   try {
-    return await fetch(request);
+    const response = await fetch(event.request);
+    if (response.ok) event.waitUntil(precache(false));
+    return response;
   } catch {
     return offlinePage();
+  }
+}
+
+/** Fetches and keeps the standings or squads page the visitor is on, for pages reached by a link. */
+async function savePage(raw) {
+  let u;
+  try {
+    u = new URL(raw, self.location.origin);
+  } catch {
+    return;
+  }
+  if (u.origin !== self.location.origin || !PAGE.test(u.pathname)) return;
+  const started = generation;
+  try {
+    const request = new Request(u.href, { headers: { Accept: "text/html" }, credentials: "same-origin" });
+    const response = await fetch(request);
+    if (storable(response)) await store(DATA_CACHE, request, response, started);
+  } catch {
+    // Offline or refused: the page is saved the next time it is opened online.
   }
 }
 
@@ -132,29 +170,33 @@ async function clearSaved() {
 }
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(precache().then(() => self.skipWaiting()));
+  event.waitUntil(precache(true).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = [STATIC_CACHE, DATA_CACHE];
+      const keep = [STATIC_CACHE, DATA_CACHE, ASSET_CACHE];
       const keys = await caches.keys();
       await Promise.all(keys.filter((k) => k.startsWith("pu-") && !keep.includes(k)).map((k) => caches.delete(k)));
+      await precache(false);
       await self.clients.claim();
     })(),
   );
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "pu-clear") event.waitUntil(clearSaved());
+  const data = event.data;
+  if (!data) return;
+  if (data.type === "pu-clear") event.waitUntil(clearSaved());
+  else if (data.type === "pu-save-page") event.waitUntil(savePage(data.url));
 });
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const kind = classify(request.method, request.url, request.mode, self.location.origin);
   if (kind === null) return;
-  if (kind === "auction-read") event.respondWith(auctionRead(event));
-  else if (kind === "navigate") event.respondWith(navigateOther(request));
-  else event.respondWith(fromNetworkFirst(request, kind));
+  if (kind === "api" && !allowedRequester(request.referrer, self.location.origin)) return;
+  if (kind === "navigate") event.respondWith(navigateOther(event));
+  else event.respondWith(fromNetworkFirst(event, kind));
 });
