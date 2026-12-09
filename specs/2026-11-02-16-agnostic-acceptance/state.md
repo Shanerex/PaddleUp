@@ -1,12 +1,12 @@
 ---
 feature: 2026-11-02-16-agnostic-acceptance
-phase: verify
-status: in-progress
+phase: done
+status: approved
 g1: none
 g2: approved:Shanerex:2026-12-09
 g3: none
 bump: none
-next: rx:qa and rx:security verify the AC tests
+next: open a PR; a human merges
 ---
 # State: 2026-11-02-16-agnostic-acceptance
 
@@ -25,3 +25,6 @@ next: rx:qa and rx:security verify the AC tests
 - 2026-12-09 build: T-4: ids and expected points read from PackService/pack rules; git diff main -- server/src/main web/src empty; full make test pending at this log line
 - 2026-12-09 build: make test exit 0 (server verify + web 754 tests) and make lint green; phase verify
 - 2026-12-09 verify: fix loop 1 CR-1..CR-5 applied to AgnosticSeasonCycleIT (tests only): standings rows found with orElseThrow, keeper total from the rules' own stats and scale, audit seqs equal the stored non-clock-step events, event total = audit entries + lot_opened/lot_resumed, auction clocks set explicitly; IT + CoreAgnosticTest and make lint green
+- 2026-12-09 verify: rx:qa pass (AC-1..AC-5); /code-review CR-1..CR-5 fixed in fix loop 1, CR-6 open (CR-19 needs a spec id); review.md final; awaiting bump
+- 2026-12-09 verify: human chose bump none; phase close
+- 2026-12-09 close: no new knowledge files; rx-check done green; phase done
