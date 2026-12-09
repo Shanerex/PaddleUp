@@ -1,5 +1,5 @@
 ---
-status: draft
+status: final
 ---
 # Quick: 2026-11-02-15-pwa-offline
 

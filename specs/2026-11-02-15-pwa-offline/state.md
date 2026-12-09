@@ -1,12 +1,12 @@
 ---
 feature: 2026-11-02-15-pwa-offline
-phase: plan
-status: awaiting-human
+phase: build
+status: draft
 g1: none
-g2: none
+g2: approved:Shanerex:2026-12-09
 g3: none
 bump: none
-next: human approves quick.md (G2), then /rx:next
+next: rx:dev builds quick.md tasks
 ---
 # State: 2026-11-02-15-pwa-offline
 
@@ -19,3 +19,4 @@ next: human approves quick.md (G2), then /rx:next
 - 2026-11-02 intake: who: all room members on mobile.
 - 2026-11-02 intake: done-when: a service worker serves leaderboard and squads from cache offline; the auction screen requires connectivity; installability stays intact.
 - 2026-12-09 plan: quick.md written (quick lane, AC-1..AC-5, T-1..T-5); design refs Room offline, squad, lobbyOffline; awaiting g2
+- 2026-12-09 plan: g2 approved by Shanerex; phase build
