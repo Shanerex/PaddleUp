@@ -1,12 +1,12 @@
 ---
 feature: 2026-11-02-15-pwa-offline
-phase: requirements
-status: draft
+phase: plan
+status: awaiting-human
 g1: none
 g2: none
 g3: none
 bump: none
-next: when deps are merged: git switch -c feature/2026-11-02-15-pwa-offline main, write quick.md (quick lane, docs/roadmap.md), then /rx:next
+next: human approves quick.md (G2), then /rx:next
 ---
 # State: 2026-11-02-15-pwa-offline
 
@@ -18,3 +18,4 @@ next: when deps are merged: git switch -c feature/2026-11-02-15-pwa-offline main
 - 2026-11-02 intake: why: the PWA must be useful on a flaky phone connection.
 - 2026-11-02 intake: who: all room members on mobile.
 - 2026-11-02 intake: done-when: a service worker serves leaderboard and squads from cache offline; the auction screen requires connectivity; installability stays intact.
+- 2026-12-09 plan: quick.md written (quick lane, AC-1..AC-5, T-1..T-5); design refs Room offline, squad, lobbyOffline; awaiting g2
