@@ -21,6 +21,7 @@ vi.mock("../../../../api/client", async (importOriginal) => ({
   scheduleAuction: vi.fn(),
   sendControl: vi.fn(),
   sendPicks: vi.fn(),
+  getSummary: vi.fn(),
   sendRtm: vi.fn(),
 }));
 // The live feed is replaced by a store the test drives; useLive is its only seam.
@@ -68,7 +69,7 @@ vi.mock("../../../../auction/rivals", async (importOriginal) => {
   return { ...m, rivalsView: vi.fn(m.rivalsView), needsView: vi.fn(m.needsView) };
 });
 
-import { ApiError, bid, getEvents, getMembers, getPool, getRoom, scheduleAuction, sendControl, sendPicks, sendRtm, setReady, type AuctionState, type Member, type Room } from "../../../../api/client";
+import { ApiError, bid, getEvents, getMembers, getPool, getRoom, getSummary, scheduleAuction, sendControl, sendPicks, sendRtm, setReady, type AuctionState, type Member, type Room } from "../../../../api/client";
 import { feedView } from "../../../../auction/feed";
 import { needsView, rivalsView } from "../../../../auction/rivals";
 import { AuctionView } from "./auction-view";
@@ -513,12 +514,14 @@ describe("AuctionView", () => {
     });
   });
 
-  it("shows no auction UI for an ended auction, only the way back, and the same for no auction", async () => {
+  it("shows the summary instead of the auction UI once the auction has ended, and the no-auction card with none", async () => {
+    vi.mocked(getSummary).mockResolvedValue({ closedAt: "2030-03-01T09:58:00Z", lots: 6, sold: 2, unsold: 4, openFlags: 0, fixable: true, franchises: [] });
     feed.set(snap(live({ phase: "ended", lotOpen: false, nextBid: undefined })));
     render(<AuctionView roomId="r1" />);
-    expect(await screen.findByTestId("closed-card")).toBeTruthy();
+    expect(await screen.findByTestId("summary")).toBeTruthy();
+    expect(screen.getByText("Hammer's down")).toBeTruthy();
     expect(screen.queryByTestId("bid-button")).toBeNull();
-    expect(screen.getByTestId("auction-pill").textContent).toBe("ENDED");
+    expect(screen.queryByTestId("auction-pill")).toBeNull();
 
     act(() => feed.set(snap(null, { missing: true })));
     expect(await screen.findByTestId("no-auction-card")).toBeTruthy();

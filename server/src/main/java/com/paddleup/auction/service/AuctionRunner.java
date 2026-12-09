@@ -13,6 +13,7 @@ import com.paddleup.auction.model.Control;
 import com.paddleup.auction.model.Decision;
 import com.paddleup.auction.model.EventKind;
 import com.paddleup.auction.model.Events;
+import com.paddleup.auction.model.Fix;
 import com.paddleup.auction.model.Intent;
 import com.paddleup.auction.model.Lot;
 import com.paddleup.auction.model.Outcome;
@@ -134,6 +135,11 @@ final class AuctionRunner {
   /** A Commissioner control; the caller has already checked the role. */
   CompletableFuture<Outcome> control(Control control) {
     return serial.submit(() -> handleControl(control));
+  }
+
+  /** A Commissioner fix for a flagged franchise after the auction ended; the role is checked. */
+  CompletableFuture<Outcome> fix(Fix fix) {
+    return serial.submit(() -> handleFix(fix));
   }
 
   /** A franchise's accelerated-round nominations. */
@@ -266,6 +272,15 @@ final class AuctionRunner {
     } catch (LogWriteException e) {
       log.warn("Auction {} start now is logged but going live failed; the tick retries", roomId, e);
     }
+  }
+
+  private Outcome handleFix(Fix fix) {
+    return decideAndCommit(
+        fix.actor(),
+        fix.intentId(),
+        fix.lot(),
+        (state, now) -> SummaryRules.decide(state, fix, now),
+        null);
   }
 
   private Outcome handleRetention(RetentionPicks picks) {

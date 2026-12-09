@@ -260,6 +260,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/auction/summary/waivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["waive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/auction/summary/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["assign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{roomId}/auction/rtm": {
         parameters: {
             query?: never;
@@ -764,6 +796,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/auction/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["summary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1721,6 +1769,15 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string;
         };
+        FixRequest: {
+            /** Format: uuid */
+            intentId: string;
+            /** Format: uuid */
+            franchiseId: string;
+            /** Format: int32 */
+            lot?: number;
+            reason?: string;
+        };
         RtmRequest: {
             /** Format: uuid */
             intentId: string;
@@ -2081,6 +2138,47 @@ export interface components {
              * @description The rule set version the points came from
              */
             ruleSetVersion: number;
+        };
+        FixOptionDto: {
+            player: components["schemas"]["LotDto"];
+            blocked?: string;
+        };
+        RoleNeedDto: {
+            role: string;
+            /** Format: int32 */
+            have: number;
+            /** Format: int32 */
+            min: number;
+        };
+        SummaryDto: {
+            /** Format: date-time */
+            closedAt: string;
+            /** Format: int32 */
+            lots: number;
+            /** Format: int32 */
+            sold: number;
+            /** Format: int32 */
+            unsold: number;
+            /** Format: int32 */
+            openFlags: number;
+            fixable: boolean;
+            franchises: components["schemas"]["SummaryFranchiseDto"][];
+        };
+        SummaryFranchiseDto: {
+            /** Format: uuid */
+            franchiseId: string;
+            /** Format: int32 */
+            squad: number;
+            /** Format: int64 */
+            spent: number;
+            /** Format: int64 */
+            purse: number;
+            flag: string;
+            waivedReason?: string;
+            /** Format: int32 */
+            squadShort: number;
+            roleNeeds: components["schemas"]["RoleNeedDto"][];
+            fixes: components["schemas"]["FixOptionDto"][];
         };
         AuctionEventDto: {
             /** Format: int64 */
@@ -2687,6 +2785,58 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TicketDto"];
+                };
+            };
+        };
+    };
+    waive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IntentResultDto"];
+                };
+            };
+        };
+    };
+    assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IntentResultDto"];
                 };
             };
         };
@@ -3613,6 +3763,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AuctionStateDto"];
+                };
+            };
+        };
+    };
+    summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SummaryDto"];
                 };
             };
         };

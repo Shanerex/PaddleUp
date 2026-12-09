@@ -519,4 +519,28 @@ public final class Events {
     return new AuctionEvent(
         seq, at, EventKind.RTM_REVERSED, franchise, lot, actor, intentId, Map.of("amount", amount));
   }
+
+  /**
+   * The Commissioner gave {@code franchise} the unsold lot {@code lot} at its base price {@code
+   * amount}, to fill a gap in its squad after the auction ended.
+   */
+  public static AuctionEvent flagAssigned(
+      long seq, Instant at, UUID franchise, int lot, long amount, UUID actor, UUID intentId) {
+    return new AuctionEvent(
+        seq,
+        at,
+        EventKind.FLAG_ASSIGNED,
+        franchise,
+        lot,
+        actor,
+        intentId,
+        Map.of("amount", amount));
+  }
+
+  /** The Commissioner waived {@code franchise}'s minimums; {@code reason} is already clean. */
+  public static AuctionEvent flagWaived(
+      long seq, Instant at, UUID franchise, String reason, UUID actor, UUID intentId) {
+    return new AuctionEvent(
+        seq, at, EventKind.FLAG_WAIVED, franchise, null, actor, intentId, Map.of("reason", reason));
+  }
 }

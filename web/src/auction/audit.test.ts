@@ -18,6 +18,9 @@ describe("audit text", () => {
     // CR3-3: a pause in a gap froze no lot clock, so it names no lot and no lot time.
     expect(auditText(entry({ kind: "paused", category: "admin", detail: { heldMs: 3000, gap: true } }), names)).toBe("Commissioner paused the auction between lots");
     expect(auditText(entry({ kind: "lot_skipped", category: "admin", lot: 24, player: "Ann" }), names)).toBe("Commissioner skipped Lot 24 · Ann · no bids");
+    // 19-auction-summary: the Commissioner's two fixes after the auction ended.
+    expect(auditText(entry({ kind: "flag_assigned", category: "admin", franchiseId: "fa", lot: 7, player: "Ishan Bhatt", detail: { amount: 30 } }), names)).toBe("Commissioner assigned Lot 7 · Ishan Bhatt to Red FC at base €30");
+    expect(auditText(entry({ kind: "flag_waived", category: "admin", franchiseId: "fa", detail: { reason: "No keeper left" } }), names)).toBe('Commissioner waived the minimums for Red FC · "No keeper left"');
   });
 
   it("says a franchise sent picks, never which lots or how many", () => {

@@ -47,6 +47,10 @@ export type Ticket = components["schemas"]["TicketDto"];
 export type AuditPage = components["schemas"]["AuditDto"];
 export type AuditEntry = components["schemas"]["AuditEntryDto"];
 export type PickCount = components["schemas"]["PickCountDto"];
+export type AuctionSummary = components["schemas"]["SummaryDto"];
+export type SummaryFranchise = components["schemas"]["SummaryFranchiseDto"];
+export type RoleNeed = components["schemas"]["RoleNeedDto"];
+export type FixOption = components["schemas"]["FixOptionDto"];
 export type StatMatch = components["schemas"]["StatMatchDto"];
 export type StatMatchPlayer = components["schemas"]["StatMatchPlayerDto"];
 export type MatchPlayers = components["schemas"]["MatchPlayersDto"];
@@ -388,6 +392,24 @@ export async function sendRtm(
 /** My accelerated-round picks (unsold lot numbers), replacing the ones I sent before. */
 export async function sendPicks(id: string, lots: number[], intentId: string = crypto.randomUUID()): Promise<IntentResult> {
   return (await send("PUT", `${room(id)}/auction/picks`, { intentId, lots })).json();
+}
+
+/** The summary of an ended auction (409 `not_ended` before it ends): every franchise's squad, spend, purse and flags. */
+export async function getSummary(id: string): Promise<AuctionSummary> {
+  return (await request(`${room(id)}/auction/summary`)).json();
+}
+
+/**
+ * The Commissioner assigns an unsold lot to a flagged franchise at its base price. The answer is
+ * `accepted` or `rejected` with a reason; 403 for a manager, 409 before the auction has ended.
+ */
+export async function assignFlag(id: string, franchiseId: string, lot: number, intentId: string = crypto.randomUUID()): Promise<IntentResult> {
+  return (await send("POST", `${room(id)}/auction/summary/assignments`, { intentId, franchiseId, lot })).json();
+}
+
+/** The Commissioner waives a flagged franchise's minimum, with the reason every manager can read. */
+export async function waiveFlag(id: string, franchiseId: string, reason: string, intentId: string = crypto.randomUUID()): Promise<IntentResult> {
+  return (await send("POST", `${room(id)}/auction/summary/waivers`, { intentId, franchiseId, reason })).json();
 }
 
 /** One page of the audit log, oldest first; pass the previous page's `lastSeq` as `after`. */

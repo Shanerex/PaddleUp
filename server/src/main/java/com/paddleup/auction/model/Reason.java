@@ -29,6 +29,9 @@ public final class Reason {
   public static final String NOT_UNSOLD = "not_unsold";
   public static final String OVER_SLOTS = "over_slots";
 
+  // A post-auction fix was refused (answered 200, outcome rejected, nothing written).
+  public static final String NOT_FLAGGED = "not_flagged";
+  public static final String NOT_FIT = "not_fit";
   // Retention and right to match (answered 200, outcome rejected, nothing written).
   public static final String RETENTION_CLOSED = "retention_closed";
   public static final String RETENTION_OPEN = "retention_open";
@@ -54,6 +57,10 @@ public final class Reason {
   public static final String RESUME_LOBBY = "resume_lobby";
   public static final String MAIN_DONE = "main_done";
   public static final String NOMINATING = "nominating";
+  public static final String NOT_ENDED = "not_ended";
+
+  // A summary fix is refused once the season has started (answered 409).
+  public static final String SEASON_STARTED = "season_started";
 
   // The lobby ready toggle is refused (answered 409).
   public static final String NOT_SCHEDULED = "not_scheduled";

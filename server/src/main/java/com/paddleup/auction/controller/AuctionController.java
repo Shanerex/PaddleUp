@@ -6,6 +6,7 @@ import com.paddleup.auction.dto.AuditDto;
 import com.paddleup.auction.dto.BidRequest;
 import com.paddleup.auction.dto.ControlRequest;
 import com.paddleup.auction.dto.EventsDto;
+import com.paddleup.auction.dto.FixRequest;
 import com.paddleup.auction.dto.IntentResultDto;
 import com.paddleup.auction.dto.PassRequest;
 import com.paddleup.auction.dto.PicksRequest;
@@ -14,6 +15,7 @@ import com.paddleup.auction.dto.ReadyRequest;
 import com.paddleup.auction.dto.RetentionRequest;
 import com.paddleup.auction.dto.RtmRequest;
 import com.paddleup.auction.dto.ScheduleRequest;
+import com.paddleup.auction.dto.SummaryDto;
 import com.paddleup.auction.dto.TicketDto;
 import com.paddleup.auction.service.AuctionService;
 import java.util.UUID;
@@ -68,6 +70,21 @@ class AuctionController {
       @RequestParam(defaultValue = "0") long after,
       @RequestParam(required = false) Integer limit) {
     return auction.audit(currentUser.require(), roomId, kind, after, limit);
+  }
+
+  @GetMapping("/summary")
+  SummaryDto summary(@PathVariable UUID roomId) {
+    return auction.summary(currentUser.require(), roomId);
+  }
+
+  @PostMapping(value = "/summary/assignments", consumes = MediaType.APPLICATION_JSON_VALUE)
+  IntentResultDto assign(@PathVariable UUID roomId, @RequestBody FixRequest request) {
+    return auction.assign(currentUser.require(), roomId, request);
+  }
+
+  @PostMapping(value = "/summary/waivers", consumes = MediaType.APPLICATION_JSON_VALUE)
+  IntentResultDto waive(@PathVariable UUID roomId, @RequestBody FixRequest request) {
+    return auction.waive(currentUser.require(), roomId, request);
   }
 
   @PostMapping(value = "/bids", consumes = MediaType.APPLICATION_JSON_VALUE)

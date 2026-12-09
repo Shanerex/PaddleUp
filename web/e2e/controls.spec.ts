@@ -332,8 +332,8 @@ for (const size of SIZES) {
       await sleep(100);
     }
     expect((await auctionState(fx)).phase).toBe("ended");
-    await expect(one.getByTestId("closed-card")).toBeVisible();
-    await expect(boss.getByTestId("closed-card")).toBeVisible();
+    await expect(one.getByTestId("summary")).toBeVisible();
+    await expect(boss.getByTestId("summary")).toBeVisible();
   });
 }
 
@@ -348,7 +348,7 @@ test("End the auction from main done ends it; End round with no picks ends it to
   await bossA.goto(auctionUrl(a));
   await mgrA.goto(auctionUrl(a));
   await bossA.getByTestId("end-auction").click();
-  await expect(mgrA.getByTestId("closed-card")).toBeVisible({ timeout: 6000 });
+  await expect(mgrA.getByTestId("summary")).toBeVisible({ timeout: 6000 });
   expect((await auctionState(a)).phase).toBe("ended");
 
   const b = await seedRoom({ managers: 2, startInSec: 3600, open: 60, bid: 3, gap: 0 });
@@ -360,6 +360,6 @@ test("End the auction from main done ends it; End round with no picks ends it to
   await bossB.getByTestId("open-round").click();
   await expect(bossB.getByTestId("end-round")).toContainText("play 0 lots");
   await bossB.getByTestId("end-round").click();
-  await expect(bossB.getByTestId("closed-card")).toBeVisible({ timeout: 6000 });
+  await expect(bossB.getByTestId("summary")).toBeVisible({ timeout: 6000 });
   expect((await auctionState(b)).phase).toBe("ended");
 });

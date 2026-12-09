@@ -9,7 +9,10 @@ import { Icon } from "../../../ui/Icon";
 import { Monogram, StateChip } from "../../../ui/kit";
 import s from "./room.module.css";
 
-export type RoomNav = "room" | "pool" | "sets" | "squads" | "standings" | "matches" | "previous";
+export type RoomNav = "room" | "auction" | "pool" | "sets" | "squads" | "standings" | "matches" | "previous";
+
+/** Room states that have an auction to open: the Auction tab (Room `summary`) shows from the lobby on. */
+const AUCTION_STATES: RoomState[] = ["auction_scheduled", "auction_live", "season_live", "completed"];
 
 /**
  * The Standings and Matches items (Room `standings`, `matches`). Standings shows once the room has
@@ -111,6 +114,7 @@ export function RoomFrame({
             </div>
           )}
           {item("room", `/rooms/${roomId}`, "home", "Room")}
+          {loaded && state && AUCTION_STATES.includes(state) && item("auction", `/rooms/${roomId}/auction`, "gavel", "Auction")}
           {loaded && item("pool", `/rooms/${roomId}/pool`, "groups", "Player pool")}
           {loaded && item("squads", `/rooms/${roomId}/squads`, "groups", "Squad")}
           {loaded && <SeasonNav roomId={roomId} item={item} />}

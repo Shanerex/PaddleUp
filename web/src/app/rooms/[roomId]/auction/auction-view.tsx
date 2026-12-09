@@ -28,10 +28,11 @@ import { BidDock } from "./bid-dock";
 import { Controls } from "./controls";
 import { Lobby } from "./lobby";
 import { SquadChip, SquadSheet } from "./my-squad";
+import { EndedSummary } from "./summary";
 import { FeedCard, FeedChip, FeedSheet, NeedsCard, RivalsChip, RivalsSheet } from "./panels";
 import { LotCard, type LotResult } from "./lot-card";
 import { RtmDock, RtmDone, RtmPanel } from "./rtm-panel";
-import { AdjournedCard, ClosedCard, NoAuctionCard, Notices, hueStyle, type Toast, type Who } from "./notices";
+import { AdjournedCard, NoAuctionCard, Notices, hueStyle, type Toast, type Who } from "./notices";
 
 const BRAND_HUE = 38;
 const TOAST_MS = 5000;
@@ -439,15 +440,9 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
     );
   }
 
+  // An ended auction is the summary (FR-52): squads, spend, purse left and the validation flags.
   if (view.status === "ended") {
-    return (
-      <div className={`team ${s.screen}`} style={{ "--h": hue } as CSSProperties}>
-        <Header roomName={room.config.name} pill="ENDED" sub={`${state.lotCount} lots`} roomHref={roomHref} />
-        <div className={s.scroll}>
-          <ClosedCard roomHref={roomHref} />
-        </div>
-      </div>
-    );
+    return <EndedSummary roomId={roomId} room={room} members={members} lastSeq={state.lastSeq} />;
   }
 
   const lot = state.lot ?? null;

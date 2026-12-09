@@ -23,7 +23,6 @@ const MOCK: Record<string, { page: "Auction Explorations" | "App Screens"; id: s
   sold: { page: "Auction Explorations", id: "3g" },
   unsold: { page: "Auction Explorations", id: "3h" },
   observer: { page: "Auction Explorations", id: "3k" },
-  closed: { page: "Auction Explorations", id: "3l" },
   noAuction: { page: "Auction Explorations", id: "3m" },
   lobby: { page: "App Screens", id: "3a" },
   lobbyLate: { page: "App Screens", id: "3b1" },
@@ -220,14 +219,7 @@ for (const vp of [
       await expect(adjourned.page.getByTestId("adjourned-card")).toBeVisible();
       await shot(adjourned.page, "adjourned");
       await adjourned.context.close();
-      const closed = await fixturePage(browser, fx, fx.managers[0].cookie, ctx, (s) => {
-        s.phase = "ended";
-        s.lotOpen = false;
-        delete s.nextBid;
-      });
-      await expect(closed.page.getByTestId("closed-card")).toBeVisible();
-      await shot(closed.page, "closed");
-      await closed.context.close();
+      // The ended screen is the auction summary now; e2e/summary.spec.ts covers it against a real ended auction.
       // R-13: a scheduled room with no start; the Commissioner gets Schedule auction on the card.
       const none = await contextFor(browser, fx.commissioner, ctx);
       const nonePage = await none.newPage();

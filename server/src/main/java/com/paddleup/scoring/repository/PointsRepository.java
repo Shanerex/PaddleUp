@@ -116,6 +116,15 @@ public class PointsRepository {
         .list();
   }
 
+  /** True once the room has any stored points, for any match. */
+  public boolean anyForRoom(UUID roomId) {
+    return Boolean.TRUE.equals(
+        jdbc.sql("SELECT EXISTS (SELECT 1 FROM scoring_points WHERE room_id = ?)")
+            .params(roomId)
+            .query(Boolean.class)
+            .single());
+  }
+
   /** Every stored total of the room, one per match and player, without rule lines. */
   public List<PointsTotal> totalsByRoom(UUID roomId) {
     return jdbc.sql(
