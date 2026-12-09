@@ -44,3 +44,43 @@ describe("audit text", () => {
     expect(inFilter(admin, "scoring")).toBe(false);
   });
 });
+
+describe("audit text for retention and right to match", () => {
+  const rtm = (over: Partial<AuditEntry>) => entry({ category: "rtm", franchiseId: "fa", lot: 3, player: "Fake 3", ...over });
+
+  it("words every right-to-match step, saying when the clock decided", () => {
+    expect(auditText(rtm({ kind: "rtm_offered", detail: { amount: 800, winner: "fb" } }), names)).toBe("Red FC may match Lot 3 · Fake 3 at €800");
+    expect(auditText(rtm({ kind: "rtm_invoked" }), names)).toBe("Red FC played an RTM card · Lot 3");
+    expect(auditText(rtm({ kind: "rtm_passed", detail: {} }), names)).toBe("Red FC passed on the right to match · Lot 3");
+    expect(auditText(rtm({ kind: "rtm_passed", detail: { timeout: true } }), names)).toBe("Red FC timed out and passed on the right to match · Lot 3");
+    expect(auditText(rtm({ kind: "rtm_raised", detail: { amount: 900 } }), names)).toBe("Red FC raised to €900 · Lot 3");
+    expect(auditText(rtm({ kind: "rtm_held", detail: { amount: 800, timeout: true } }), names)).toBe("Red FC timed out and held at €800 · Lot 3");
+    expect(auditText(rtm({ kind: "rtm_matched", detail: { amount: 900 } }), names)).toBe("Red FC matched €900 Lot 3 · Fake 3");
+    expect(auditText(rtm({ kind: "rtm_declined", detail: { amount: 900 } }), names)).toBe("Red FC declined to match · Lot 3");
+    expect(auditText(rtm({ kind: "rtm_reversed", detail: { amount: 900 } }), names)).toBe("The RTM card went back to Red FC Lot 3 · Fake 3");
+  });
+
+  it("files the right-to-match kinds under the RTM filter", () => {
+    expect(inFilter(rtm({ kind: "rtm_offered" }), "rtm")).toBe(true);
+    expect(inFilter(rtm({ kind: "rtm_offered" }), "bids")).toBe(false);
+  });
+
+  it("words the retention window and the schedule mode", () => {
+    const admin = (over: Partial<AuditEntry>) => entry({ category: "admin", ...over });
+    expect(auditText(admin({ kind: "scheduled", detail: { startsAt: "S", mode: "continue", closeAt: "C" } }), names)).toBe(
+      "Commissioner scheduled the auction for S, continuing with previous squads · retention closes C",
+    );
+    expect(auditText(admin({ kind: "scheduled", detail: { startsAt: "S", mode: "fresh" } }), names)).toBe("Commissioner scheduled the auction for S");
+    expect(auditText(admin({ kind: "retention_closed", detail: { early: true } }), names)).toBe("Commissioner closed retention early");
+    expect(auditText(admin({ kind: "retention_closed", detail: { early: false } }), names)).toBe("Retention closed");
+    expect(auditText(admin({ kind: "pool_short", detail: { reason: "add players" } }), names)).toBe("The pool is short for this auction: add players");
+    expect(auditText(admin({ kind: "retention_squad_saved", franchiseId: "fa", detail: { count: 4 } }), names)).toBe("Commissioner set Red FC's previous squad · 4 players");
+    expect(auditText(admin({ kind: "retention_squad_saved", detail: {} }), names)).toBe("Commissioner saved a previous squad");
+  });
+
+  it("does not name a franchise on retention picks it was not told about", () => {
+    const saved = (over: Partial<AuditEntry>) => entry({ category: "admin", kind: "retention_saved", ...over });
+    expect(auditText(saved({ franchiseId: "fa" }), names)).toBe("Red FC saved retention picks");
+    expect(auditText(saved({}), names)).toBe("A franchise saved retention picks");
+  });
+});

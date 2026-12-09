@@ -22,6 +22,7 @@ vi.mock("../../../../api/client", async (importOriginal) => ({
   sendControl: vi.fn(),
   sendPicks: vi.fn(),
   getSummary: vi.fn(),
+  sendRtm: vi.fn(),
 }));
 // The live feed is replaced by a store the test drives; useLive is its only seam.
 const feed = vi.hoisted(() => {
@@ -68,7 +69,7 @@ vi.mock("../../../../auction/rivals", async (importOriginal) => {
   return { ...m, rivalsView: vi.fn(m.rivalsView), needsView: vi.fn(m.needsView) };
 });
 
-import { ApiError, bid, getEvents, getMembers, getPool, getRoom, getSummary, scheduleAuction, sendControl, sendPicks, setReady, type AuctionState, type Member, type Room } from "../../../../api/client";
+import { ApiError, bid, getEvents, getMembers, getPool, getRoom, getSummary, scheduleAuction, sendControl, sendPicks, sendRtm, setReady, type AuctionState, type Member, type Room } from "../../../../api/client";
 import { feedView } from "../../../../auction/feed";
 import { needsView, rivalsView } from "../../../../auction/rivals";
 import { AuctionView } from "./auction-view";
@@ -1283,5 +1284,124 @@ describe("AuctionView panels (stub football pack)", () => {
         unmount();
       }
     });
+  });
+});
+
+describe("AuctionView right to match (AuctionRtm, Auction Explorations 3af-3ag)", () => {
+  const offer = (step: "offer" | "raise" | "match", over: Record<string, unknown> = {}) =>
+    live({
+      currentBid: 1_800_000,
+      leaderFranchiseId: "fb",
+      lot: { ...lot, name: "Fake 1", basePrice: 300_000 },
+      deadline: "2030-03-01T10:00:22Z",
+      config: { openSeconds: 30, bidSeconds: 15, gapSeconds: 5, ladder: [{ from: 0, step: 100_000 }] },
+      cards: [{ franchiseId: "fa", cards: 2 }],
+      rtm: { step, rtmFranchiseId: "fa", winnerFranchiseId: "fb", offered: 1_800_000, standing: 1_800_000, nextRaise: 1_900_000, stepSeconds: 30 },
+      ...over,
+    });
+
+  it("holds the lot behind the card with the RTM in play note and a blocked dock, and sends one invoke or pass", async () => {
+    feed.set(snap(offer("offer")));
+    vi.mocked(sendRtm).mockResolvedValue({ outcome: "accepted", lot: 1, serverNow: "x" });
+    render(<AuctionView roomId="r1" />);
+
+    expect(await screen.findByTestId("rtm-panel")).toBeTruthy();
+    expect(screen.getByText("RTM in play")).toBeTruthy();
+    expect(screen.getByTestId("rtm-dock").textContent).toContain("RTM decision in progress");
+    expect(screen.getByText("Blue FC won at 1.8 M")).toBeTruthy();
+    expect(screen.getByText("on Fake 1, your player last season")).toBeTruthy();
+    expect(screen.queryByTestId("bid-button")).toBeNull();
+    expect(screen.getByTestId("rtm-time").textContent).toBe("0:22");
+    expect(screen.getByText(/Play an RTM card to take the player back at/).textContent).toContain("1.8 M");
+    expect(screen.getByText(/Play an RTM card to take the player back at/).textContent).not.toContain("€");
+    await userEvent.click(screen.getByRole("button", { name: "Play RTM card" }));
+
+    expect(sendRtm).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(sendRtm).mock.calls[0].slice(0, 4)).toEqual(["r1", 1, "invoke", undefined]);
+    await waitFor(() => expect(feed.live.resync).toHaveBeenCalled());
+  });
+
+  it("lets the winner step the final raise on the ladder and sends it, or holds", async () => {
+    feed.set(snap(offer("raise"), {}));
+    vi.mocked(getRoom).mockResolvedValue(room({ myFranchiseId: "fb" }));
+    vi.mocked(sendRtm).mockResolvedValue({ outcome: "accepted", lot: 1, serverNow: "x" });
+    render(<AuctionView roomId="r1" />);
+
+    expect((await screen.findByTestId("rtm-raise")).textContent).toBe("1.9 M");
+    await userEvent.click(screen.getByRole("button", { name: "Raise more" }));
+    expect(screen.getByTestId("rtm-raise").textContent).toBe("2 M");
+    await userEvent.click(screen.getByRole("button", { name: "Raise to 2 M" }));
+
+    expect(vi.mocked(sendRtm).mock.calls[0].slice(0, 4)).toEqual(["r1", 1, "raise", 2_000_000]);
+  });
+
+  it("starts the next RTM's raise from its own next increment, not the stepper position of the last one", async () => {
+    feed.set(snap(offer("raise"), {}));
+    vi.mocked(getRoom).mockResolvedValue(room({ myFranchiseId: "fb" }));
+    render(<AuctionView roomId="r1" />);
+
+    expect((await screen.findByTestId("rtm-raise")).textContent).toBe("1.9 M");
+    await userEvent.click(screen.getByRole("button", { name: "Raise more" }));
+    await userEvent.click(screen.getByRole("button", { name: "Raise more" }));
+    expect(screen.getByTestId("rtm-raise").textContent).toBe("2.1 M");
+
+    // The RTM ends, then another lot's RTM reaches the raise step: back to its next increment.
+    act(() => feed.set(snap(live())));
+    act(() =>
+      feed.set(
+        snap(
+          offer("raise", {
+            lot: { ...lot, no: 2, name: "Fake 2", basePrice: 300_000 },
+            currentBid: 1_000_000,
+            rtm: { step: "raise", rtmFranchiseId: "fa", winnerFranchiseId: "fb", offered: 1_000_000, standing: 1_000_000, nextRaise: 1_100_000, stepSeconds: 20 },
+          }),
+          {},
+        ),
+      ),
+    );
+    expect((await screen.findByTestId("rtm-raise")).textContent).toBe("1.1 M");
+  });
+
+  it("shows a waiting line to a franchise that has no decision to make", async () => {
+    feed.set(snap(offer("raise")));
+    render(<AuctionView roomId="r1" />);
+
+    expect((await screen.findByTestId("rtm-waiting")).textContent).toContain("Blue FC is making their one final raise…");
+    expect(sendRtm).not.toHaveBeenCalled();
+  });
+
+  it("answers a refused decision with the server's reason and changes nothing", async () => {
+    feed.set(snap(offer("match")));
+    vi.mocked(sendRtm).mockResolvedValue({ outcome: "rejected", reason: "wrong_step", lot: 1, serverNow: "x" });
+    render(<AuctionView roomId="r1" />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Match 1.8 M" }));
+
+    expect((await screen.findByTestId("notice-rejected")).textContent).toContain("That step is already decided.");
+    expect(feed.live.resync).toHaveBeenCalled();
+  });
+
+  it("says how the lot settled once the offer is gone", async () => {
+    feed.set(snap(offer("match")));
+    render(<AuctionView roomId="r1" />);
+    await screen.findByTestId("rtm-panel");
+
+    act(() =>
+      feed.set(
+        snap(
+          live({
+            lotOpen: false,
+            cards: [{ franchiseId: "fa", cards: 1 }],
+            lastResult: { lot: 1, sold: true, franchiseId: "fa", amount: 1_800_000, card: lot } as never,
+            standings: [
+              { franchiseId: "fa", purse: 98_200_000, squad: [{ lot: 1, playerId: "p", price: 1_800_000 }] },
+              { franchiseId: "fb", purse: 100_000_000, squad: [] },
+            ],
+          }),
+        ),
+      ),
+    );
+
+    expect((await screen.findByTestId("rtm-done")).textContent).toContain("You matched 1.8 M. The player stays with you, and you have 1 RTM card left.");
   });
 });

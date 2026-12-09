@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ApiError, scheduleAuction, type AuctionState, type IntentResult } from "../api/client";
 import { useTicker } from "../auction/useLive";
 import { Button } from "../ui/Button";
@@ -29,6 +29,25 @@ export function pickedInstant(date: string, time: string): Date | null {
   return Number.isNaN(at.getTime()) ? null : at;
 }
 
+/**
+ * Where the retention close starts: a day before the start, else halfway between now and the start,
+ * so it is after now and before the start whenever the start is ahead. Blank without a start.
+ */
+function defaultClose(start: number | null, now: number | null): { date: string; time: string } {
+  if (start === null) return { date: "", time: "" };
+  let at = start - DAY_MS;
+  if (now !== null && at <= now) at = now + Math.floor((start - now) / 2);
+  return fields(new Date(at));
+}
+
+/** What is wrong with the retention close, or null: gone already, or not before the start. */
+function closeProblem(close: Date | null, start: Date, now: number | null): Problem | null {
+  if (!close) return { kind: "late", message: "Pick a date and time for the retention close." };
+  if (now !== null && close.getTime() <= now) return { kind: "late", message: PAST_CLOSE };
+  if (close.getTime() >= start.getTime()) return { kind: "late", message: LATE_CLOSE };
+  return null;
+}
+
 /** "in 5d 22h", "in 3h 14m", "in 12m". */
 export function untilLabel(ms: number): string {
   const mins = Math.max(0, Math.floor(ms / 60_000));
@@ -52,7 +71,22 @@ function zoneLine(): string {
   return `Your time${where ? ` · ${where}` : ""}. Every manager sees it in their own time.`;
 }
 
-type Problem = { kind: "past"; message: string } | { kind: "refused"; message: string } | { kind: "other"; message: string };
+const PAST_CLOSE = "That retention close has already gone. Pick a later one.";
+const EARLY_START = "Bidding has to open after the retention closes. Pick a later start.";
+const LATE_CLOSE = "Retention has to close before bidding opens. Pick an earlier close or a later start.";
+
+type Problem =
+  | { kind: "past"; message: string }
+  | { kind: "late"; message: string }
+  | { kind: "early"; message: string }
+  | { kind: "noprev"; message: string }
+  | { kind: "refused"; message: string }
+  | { kind: "other"; message: string };
+
+const MODES = [
+  { key: "fresh", label: "Fresh auction", sub: "Every player goes in the pool. No retention, no RTM cards." },
+  { key: "continue", label: "Continue with previous squads", sub: "Managers keep players from last season's squad, then bid. Unused picks become RTM cards." },
+] as const;
 
 /**
  * The schedule sheet (Room `sheetSchedule`, `sheetScheduleError`, `sheetScheduleRefused` and
@@ -66,6 +100,9 @@ export function ScheduleSheet({
   startsAt,
   serverNow,
   poolHref,
+  previousHref,
+  defaultMode = "fresh",
+  continueNote,
   onClose,
   onDone,
   send,
@@ -81,6 +118,12 @@ export function ScheduleSheet({
   /** The estimated server time in epoch ms, or null before the first sample. */
   serverNow: () => number | null;
   poolHref: string;
+  /** Where the Commissioner assigns previous squads; shown when Continue is refused for lack of them. */
+  previousHref?: string;
+  /** The mode the pack preset preselects for a first schedule (Fresh or Continue). */
+  defaultMode?: "fresh" | "continue";
+  /** Which franchises have a previous squad, shown under the retention close. */
+  continueNote?: string;
   onClose: () => void;
   /** Called with the server's state after it accepted the time (nothing for a resume time). */
   onDone: (state?: AuctionState) => void;
@@ -98,6 +141,10 @@ export function ScheduleSheet({
   });
   const [date, setDate] = useState(initial.date);
   const [time, setTime] = useState(initial.time);
+  const [cont, setCont] = useState(mode === "new" && defaultMode === "continue");
+  // Until the Commissioner moves it, the retention close follows the start: a day before it, or
+  // halfway from now when the start is less than a day away, so it is always ahead of now.
+  const [closeEdit, setCloseEdit] = useState<{ date: string; time: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [zone] = useState(zoneLine);
@@ -107,13 +154,25 @@ export function ScheduleSheet({
   const resume = mode === "adjourn" || mode === "retime";
   const picked = pickedInstant(date, time);
   const now = serverNow();
+  const pickedMs = picked ? picked.getTime() : null;
+  const clockReady = now !== null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- worked out once per start (and once the clock is ready), so it does not drift with the clock
+  const closeDefault = useMemo(() => defaultClose(pickedMs, serverNow()), [pickedMs, clockReady]);
+  const closeDate = (closeEdit ?? closeDefault).date;
+  const closeTime = (closeEdit ?? closeDefault).time;
+  const setCloseDate = (date: string) => setCloseEdit({ date, time: closeTime });
+  const setCloseTime = (time: string) => setCloseEdit({ date: closeDate, time });
   const ahead = picked !== null && now !== null ? picked.getTime() - now : null;
-  const showUntil = ahead !== null && ahead > 0 && problem?.kind !== "past";
+  const showUntil = ahead !== null && ahead > 0 && problem?.kind !== "past" && problem?.kind !== "early";
   const when =
     picked === null
       ? "Pick a date and time"
       : `${picked.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} · ${picked.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} your time`;
   const past = problem?.kind === "past";
+  const early = problem?.kind === "early";
+  const late = problem?.kind === "late";
+  const closePicked = pickedInstant(closeDate, closeTime);
+  const showMode = mode === "new";
 
   function edit(set: (v: string) => void, v: string) {
     set(v);
@@ -138,11 +197,32 @@ export function ScheduleSheet({
         }
         return;
       }
-      onDone(await scheduleAuction(roomId, picked.toISOString()));
+      if (cont && showMode) {
+        // Said here, with the right advice, before anything is sent.
+        const bad = closeProblem(closePicked, picked, serverNow());
+        if (bad) {
+          setProblem(bad);
+          return;
+        }
+      }
+      if (!showMode) {
+        onDone(await scheduleAuction(roomId, picked.toISOString()));
+      } else {
+        onDone(await scheduleAuction(roomId, picked.toISOString(), cont ? { mode: "continue", retentionCloseAt: closePicked!.toISOString() } : { mode: "fresh" }));
+      }
     } catch (e) {
       const body = e instanceof ApiError ? (e.body as { error?: string; message?: string; field?: string } | null) : null;
       if (e instanceof ApiError && e.status === 400 && body?.field === "startsAt") {
-        setProblem({ kind: "past", message: "That time has already gone. Pick a later one." });
+        // The server says which: "after the retention close" is not a time that has gone.
+        setProblem(
+          /retention close/i.test(body.message ?? "")
+            ? { kind: "early", message: EARLY_START }
+            : { kind: "past", message: "That time has already gone. Pick a later one." },
+        );
+      } else if (e instanceof ApiError && e.status === 400 && body?.field === "retentionCloseAt") {
+        setProblem(closeProblem(closePicked, picked, serverNow()) ?? { kind: "late", message: LATE_CLOSE });
+      } else if (e instanceof ApiError && e.status === 409 && body?.error === "no_previous_squad") {
+        setProblem({ kind: "noprev", message: "Continue needs at least one franchise with last season's players. Assign them, or pick Fresh auction. Nothing was saved." });
       } else if (e instanceof ApiError && e.status === 409 && body?.error === "not_ready" && body.message) {
         setProblem({ kind: "refused", message: `${body.message}. Nothing was saved.` });
       } else {
@@ -165,7 +245,9 @@ export function ScheduleSheet({
       <div className={sheetStyles.text}>
         {!titleRow && <h2 className={sheetStyles.title}>{title}</h2>}
         <p className={sheetStyles.body}>
-          {mode === "adjourn"
+          {cont
+            ? "Pick when bidding opens and when retention closes. The retention window opens as soon as you schedule, and rooms only move forward."
+            : mode === "adjourn"
             ? "Bidding stops now. The lot on the block keeps its bids and its remaining time, and squads and purses stay as they are until you resume."
             : mode === "retime"
               ? "Everyone sees the new resume time right away."
@@ -174,6 +256,34 @@ export function ScheduleSheet({
             : "Pick when bidding opens. The room moves to the lobby, and rooms only move forward. Rules and the pool stay editable until it goes live."}
         </p>
       </div>
+      {showMode && (
+        <div role="radiogroup" aria-label="Auction type" className={s.modes}>
+          {MODES.map((m) => {
+            const on = (m.key === "continue") === cont;
+            return (
+              <button
+                key={m.key}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                className={`${s.mode} ${on ? s.modeOn : ""}`}
+                onClick={() => {
+                  setCont(m.key === "continue");
+                  setProblem(null);
+                }}
+              >
+                <span className={`${s.radio} ${on ? s.radioOn : ""}`}>
+                  <span className={s.radioDot} />
+                </span>
+                <span className={s.modeText}>
+                  <span className={s.modeLabel}>{m.label}</span>
+                  <span className={s.modeSub}>{m.sub}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className={s.pickers}>
         <label className={s.pick}>
           <span className={s.pickLabel}>{resume ? "Resume date" : "Date"}</span>
@@ -184,14 +294,14 @@ export function ScheduleSheet({
         </label>
         <label className={s.pick}>
           <span className={s.pickLabel}>{resume ? "Resume time" : "Start time"}</span>
-          <span className={`${s.well} ${past ? s.wellBad : ""}`}>
+          <span className={`${s.well} ${past || early ? s.wellBad : ""}`}>
             <input type="time" className={`${s.input} ${s.mono}`} value={time} onChange={(e) => edit(setTime, e.target.value)} aria-label="Start time" />
             <Icon name="schedule" size={20} className={s.wellIcon} />
           </span>
         </label>
       </div>
-      {past && (
-        <span className={s.fieldError} role="alert" data-testid="schedule-past">
+      {(past || early) && (
+        <span className={s.fieldError} role="alert" data-testid={early ? "schedule-early" : "schedule-past"}>
           {problem.message}
         </span>
       )}
@@ -207,15 +317,50 @@ export function ScheduleSheet({
           {showUntil ? untilLabel(ahead) : "—"}
         </span>
       </div>
-      {problem && problem.kind !== "past" && (
+      {cont && (
+        <>
+          <div className={s.closeBlock}>
+            <span className={s.pickLabel}>Retention closes</span>
+            <div className={s.pickers}>
+              <span className={s.well}>
+                <input type="date" className={s.input} value={closeDate} onChange={(e) => edit(setCloseDate, e.target.value)} aria-label="Retention close date" />
+                <Icon name="calendar_month" size={20} className={s.wellIcon} />
+              </span>
+              <span className={`${s.well} ${late ? s.wellBad : ""}`}>
+                <input type="time" className={`${s.input} ${s.mono}`} value={closeTime} onChange={(e) => edit(setCloseTime, e.target.value)} aria-label="Retention close time" />
+                <Icon name="schedule" size={20} className={s.wellIcon} />
+              </span>
+            </div>
+          </div>
+          {late && (
+            <span className={s.fieldError} role="alert" data-testid="schedule-late">
+              {problem.message}
+            </span>
+          )}
+          {continueNote && (
+            <div className={s.note}>
+              <Icon name="bookmark" size={20} style={{ color: "var(--ink-2)" }} />
+              <span>{continueNote}</span>
+            </div>
+          )}
+        </>
+      )}
+      {problem && (problem.kind === "refused" || problem.kind === "other" || problem.kind === "noprev") && (
         <div className={s.refused} role="alert" data-testid="schedule-refused">
           <Icon name="block" size={22} style={{ color: "var(--bad)" }} />
           <div className={s.refusedText}>
-            <span className={s.refusedTitle}>{problem.kind === "refused" ? "Can't schedule yet" : "Couldn't schedule"}</span>
+            <span className={s.refusedTitle}>
+              {problem.kind === "noprev" ? "No previous squads yet" : problem.kind === "refused" ? "Can't schedule yet" : "Couldn't schedule"}
+            </span>
             <span className={s.refusedBody}>{problem.message}</span>
             {problem.kind === "refused" && (
               <Link href={poolHref} className={s.refusedLink}>
                 Open player pool
+              </Link>
+            )}
+            {problem.kind === "noprev" && previousHref && (
+              <Link href={previousHref} className={s.refusedLink}>
+                Assign previous squads
               </Link>
             )}
           </div>
@@ -225,8 +370,8 @@ export function ScheduleSheet({
         <Button variant="outline" size="L" onClick={onClose}>
           Cancel
         </Button>
-        <Button variant="primary" size="L" busy={busy} disabled={!picked} onClick={() => void submit()}>
-          {mode === "adjourn" ? "Adjourn" : mode === "retime" ? "Change resume time" : move ? "Change start time" : "Schedule auction"}
+        <Button variant="primary" size="L" busy={busy} disabled={!picked || (cont && !closePicked)} onClick={() => void submit()}>
+          {mode === "adjourn" ? "Adjourn" : mode === "retime" ? "Change resume time" : move ? "Change start time" : cont ? "Schedule and open retention" : "Schedule auction"}
         </Button>
       </div>
     </Sheet>

@@ -159,6 +159,23 @@ describe("SquadsView", () => {
     expect(within(panel).getByTestId("squad-count").textContent).toContain("3–6");
   });
 
+  it("shows the RTM cards chip only for a franchise that holds some", async () => {
+    setup(auction({ cards: [{ franchiseId: "fa", cards: 2 }, { franchiseId: "fb", cards: 0 }] }));
+    render(<SquadsView roomId="room-1" />);
+
+    const chip = await screen.findByTestId("squad-rtm");
+    expect(chip.textContent).toContain("2");
+    expect(chip.textContent).toContain("LEFT");
+  });
+
+  it("shows no RTM chip when nobody holds a card", async () => {
+    setup();
+    render(<SquadsView roomId="room-1" />);
+
+    await screen.findAllByTestId("squad-player");
+    expect(screen.queryByTestId("squad-rtm")).toBeNull();
+  });
+
   it("groups players by pack role, newest first, with the pack's tag words and the price", async () => {
     setup();
     render(<SquadsView roomId="room-1" />);

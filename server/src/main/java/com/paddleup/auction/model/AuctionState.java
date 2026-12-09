@@ -35,8 +35,13 @@ import java.util.UUID;
  * main-round lot picked for the accelerated round stays counted; a re-opened lot is taken off).
  *
  * <p>{@code endedAt} is when the auction ended (null until then). {@code waivers} holds, by
- * franchise, the reason the Commissioner gave for waiving its minimums (squad and role) after the auction
- * ended; a franchise with an entry no longer has an open flag.
+ * franchise, the reason the Commissioner gave for waiving its minimums (squad and role) after the
+ * auction ended; a franchise with an entry no longer has an open flag.
+ *
+ * <p>{@code retention} is the retention window of a Continue schedule (null for a Fresh schedule or
+ * an older log) and {@code rtmSetup} the right-to-match rules frozen at go-live (null when the
+ * auction has no retention); {@code rtm} is the offer on the open lot, or null. A lot a franchise
+ * retained is numbered after every lot that is played and never enters the queue.
  */
 public record AuctionState(
     UUID roomId,
@@ -73,7 +78,10 @@ public record AuctionState(
     int accelSize,
     int lotsClosed,
     Instant endedAt,
-    Map<UUID, String> waivers) {
+    Map<UUID, String> waivers,
+    RetentionWindow retention,
+    RtmSetup rtmSetup,
+    Rtm rtm) {
 
   public static final String MAIN = "main";
   public static final String ACCELERATED = "accelerated";
@@ -134,7 +142,10 @@ public record AuctionState(
         0,
         0,
         null,
-        Map.of());
+        Map.of(),
+        null,
+        null,
+        null);
   }
 
   /** The lot being auctioned now, or the one that just closed; null before lot 1 opens. */
@@ -159,6 +170,16 @@ public record AuctionState(
    */
   public boolean closed(int no) {
     return no >= 1 && no <= lots.size() && !queue.contains(no) && !(lotOpen && no == currentLot);
+  }
+
+  /** True when the open lot is waiting on a right-to-match decision. */
+  public boolean inRtm() {
+    return rtm != null;
+  }
+
+  /** True while the retention window is open for picks. */
+  public boolean retentionOpen() {
+    return retention != null && retention.open();
   }
 
   public boolean hasMoreLots() {
@@ -206,6 +227,9 @@ public record AuctionState(
     public int lotsClosed;
     public Instant endedAt;
     public Map<UUID, String> waivers;
+    public RetentionWindow retention;
+    public RtmSetup rtmSetup;
+    public Rtm rtm;
 
     private Builder(AuctionState s) {
       roomId = s.roomId;
@@ -243,6 +267,9 @@ public record AuctionState(
       lotsClosed = s.lotsClosed;
       endedAt = s.endedAt;
       waivers = new LinkedHashMap<>(s.waivers);
+      retention = s.retention;
+      rtmSetup = s.rtmSetup;
+      rtm = s.rtm;
     }
 
     public AuctionState build() {
@@ -281,7 +308,10 @@ public record AuctionState(
           accelSize,
           lotsClosed,
           endedAt,
-          waivers);
+          waivers,
+          retention,
+          rtmSetup,
+          rtm);
     }
   }
 }

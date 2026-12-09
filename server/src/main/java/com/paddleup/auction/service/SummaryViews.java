@@ -33,8 +33,7 @@ final class SummaryViews {
       franchises.add(row);
     }
     int lots = (int) s.lots().stream().map(Lot::playerId).distinct().count();
-    return new SummaryDto(
-        s.endedAt(), lots, sold, s.unsold().size(), open, fixable, franchises);
+    return new SummaryDto(s.endedAt(), lots, sold, s.unsold().size(), open, fixable, franchises);
   }
 
   private static SummaryFranchiseDto franchise(AuctionState s, UUID franchise) {

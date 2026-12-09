@@ -58,7 +58,10 @@ class RoomConfigFactory {
         new AiSettingsDto(true, lifelines, REPORT_ROOM),
         RoomConfigDto.DEFAULT_OPEN_SECONDS,
         RoomConfigDto.DEFAULT_BID_SECONDS,
-        RoomConfigDto.DEFAULT_GAP_SECONDS);
+        RoomConfigDto.DEFAULT_GAP_SECONDS,
+        RoomConfigDto.DEFAULT_RTM_INVOKE_SECONDS,
+        RoomConfigDto.DEFAULT_RTM_RAISE_SECONDS,
+        RoomConfigDto.DEFAULT_RTM_MATCH_SECONDS);
   }
 
   /** The ids and labels the room keeps after creation. */

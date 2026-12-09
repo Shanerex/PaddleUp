@@ -28,6 +28,9 @@ public final class ConfigEdit {
   public Integer openSeconds;
   public Integer bidSeconds;
   public Integer gapSeconds;
+  public Integer rtmInvokeSeconds;
+  public Integer rtmRaiseSeconds;
+  public Integer rtmMatchSeconds;
 
   public ConfigEdit(RoomConfigDto c) {
     name = c.name();
@@ -48,6 +51,9 @@ public final class ConfigEdit {
     openSeconds = c.openSeconds();
     bidSeconds = c.bidSeconds();
     gapSeconds = c.gapSeconds();
+    rtmInvokeSeconds = c.rtmInvokeSeconds();
+    rtmRaiseSeconds = c.rtmRaiseSeconds();
+    rtmMatchSeconds = c.rtmMatchSeconds();
   }
 
   public RoomConfigDto build() {
@@ -69,7 +75,10 @@ public final class ConfigEdit {
         ai,
         openSeconds,
         bidSeconds,
-        gapSeconds);
+        gapSeconds,
+        rtmInvokeSeconds,
+        rtmRaiseSeconds,
+        rtmMatchSeconds);
   }
 
   public static ConfigEdit of(RoomConfigDto c) {

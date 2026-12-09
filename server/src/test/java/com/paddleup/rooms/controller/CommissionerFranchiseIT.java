@@ -113,7 +113,10 @@ class CommissionerFranchiseIT extends AbstractRoomsIT {
     post(commissioner, "/api/rooms/" + roomId + "/franchises", franchiseBody("teal"));
 
     var advance =
-        post(commissioner, "/api/rooms/" + roomId + "/transitions", Map.of("to", "retention"));
+        post(
+            commissioner,
+            "/api/rooms/" + roomId + "/transitions",
+            Map.of("to", "auction_scheduled"));
 
     assertThat(advance.getStatusCode()).as(advance.getBody()).isEqualTo(HttpStatus.OK);
   }
@@ -138,7 +141,10 @@ class CommissionerFranchiseIT extends AbstractRoomsIT {
     assertThat(get(commissioner, "/api/rooms/" + roomId + "/invite").getStatusCode())
         .isEqualTo(HttpStatus.OK);
     assertThat(
-            post(commissioner, "/api/rooms/" + roomId + "/transitions", Map.of("to", "retention"))
+            post(
+                    commissioner,
+                    "/api/rooms/" + roomId + "/transitions",
+                    Map.of("to", "auction_scheduled"))
                 .getStatusCode())
         .isEqualTo(HttpStatus.OK);
   }

@@ -170,4 +170,17 @@ public class RoomRepository {
         .params(userId, Sql.utc(now), id)
         .update();
   }
+
+  /** True while a Continue schedule has frozen the previous squads and the auction is not live. */
+  public boolean retentionLocked(UUID id) {
+    return jdbc.sql("SELECT retention_locked FROM rooms WHERE id = ?")
+        .param(id)
+        .query(Boolean.class)
+        .optional()
+        .orElse(false);
+  }
+
+  public void setRetentionLocked(UUID id, boolean locked) {
+    jdbc.sql("UPDATE rooms SET retention_locked = ? WHERE id = ?").params(locked, id).update();
+  }
 }

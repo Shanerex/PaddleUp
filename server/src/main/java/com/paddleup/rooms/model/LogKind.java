@@ -20,7 +20,9 @@ public enum LogKind {
   POOL_PLAYER_EDITED,
   POOL_PLAYER_REMOVED,
   POOL_RESET,
-  SET_ORDER_SAVED;
+  SET_ORDER_SAVED,
+  RETENTION_SQUAD_SAVED,
+  RETENTION_CONFIG_SAVED;
 
   public String value() {
     return name().toLowerCase(Locale.ROOT);

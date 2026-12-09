@@ -2,6 +2,7 @@ package com.paddleup.auction.service;
 
 import com.paddleup.accounts.dto.UserId;
 import com.paddleup.auction.config.AuctionProperties;
+import com.paddleup.auction.dto.ScheduleRequest;
 import com.paddleup.auction.exception.AuctionConflictException;
 import com.paddleup.auction.exception.AuctionRequestException;
 import com.paddleup.auction.exception.LogWriteException;
@@ -19,6 +20,9 @@ import com.paddleup.auction.model.Outcome;
 import com.paddleup.auction.model.Phase;
 import com.paddleup.auction.model.Picks;
 import com.paddleup.auction.model.Reason;
+import com.paddleup.auction.model.RetentionPicks;
+import com.paddleup.auction.model.RetentionSnapshot;
+import com.paddleup.auction.model.RetentionWindow;
 import com.paddleup.auction.model.SquadRules;
 import com.paddleup.auction.model.Step;
 import com.paddleup.auction.repository.AuctionEventRepository;
@@ -27,6 +31,7 @@ import com.paddleup.auction.repository.AuctionRejectionRepository;
 import com.paddleup.auction.repository.AuctionRepository;
 import com.paddleup.auction.util.SerialExecutor;
 import com.paddleup.rooms.dto.AuctionInputsDto;
+import com.paddleup.rooms.dto.RetentionInputsDto;
 import com.paddleup.rooms.dto.RoomState;
 import com.paddleup.rooms.exception.RoomConflictException;
 import com.paddleup.rooms.service.AuctionRoomPort;
@@ -36,10 +41,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -164,8 +171,13 @@ final class AuctionRunner {
         });
   }
 
-  CompletableFuture<AuctionState> schedule(UserId actor, Instant startsAt) {
-    return serial.submit(() -> doSchedule(actor, startsAt));
+  /** A franchise's retention picks, decided and stored like any other intent. */
+  CompletableFuture<Outcome> retention(RetentionPicks picks) {
+    return serial.submit(() -> handleRetention(picks));
+  }
+
+  CompletableFuture<AuctionState> schedule(UserId actor, ScheduleRequest request) {
+    return serial.submit(() -> doSchedule(actor, request));
   }
 
   /**
@@ -232,6 +244,10 @@ final class AuctionRunner {
                           AuctionConflictException.NOT_READY, reason);
                     });
           }
+          if (control.action() == Control.Action.CLOSE_RETENTION) {
+            return RetentionPlay.decideClose(
+                state, control, now, kept -> d.port().poolRefusal(roomId, kept));
+          }
           return ControlRules.decide(state, control, now, d.props().resumeLobby());
         },
         (before, now) -> {
@@ -264,6 +280,15 @@ final class AuctionRunner {
         fix.intentId(),
         fix.lot(),
         (state, now) -> SummaryRules.decide(state, fix, now),
+        null);
+  }
+
+  private Outcome handleRetention(RetentionPicks picks) {
+    return decideAndCommit(
+        picks.actor(),
+        picks.intentId(),
+        0,
+        (state, now) -> RetentionPlay.decidePicks(state, picks, now),
         null);
   }
 
@@ -343,8 +368,9 @@ final class AuctionRunner {
         bid ? e.instant("deadline") : null);
   }
 
-  private AuctionState doSchedule(UserId actor, Instant startsAt) {
+  private AuctionState doSchedule(UserId actor, ScheduleRequest request) {
     Instant now = now();
+    Instant startsAt = request == null ? null : request.startsAt();
     if (startsAt == null || !startsAt.isAfter(now)) {
       throw new AuctionRequestException("startsAt", "The start must be in the future");
     }
@@ -355,10 +381,51 @@ final class AuctionRunner {
           "The auction is already live, so it cannot be scheduled");
     }
     long seq = state.lastSeq() + 1;
-    AuctionEvent event =
-        phase == Phase.NONE
-            ? Events.scheduled(seq, now, actor.value(), startsAt)
-            : Events.rescheduled(seq, now, actor.value(), state.startsAt(), startsAt);
+    if (phase == Phase.NONE) {
+      var inputs = d.port().retentionInputs(roomId);
+      String mode = request.mode() == null ? inputs.defaultMode() : request.mode();
+      if (!"fresh".equals(mode) && !"continue".equals(mode)) {
+        throw new AuctionRequestException("mode", "The mode must be fresh or continue");
+      }
+      if ("continue".equals(mode)) {
+        // Refused early, without a lock, when the request is plainly bad.
+        continueEvent(seq, now, actor, startsAt, request.retentionCloseAt(), inputs);
+        scheduleContinue(seq, now, actor, startsAt, request.retentionCloseAt());
+        return state;
+      }
+      commitSchedule(Events.scheduledFresh(seq, now, actor.value(), startsAt), actor, true);
+    } else {
+      checkReschedule(request, now);
+      commitSchedule(
+          Events.rescheduled(seq, now, actor.value(), state.startsAt(), startsAt), actor, false);
+    }
+    return state;
+  }
+
+  /**
+   * A Continue schedule. The retention inputs (previous squads, costs, retention settings, purse)
+   * are read in the same transaction that takes the room's row lock and marks the room scheduled;
+   * squad and config saves take that lock too, so a save is either in the snapshot or refused.
+   */
+  private void scheduleContinue(
+      long seq, Instant now, UserId actor, Instant startsAt, Instant closeAt) {
+    commit(
+        () -> {
+          Optional<String> refusal = d.port().auctionRefusal(roomId);
+          if (refusal.isPresent()) {
+            throw new AuctionConflictException(AuctionConflictException.NOT_READY, refusal.get());
+          }
+          d.port().markScheduled(roomId, actor);
+          AuctionEvent event =
+              continueEvent(seq, now, actor, startsAt, closeAt, d.port().retentionInputs(roomId));
+          d.port().setRetentionLocked(roomId, true);
+          return List.of(event);
+        },
+        actor.value());
+  }
+
+  /** Stores one schedule event with its room change in a transaction. */
+  private void commitSchedule(AuctionEvent event, UserId actor, boolean first) {
     commit(
         List.of(event),
         actor.value(),
@@ -367,11 +434,84 @@ final class AuctionRunner {
           if (refusal.isPresent()) {
             throw new AuctionConflictException(AuctionConflictException.NOT_READY, refusal.get());
           }
-          if (phase == Phase.NONE) {
+          if (first) {
             d.port().markScheduled(roomId, actor);
           }
         });
-    return state;
+  }
+
+  /** The {@code scheduled} event of a Continue schedule, or the reason it is refused. */
+  private AuctionEvent continueEvent(
+      long seq,
+      Instant now,
+      UserId actor,
+      Instant startsAt,
+      Instant closeAt,
+      RetentionInputsDto inputs) {
+    if (closeAt == null) {
+      throw new AuctionRequestException("retentionCloseAt", "A retention close is required");
+    }
+    if (!closeAt.isAfter(now)) {
+      throw new AuctionRequestException("retentionCloseAt", "The retention close is in the past");
+    }
+    if (!closeAt.isBefore(startsAt)) {
+      throw new AuctionRequestException(
+          "retentionCloseAt", "The retention close must be before the start");
+    }
+    if (inputs.squads().stream().allMatch(sq -> sq.players().isEmpty())) {
+      throw new AuctionConflictException(
+          Reason.NO_PREVIOUS_SQUAD,
+          "No franchise has a previous squad; set one or schedule a fresh auction");
+    }
+    List<RetentionSnapshot.Player> players = new ArrayList<>();
+    for (var squad : inputs.squads()) {
+      for (var m : squad.players()) {
+        players.add(
+            new RetentionSnapshot.Player(
+                m.playerId(),
+                squad.franchiseId(),
+                m.name(),
+                m.country(),
+                m.role(),
+                m.tags(),
+                m.customCost()));
+      }
+    }
+    var snapshot =
+        new RetentionSnapshot(
+            inputs.maxRetentions(),
+            inputs.tagLimits(),
+            inputs.costMode(),
+            inputs.slabs().stream()
+                .map(sl -> new RetentionSnapshot.Slab(sl.tag(), sl.prices()))
+                .toList(),
+            inputs.purse(),
+            players);
+    if (snapshot.custom() && players.stream().anyMatch(p -> p.customCost() == null)) {
+      throw new AuctionConflictException(
+          Reason.NO_COST, "Set a cost for every previous-squad player or use slab costs");
+    }
+    return Events.scheduledContinue(seq, now, actor.value(), startsAt, closeAt, snapshot);
+  }
+
+  /** A reschedule changes the start only: the mode and the close are fixed, and the close leads. */
+  private void checkReschedule(ScheduleRequest request, Instant now) {
+    String current = state.retention() == null ? "fresh" : "continue";
+    if (request.mode() != null && !request.mode().equals(current)) {
+      throw new AuctionConflictException(
+          AuctionConflictException.MODE_LOCKED, "The mode cannot change once scheduled");
+    }
+    RetentionWindow w = state.retention();
+    if (w == null) {
+      return;
+    }
+    if (request.retentionCloseAt() != null && !request.retentionCloseAt().equals(w.closeAt())) {
+      throw new AuctionConflictException(
+          AuctionConflictException.MODE_LOCKED, "The retention close cannot change once scheduled");
+    }
+    if (w.open() && !request.startsAt().isAfter(w.closeAt())) {
+      throw new AuctionRequestException("startsAt", "The start must be after the retention close");
+    }
   }
 
   private void doTick() {
@@ -379,7 +519,10 @@ final class AuctionRunner {
     resumeIfPending(now);
     switch (state.phase()) {
       case SCHEDULED -> {
-        if (state.startRefusal() == null && !now.isBefore(state.startsAt())) {
+        closeRetentionIfDue(now);
+        if (state.startRefusal() == null
+            && !state.retentionOpen()
+            && !now.isBefore(state.startsAt())) {
           goLive(now);
         }
       }
@@ -400,9 +543,20 @@ final class AuctionRunner {
     }
   }
 
+  /** The retention window closes by itself at its close instant. */
+  private void closeRetentionIfDue(Instant now) {
+    if (RetentionPlay.due(state, now)) {
+      commit(
+          RetentionPlay.close(state, now, null, null, kept -> d.port().poolRefusal(roomId, kept)),
+          scheduledBy,
+          null);
+    }
+  }
+
   private void advanceTimers(Instant now) {
+    closeRetentionIfDue(now);
     for (int i = 0; i < MAX_STEPS; i++) {
-      List<AuctionEvent> due = TimerRules.due(state, now, d.props().resumeLobby());
+      List<AuctionEvent> due = TimerRules.due(state, now, d.props().resumeLobby(), d.guards());
       if (due.isEmpty()) {
         return;
       }
@@ -441,31 +595,69 @@ final class AuctionRunner {
     if (refusal.isPresent()) {
       return new Start(refusal.get(), null, null);
     }
-    d.lifecycle().advance(roomId, RoomState.AUCTION_LIVE, new UserId(scheduledBy));
-
+    RetentionWindow window = state.retention();
+    if (window != null && window.open()) {
+      return new Start("The retention window is still open", null, null);
+    }
+    Set<UUID> active = new HashSet<>();
+    inputs.franchises().forEach(f -> active.add(f.id()));
+    // What each franchise kept; a franchise that has since left keeps nothing and its players stay
+    // in the pool.
+    List<Kept> kept = new ArrayList<>();
+    if (window != null) {
+      window
+          .applied()
+          .forEach(
+              (franchise, list) -> {
+                if (active.contains(franchise)) {
+                  list.forEach(r -> kept.add(new Kept(franchise, r.playerId(), r.cost())));
+                }
+              });
+    }
+    Set<UUID> keptIds = new HashSet<>();
+    Map<UUID, UUID> keptBy = new LinkedHashMap<>();
+    kept.forEach(
+        k -> {
+          keptIds.add(k.player());
+          keptBy.put(k.player(), k.franchise());
+        });
+    if (!keptIds.isEmpty()) {
+      Optional<String> short_ = d.port().poolRefusal(roomId, keptBy);
+      if (short_.isPresent()) {
+        return new Start(short_.get(), null, null);
+      }
+    }
     List<Lot> lots = new ArrayList<>();
     for (AuctionInputsDto.Player p : inputs.players()) {
-      lots.add(
-          new Lot(
-              lots.size() + 1,
-              p.id(),
-              p.name(),
-              p.country(),
-              p.role(),
-              p.tags(),
-              p.set(),
-              p.position(),
-              p.basePrice(),
-              p.stats()));
+      if (!keptIds.contains(p.id())) {
+        lots.add(card(lots.size() + 1, p));
+      }
+    }
+    // Retained players are numbered after every lot that is played; they are never opened.
+    Map<UUID, AuctionInputsDto.Player> byId = new LinkedHashMap<>();
+    inputs.players().forEach(p -> byId.put(p.id(), p));
+    for (Kept k : kept) {
+      AuctionInputsDto.Player p = byId.get(k.player());
+      if (p == null) {
+        return new Start("A retained player is no longer in the pool", null, null);
+      }
+      lots.add(card(lots.size() + 1, p));
+    }
+    d.lifecycle().advance(roomId, RoomState.AUCTION_LIVE, new UserId(scheduledBy));
+    if (window != null) {
+      d.port().setRetentionLocked(roomId, false);
     }
     d.lots().insertAll(roomId, lots);
 
     Map<UUID, Long> purses = new LinkedHashMap<>();
     inputs.franchises().forEach(f -> purses.put(f.id(), inputs.config().purse()));
+    kept.forEach(k -> purses.merge(k.franchise(), -k.cost(), Long::sum));
     List<Step> ladder =
         inputs.config().incrementLadder().stream().map(s -> new Step(s.from(), s.step())).toList();
     int open = inputs.config().openSeconds();
     long seq = state.lastSeq() + 1;
+    List<UUID> playable =
+        lots.subList(0, lots.size() - kept.size()).stream().map(Lot::playerId).toList();
     List<AuctionEvent> events =
         List.of(
             Events.auctionStarted(
@@ -476,8 +668,9 @@ final class AuctionRunner {
                 inputs.config().bidSeconds(),
                 inputs.config().gapSeconds(),
                 purses,
-                lots.stream().map(Lot::playerId).toList(),
-                squadRules(inputs)),
+                playable,
+                squadRules(inputs),
+                retentionPayload(window, kept, active, inputs)),
             Events.lotOpened(seq + 1, now, 1, now.plus(Duration.ofSeconds(open))));
 
     AuctionState.Builder frozen = state.edit();
@@ -485,6 +678,97 @@ final class AuctionRunner {
     AuctionState next = AuctionReducer.replay(frozen.build(), events);
     store(events, next, scheduledBy);
     return new Start(null, events, next);
+  }
+
+  /** A retained player: the franchise that keeps it and what it was charged. */
+  private record Kept(UUID franchise, UUID player, long cost) {}
+
+  private static Lot card(int no, AuctionInputsDto.Player p) {
+    return new Lot(
+        no,
+        p.id(),
+        p.name(),
+        p.country(),
+        p.role(),
+        p.tags(),
+        p.set(),
+        p.position(),
+        p.basePrice(),
+        p.stats());
+  }
+
+  /**
+   * The retention part of the go-live payload: the retained players and the frozen right-to-match
+   * rules (timers, cards, tag use, tag limits and where each unretained player came from). Empty
+   * for a Fresh schedule.
+   */
+  private static Map<String, Object> retentionPayload(
+      RetentionWindow window, List<Kept> kept, Set<UUID> active, AuctionInputsDto inputs) {
+    if (window == null) {
+      return Map.of();
+    }
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put(
+        "retained",
+        kept.stream()
+            .map(
+                k ->
+                    Map.<String, Object>of(
+                        "franchise", k.franchise().toString(),
+                        "player", k.player().toString(),
+                        "price", k.cost()))
+            .toList());
+    Map<String, Object> cards = new LinkedHashMap<>();
+    window
+        .cards()
+        .forEach(
+            (f, n) -> {
+              if (active.contains(f)) {
+                cards.put(f.toString(), n);
+              }
+            });
+    Map<String, Object> tagUsed = new LinkedHashMap<>();
+    for (Kept k : kept) {
+      @SuppressWarnings("unchecked")
+      Map<String, Object> perTag =
+          (Map<String, Object>)
+              tagUsed.computeIfAbsent(
+                  k.franchise().toString(), x -> new LinkedHashMap<String, Object>());
+      window
+          .snapshot()
+          .player(k.player())
+          .ifPresent(
+              p ->
+                  window
+                      .snapshot()
+                      .tagLimits()
+                      .keySet()
+                      .forEach(
+                          tag -> {
+                            if (p.tags().contains(tag)) {
+                              perTag.merge(tag, 1, (a, b) -> (Integer) a + (Integer) b);
+                            }
+                          }));
+    }
+    Map<String, Object> prev = new LinkedHashMap<>();
+    window
+        .prevFranchise()
+        .forEach(
+            (player, f) -> {
+              if (active.contains(f)) {
+                prev.put(player.toString(), f.toString());
+              }
+            });
+    Map<String, Object> rtm = new LinkedHashMap<>();
+    rtm.put("invokeSeconds", inputs.config().rtmInvokeSeconds());
+    rtm.put("raiseSeconds", inputs.config().rtmRaiseSeconds());
+    rtm.put("matchSeconds", inputs.config().rtmMatchSeconds());
+    rtm.put("cards", cards);
+    rtm.put("tagUsed", tagUsed);
+    rtm.put("tagLimits", new LinkedHashMap<String, Object>(window.snapshot().tagLimits()));
+    rtm.put("prevFranchise", prev);
+    out.put("rtm", rtm);
+    return out;
   }
 
   /** The squad rules frozen with the go-live event, so a later room edit changes no decision. */
@@ -533,6 +817,25 @@ final class AuctionRunner {
       throw new LogWriteException(e);
     }
     applied(events, next, by);
+  }
+
+  /** As {@link #commit}, with the events built inside the transaction, after its room lock. */
+  private void commit(java.util.function.Supplier<List<AuctionEvent>> build, UUID by) {
+    List<AuctionEvent> events = new ArrayList<>();
+    AuctionState[] next = new AuctionState[1];
+    try {
+      d.tx()
+          .executeWithoutResult(
+              status -> {
+                events.clear();
+                events.addAll(build.get());
+                next[0] = AuctionReducer.replay(state, events);
+                store(events, next[0], by);
+              });
+    } catch (DataAccessException | TransactionException e) {
+      throw new LogWriteException(e);
+    }
+    applied(events, next[0], by);
   }
 
   /** Appends the events and moves the header, inside the caller's transaction. */

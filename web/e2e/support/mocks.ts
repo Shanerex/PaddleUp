@@ -8,15 +8,24 @@ import type { Browser, Page } from "@playwright/test";
  */
 export const MOCKS = process.env.E2E_MOCKS ?? null;
 
-export type Frame = { page: "Auction Explorations" | "App Screens"; id: string };
+/**
+ * `click` names a button to press inside the frame before the picture, for a state the mock reaches
+ * only by interaction (AuctionRtm's waiting and done steps have no numbered frame of their own).
+ */
+export type Frame = { page: "Auction Explorations" | "App Screens"; id: string; click?: RegExp };
 
 const pages = new Map<string, Page>();
+async function openMock(browser: Browser, name: string): Promise<Page> {
+  const page = await (await browser.newContext({ viewport: { width: 1700, height: 1200 } })).newPage();
+  await page.goto(`${MOCKS}/${encodeURIComponent(name + ".dc.html")}`);
+  await page.waitForTimeout(6000);
+  return page;
+}
+
 async function mockPage(browser: Browser, name: string): Promise<Page> {
   let page = pages.get(name);
   if (!page) {
-    page = await (await browser.newContext({ viewport: { width: 1700, height: 1200 } })).newPage();
-    await page.goto(`${MOCKS}/${encodeURIComponent(name + ".dc.html")}`);
-    await page.waitForTimeout(6000);
+    page = await openMock(browser, name);
     pages.set(name, page);
   }
   return page;
@@ -24,13 +33,19 @@ async function mockPage(browser: Browser, name: string): Promise<Page> {
 
 /** The frame as drawn at `width` (390 or 1440), saved to `file`; false when it is not drawn at that width. */
 export async function mockShot(browser: Browser, frame: Frame, width: number, file: string): Promise<boolean> {
-  const page = await mockPage(browser, frame.page);
-  const el = page.locator(`[id="${frame.id}"] .sc-host[style*="width: ${width}px"]`).first();
-  if ((await el.count()) === 0) return false;
-  await el.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(400);
-  await el.screenshot({ path: file });
-  return true;
+  // A frame that is clicked changes the mock's state, so it gets a page of its own.
+  const page = frame.click ? await openMock(browser, frame.page) : await mockPage(browser, frame.page);
+  try {
+    const el = page.locator(`[id="${frame.id}"] .sc-host[style*="width: ${width}px"]`).first();
+    if ((await el.count()) === 0) return false;
+    await el.scrollIntoViewIfNeeded();
+    if (frame.click) await el.getByRole("button", { name: frame.click }).first().click();
+    await page.waitForTimeout(400);
+    await el.screenshot({ path: file });
+    return true;
+  } finally {
+    if (frame.click) await page.context().close();
+  }
 }
 
 /** Ours on the left, the mock on the right, in one picture. */

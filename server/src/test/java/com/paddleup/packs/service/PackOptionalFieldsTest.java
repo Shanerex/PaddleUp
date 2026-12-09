@@ -23,8 +23,13 @@ class PackOptionalFieldsTest {
               assertThat(preset.poolSize()).isNull();
               assertThat(preset.retention().maxRetentions()).isEqualTo(2);
               assertThat(preset.retention().rtmCards()).isEqualTo(1);
-              assertThat(preset.retention().tagLimits()).isEmpty();
-              assertThat(preset.retention().slabs()).isEmpty();
+              assertThat(preset.retention().tagLimits())
+                  .isEqualTo(Map.of("local", 1, "foreign", 1));
+              assertThat(preset.retention().slabs()).hasSize(2);
+              assertThat(preset.retention().defaultMode()).isEqualTo("continue");
+              assertThat(preset.retention().mode()).isEqualTo("continue");
+              assertThat(preset.retention().costMode()).isNull();
+              assertThat(preset.retention().customCosts()).isFalse();
               assertThat(preset.retention().rtmFromSeason()).isNull();
               assertThat(preset.retention().rtmCounterRaise()).isNull();
               assertThat(pack.statSchema()).allSatisfy(s -> assertThat(s.unit()).isNull());
@@ -34,6 +39,7 @@ class PackOptionalFieldsTest {
   @Test
   void oldArityConstructorsStillWork() {
     assertThat(new PresetDto.Retention(2, 1).slabs()).isEmpty();
+    assertThat(new PresetDto.Retention(2, 1).mode()).isEqualTo("fresh");
     assertThat(new StatDto("a", "A", "count", List.of()).unit()).isNull();
     var retention = new PresetDto.Retention(6, 6, Map.of("x", 5), List.of(), 2, true);
     assertThat(retention.tagLimits()).containsEntry("x", 5);

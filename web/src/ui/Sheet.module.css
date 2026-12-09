@@ -162,6 +162,8 @@
 
 .actions > :last-child {
   flex: 1;
+  min-width: 0;
+  padding-inline: 12px;
 }
 
 /* Toast (Design System 11): inverse, auto-dismisses after 4s. */

@@ -55,6 +55,7 @@ final class AuctionViews {
       Collection<UUID> ready,
       List<BidLockDto> bidLimits,
       UUID viewerFranchise,
+      boolean commissioner,
       Duration resumeLobby) {
     boolean started = s.phase() != Phase.NONE && s.phase() != Phase.SCHEDULED;
     AuctionConfigDto config =
@@ -73,7 +74,10 @@ final class AuctionViews {
                         e.getKey(),
                         e.getValue(),
                         s.squads().getOrDefault(e.getKey(), List.of()).stream()
-                            .map(x -> new SquadEntryDto(x.lot(), x.playerId(), x.price()))
+                            .map(
+                                x ->
+                                    new SquadEntryDto(
+                                        x.lot(), x.playerId(), x.price(), x.retained()))
                             .toList()))
             .toList();
     AccelSlot slot = s.lot() == null ? null : s.accel().get(s.lot().no());
@@ -84,7 +88,7 @@ final class AuctionViews {
         serverNow,
         s.lastSeq(),
         config,
-        s.lots().size(),
+        s.lots().size() - retainedCount(s),
         lot(s.lot()),
         s.lotOpen(),
         s.currentBid(),
@@ -124,7 +128,17 @@ final class AuctionViews {
         s.accelSize() > 0 ? s.accelSize() : null,
         slot == null ? null : slot.picks(),
         lobbySeconds(resumeLobby),
-        s.lotsClosed());
+        s.lotsClosed(),
+        RetentionViews.mode(s),
+        RetentionViews.retention(s, viewerFranchise, commissioner),
+        RetentionViews.rtm(s),
+        RetentionViews.cards(s));
+  }
+
+  /** Players kept before the auction: their lots are numbered after the ones that are played. */
+  private static int retainedCount(AuctionState s) {
+    return (int)
+        s.squads().values().stream().flatMap(List::stream).filter(x -> x.retained()).count();
   }
 
   /** Whole seconds, rounded up, so a lobby shorter than a second never reads as 0 seconds. */
@@ -158,10 +172,21 @@ final class AuctionViews {
    * nothing else to show the lot. {@code state} is any state at or after the event. A franchise's
    * picks are private: only the viewer who is that franchise sees the lot list ({@code
    * viewerFranchise} is null for a broadcast to the whole room, which never carries it); the stored
-   * event keeps the lots for replay.
+   * event keeps the lots for replay. While the retention window is open, a retention_saved event
+   * also drops its franchise for everyone but that franchise and the Commissioner, since only a
+   * franchise with a previous squad can save picks.
    */
   static AuctionEventDto event(
       AuctionEvent e, AuctionState state, Instant serverNow, UUID viewerFranchise) {
+    return event(e, state, serverNow, viewerFranchise, false);
+  }
+
+  static AuctionEventDto event(
+      AuctionEvent e,
+      AuctionState state,
+      Instant serverNow,
+      UUID viewerFranchise,
+      boolean commissioner) {
     Map<String, Object> payload = e.payload();
     boolean opened =
         e.kind() == EventKind.LOT_OPENED && e.lot() != null && e.lot() <= state.lots().size();
@@ -173,11 +198,34 @@ final class AuctionViews {
     } else if (e.kind() == EventKind.BID_ACCEPTED) {
       payload = new LinkedHashMap<>(payload);
       payload.put("nextBid", Ladder.next(state.ladder(), e.number("amount")));
-    } else if (e.kind() == EventKind.PICKS_SUBMITTED && !isOwn(e, viewerFranchise)) {
+    } else if (e.kind() == EventKind.SCHEDULED && payload.containsKey("snapshot")) {
+      // Previous squads, costs and purse stay private until the window closes; the full state
+      // shows them to the right viewers, so no client needs them from the event.
+      payload = new LinkedHashMap<>(payload);
+      payload.remove("snapshot");
+    } else if ((e.kind() == EventKind.PICKS_SUBMITTED || e.kind() == EventKind.RETENTION_SAVED)
+        && !isOwn(e, viewerFranchise)) {
+      payload = Map.of();
+    } else if (e.kind() == EventKind.POOL_SHORT && !commissioner) {
+      // The short-pool warning is the Commissioner's (retention R-17).
       payload = Map.of();
     }
+    UUID franchise =
+        hidesFranchise(e, state, viewerFranchise, commissioner) ? null : e.franchiseId();
     return new AuctionEventDto(
-        e.seq(), e.at(), e.kind().value(), e.franchiseId(), e.lot(), payload, serverNow);
+        e.seq(), e.at(), e.kind().value(), franchise, e.lot(), payload, serverNow);
+  }
+
+  /**
+   * True when a viewer must not learn which franchise a retention_saved event belongs to: the
+   * window is still open and the viewer is neither that franchise nor the Commissioner.
+   */
+  static boolean hidesFranchise(
+      AuctionEvent e, AuctionState state, UUID viewerFranchise, boolean commissioner) {
+    return e.kind() == EventKind.RETENTION_SAVED
+        && state.retentionOpen()
+        && !commissioner
+        && !isOwn(e, viewerFranchise);
   }
 
   /** True when the viewer is the franchise the event belongs to. */

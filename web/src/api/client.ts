@@ -30,6 +30,13 @@ export type DatasetPack = components["schemas"]["DatasetPackDto"];
 export type DatasetSummary = components["schemas"]["DatasetSummaryDto"];
 export type ImportReport = components["schemas"]["ImportReportDto"];
 export type AuctionState = components["schemas"]["AuctionStateDto"];
+export type Retention = components["schemas"]["RetentionDto"];
+export type RetentionSummary = components["schemas"]["RetentionSummary"];
+export type RetentionPlayer = components["schemas"]["RetentionPlayer"];
+export type RtmOffer = components["schemas"]["RtmDto"];
+export type PreviousSquads = components["schemas"]["PreviousSquadsDto"];
+export type PreviousPlayer = components["schemas"]["PreviousPlayer"];
+export type RtmAction = "invoke" | "pass" | "raise" | "hold" | "match" | "decline";
 export type BidLock = components["schemas"]["BidLockDto"];
 export type AuctionLot = components["schemas"]["LotDto"];
 export type AuctionStanding = components["schemas"]["StandingDto"];
@@ -78,7 +85,8 @@ export type ControlAction =
   | "start_now"
   | "open_round"
   | "end_auction"
-  | "end_round";
+  | "end_round"
+  | "close_retention";
 
 /** One logged auction event as the socket and the log deliver it. */
 export type AuctionEvent = {
@@ -309,9 +317,15 @@ export async function getAuction(id: string): Promise<AuctionState> {
  * Sets or moves the auction start. `startsAt` is one UTC instant (ISO 8601). The server answers a
  * past time with a 400 whose body names the field `startsAt`, a pool refusal with a 409
  * `not_ready` and a reason message, a live or ended auction with a 409, a non-Commissioner with a 403.
+ * A Continue schedule (`mode: "continue"`) also sends the UTC `retentionCloseAt`: a close not before the
+ * start is a 400 naming that field, and no previous squad is a 409 `no_previous_squad`.
  */
-export async function scheduleAuction(id: string, startsAt: string): Promise<AuctionState> {
-  return (await send("PUT", `${room(id)}/auction/schedule`, { startsAt })).json();
+export async function scheduleAuction(
+  id: string,
+  startsAt: string,
+  options: { mode?: "fresh" | "continue"; retentionCloseAt?: string } = {},
+): Promise<AuctionState> {
+  return (await send("PUT", `${room(id)}/auction/schedule`, { startsAt, ...options })).json();
 }
 
 /** A bid intent. The server decides: a rule rejection is a 200 with `outcome: "rejected"` and a reason. */
@@ -335,6 +349,44 @@ export async function sendControl(
   intentId: string = crypto.randomUUID(),
 ): Promise<IntentResult> {
   return (await send("POST", `${room(id)}/auction/controls`, { intentId, action, ...extra })).json();
+}
+
+/** Every franchise's previous squad (Commissioner only). */
+export async function getPreviousSquads(id: string): Promise<PreviousSquads> {
+  return (await request(`${room(id)}/previous-squads`)).json();
+}
+
+/**
+ * Replaces one franchise's previous squad, in pick order. `customCost` is required per player when the
+ * room prices retentions by hand. A locked room (the auction is scheduled) is a 409 `room_locked`, a
+ * player already held by another franchise a 409 `duplicate`.
+ */
+export async function savePreviousSquad(
+  id: string,
+  franchiseId: string,
+  players: { playerId: string; customCost?: number | null }[],
+): Promise<PreviousSquads> {
+  return (await send("PUT", `${room(id)}/previous-squads/${encodeURIComponent(franchiseId)}`, { players })).json();
+}
+
+/**
+ * My retention picks (pool player ids, in pick order), replacing the ones I saved before. A refusal is a
+ * 200 `rejected` with a reason: not_own_player, retention_limit, tag_limit, duplicate_pick, no_cost, purse,
+ * no_previous_squad or retention_closed.
+ */
+export async function sendRetention(id: string, players: string[], intentId: string = crypto.randomUUID()): Promise<IntentResult> {
+  return (await send("PUT", `${room(id)}/auction/retention`, { intentId, players })).json();
+}
+
+/** A right-to-match decision on the open lot. `amount` is the raise, and only a raise has one. */
+export async function sendRtm(
+  id: string,
+  lot: number,
+  action: RtmAction,
+  amount?: number,
+  intentId: string = crypto.randomUUID(),
+): Promise<IntentResult> {
+  return (await send("POST", `${room(id)}/auction/rtm`, { intentId, lot, action, ...(amount === undefined ? {} : { amount }) })).json();
 }
 
 /** My accelerated-round picks (unsold lot numbers), replacing the ones I sent before. */

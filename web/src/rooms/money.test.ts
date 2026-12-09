@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currencySymbol, formatMoney, formatMoneyShort, ladderRows } from "./money";
+import { currencySymbol, formatMoney, formatMoneyShort, formatUnit, ladderRows } from "./money";
 
 const cfg = { currencyCode: "INR", displayUnit: { label: "Crore", divisor: 100 } };
 
@@ -52,5 +52,19 @@ describe("formatMoneyShort", () => {
     expect(formatMoneyShort(100_000_000, c)).toBe("€100 M");
     expect(formatMoneyShort(250_000, c)).toBe("€0.25 M");
     expect(formatMoneyShort(250_000, { currencyCode: "EUR", displayUnit: { label: "Million", divisor: 1_000_000, short: "M" } })).toBe("€0.25 M");
+  });
+});
+
+describe("formatUnit", () => {
+  const major = { label: "Crore", divisor: 100, short: "Cr", minor: { label: "Lakh", short: "L", divisor: 1 } };
+
+  it("shows the display unit with no currency symbol, the minor unit below one major", () => {
+    expect(formatUnit(1800, { displayUnit: major })).toBe("18 Cr");
+    expect(formatUnit(150, { displayUnit: major })).toBe("1.5 Cr");
+    expect(formatUnit(75, { displayUnit: major })).toBe("75 L");
+  });
+
+  it("falls back to the label when the unit has no short form", () => {
+    expect(formatUnit(12000, { displayUnit: { label: "Crore", divisor: 100 } })).toBe("120 Crore");
   });
 });

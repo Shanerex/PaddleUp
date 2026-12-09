@@ -191,6 +191,7 @@ export function SquadsView({ roomId, initialFranchise = null }: { roomId: string
                 phase={phase}
                 startsAt={state?.startsAt ?? null}
                 firstHammer={firstHammer}
+                rtmCards={state?.cards?.find((c) => c.franchiseId === shown.franchiseId)?.cards ?? 0}
                 season={seasonPoints ? { roomId, points: seasonPoints } : undefined}
               />
             )}

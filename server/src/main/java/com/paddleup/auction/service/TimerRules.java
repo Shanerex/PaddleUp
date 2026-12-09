@@ -22,9 +22,18 @@ public final class TimerRules {
    * with time, and an adjourned auction only ever opens its resume lobby, never goes live.
    */
   public static List<AuctionEvent> due(AuctionState s, Instant now, Duration resumeLobby) {
+    return due(s, now, resumeLobby, List.of());
+  }
+
+  /**
+   * As above; {@code guards} are the bid guards a previous franchise must also pass to be offered
+   * the right to match at a hammer.
+   */
+  public static List<AuctionEvent> due(
+      AuctionState s, Instant now, Duration resumeLobby, List<BidGuard> guards) {
     long seq = s.lastSeq() + 1;
     return switch (s.phase()) {
-      case LIVE -> live(s, now, seq);
+      case LIVE -> live(s, now, seq, guards);
       case ADJOURNED ->
           s.resumeAt() != null && now.compareTo(s.resumeAt()) >= 0
               ? List.of(Events.resumeLobbyOpened(seq, now, null, null, now.plus(resumeLobby)))
@@ -37,12 +46,15 @@ public final class TimerRules {
     };
   }
 
-  private static List<AuctionEvent> live(AuctionState s, Instant now, long seq) {
+  private static List<AuctionEvent> live(
+      AuctionState s, Instant now, long seq, List<BidGuard> guards) {
     if (s.lotOpen() && s.deadline() != null && now.compareTo(s.deadline()) >= 0) {
-      return List.of(
-          s.leader() != null
-              ? Events.lotSold(seq, now, s.currentLot(), s.leader(), s.currentBid())
-              : Events.lotUnsold(seq, now, s.currentLot()));
+      if (s.inRtm()) {
+        return RtmRules.timeout(s, now);
+      }
+      return s.leader() != null
+          ? RtmRules.hammer(s, now, guards)
+          : List.of(Events.lotUnsold(seq, now, s.currentLot()));
     }
     if (!s.lotOpen() && s.nextOpenAt() != null && now.compareTo(s.nextOpenAt()) >= 0) {
       if (s.hasMoreLots()) {
@@ -69,9 +81,10 @@ public final class TimerRules {
         && s.lotOpen()
         && s.deadline() != null
         && now.compareTo(s.deadline()) >= 0) {
+      int seconds = s.inRtm() ? RtmRules.stepSeconds(s) : s.bidSeconds();
       return List.of(
           Events.lotResumed(
-              s.lastSeq() + 1, now, s.currentLot(), now.plus(Duration.ofSeconds(s.bidSeconds()))));
+              s.lastSeq() + 1, now, s.currentLot(), now.plus(Duration.ofSeconds(seconds))));
     }
     return List.of();
   }

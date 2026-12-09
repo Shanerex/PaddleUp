@@ -5,7 +5,9 @@ import com.paddleup.scoring.repository.PointsRepository;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
-/** The scoring side of {@link SeasonStartedPort}: a room's season has started once it has points. */
+/**
+ * The scoring side of {@link SeasonStartedPort}: a room's season has started once it has points.
+ */
 @Service
 class ScoredSeasonPort implements SeasonStartedPort {
 
