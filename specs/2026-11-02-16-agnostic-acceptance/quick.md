@@ -18,7 +18,7 @@ and runs inside `make test`. Tests only: no main source, schema or UI change. No
 - AC-5: Role, tag, stat and currency ids asserted in the test come from the loaded pack, not literals in core; `CoreAgnosticTest` and `scripts/check-agnostic.sh` stay green; `git diff main -- server/src/main web/src` is empty.
 
 ## Tasks
-- [ ] T-1 (AC-1): `AgnosticSeasonCycleIT` on the stub pack dir: room, invites, franchises, pool import.
-- [ ] T-2 (AC-2): schedule and drive the auction to `ended` (reuse AuctionStubPackIT helpers), summary and audit-log asserts.
-- [ ] T-3 (AC-3, AC-4): manual stat sheet, recompute twice, standings, match view and breakdown asserts.
-- [ ] T-4 (AC-5): ids read from the pack in the test; confirm no main-source diff; `make test` and `make lint` green.
+- [x] T-1 (AC-1): `AgnosticSeasonCycleIT` on the stub pack dir: room, invites, franchises, pool import.
+- [x] T-2 (AC-2): schedule and drive the auction to `ended` (reuse AuctionStubPackIT helpers), summary and audit-log asserts.
+- [x] T-3 (AC-3, AC-4): manual stat sheet, recompute twice, standings, match view and breakdown asserts.
+- [x] T-4 (AC-5): ids read from the pack in the test; confirm no main-source diff; `make test` and `make lint` green.

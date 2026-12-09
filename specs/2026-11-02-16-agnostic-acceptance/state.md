@@ -1,12 +1,12 @@
 ---
 feature: 2026-11-02-16-agnostic-acceptance
-phase: build
-status: draft
+phase: verify
+status: in-progress
 g1: none
 g2: approved:Shanerex:2026-12-09
 g3: none
 bump: none
-next: rx:dev builds quick.md tasks
+next: rx:qa and rx:security verify the AC tests
 ---
 # State: 2026-11-02-16-agnostic-acceptance
 
@@ -21,3 +21,6 @@ next: rx:dev builds quick.md tasks
 - 2026-12-09 plan: CR-19 (deferred from 11: one shared rule validator) not taken: it changes main source and this spec is tests only; left for a post-P0 cleanup spec
 - 2026-12-09 plan: quick.md written (quick lane, AC-1..AC-5, T-1..T-4), no UI; awaiting g2
 - 2026-12-09 plan: g2 approved by Shanerex; phase build
+- 2026-12-09 build: T-1..T-3 done: AgnosticSeasonCycleIT (server/src/test/java/com/paddleup/) drives room > invites > pool import > auction (sold, unsold, quota refusal) > summary + audit log > manual sheet > recompute x3 > standings, match view, breakdown on the stub pack; passes alone, make lint green
+- 2026-12-09 build: T-4: ids and expected points read from PackService/pack rules; git diff main -- server/src/main web/src empty; full make test pending at this log line
+- 2026-12-09 build: make test exit 0 (server verify + web 754 tests) and make lint green; phase verify
