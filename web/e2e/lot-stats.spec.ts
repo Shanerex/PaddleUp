@@ -13,7 +13,7 @@ import { auctionUrl, contextFor, sleep } from "./support/helpers";
 const MOCKS = process.env.E2E_MOCKS ?? "http://localhost:8099";
 const OUT = "test-results/shots";
 
-const STATES = [
+const STATES: { name: string; mock: string; title: string | null; groups: string[]; values: string[] }[] = [
   { name: "both", mock: "3ab", title: "IPL career · 41 matches", groups: ["batting", "bowling"], values: ["86", "21*", "4/19"] },
   { name: "oneGroup", mock: "3ac", title: "IPL career · 58 matches", groups: ["batting"], values: ["1,412", "92"] },
   { name: "fallback", mock: "3ad", title: "T20I career · 37 matches", groups: ["batting", "bowling"], values: ["804", "77*", "3/22"] },

@@ -9,7 +9,7 @@ import { createLive, stompConnect } from "./live";
 export function useLive(roomId: string) {
   const { live, clock } = useMemo(() => {
     const clock = new ServerClock();
-    return { clock, live: createLive({ roomId, getAuction, getTicket, connect: stompConnect, clock }) };
+    return { clock, live: createLive({ roomId, getAuction: (id) => getAuction(id, "live"), getTicket, connect: stompConnect, clock }) };
   }, [roomId]);
   useEffect(() => {
     live.start();

@@ -63,9 +63,12 @@ export function useScoringRead<T>(key: string, read: () => Promise<T>): ScoringR
     const onFocus = () => load();
     const onVisible = () => document.visibilityState === "visible" && load();
     window.addEventListener("focus", onFocus);
+    // Back online: read again, so a page drawn from the saved copy goes live.
+    window.addEventListener("online", onFocus);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [load]);

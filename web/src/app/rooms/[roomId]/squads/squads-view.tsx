@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { getAuction, getPlayerSeason, type AuctionState, type Member, type PlayerSeason } from "../../../../api/client";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { auctionPath, getAuction, getPlayerSeason, type AuctionState, type Member, type PlayerSeason } from "../../../../api/client";
 import { squadView } from "../../../../auction/squads";
 import { useLive } from "../../../../auction/useLive";
 import { HOME } from "../../../../auth/redirect";
+import { noteRead, SAVED_HEADER, useSavedAt, useSavedPage } from "../../../../pwa/saved";
 import { useScoringRead } from "../../../../rooms/use-scoring-read";
 import { AppShell, shell } from "../../../../ui/AppShell";
 import { Button, ButtonLink } from "../../../../ui/Button";
 import { Icon } from "../../../../ui/Icon";
+import { OfflineBanner } from "../offline-banner";
 import { RoomFrame } from "../room-frame";
 import r from "../room.module.css";
 import { frameOf, usePoolData } from "../use-pool-data";
@@ -19,27 +21,38 @@ import s from "./squads.module.css";
 /** The state the squad view reads for a room with no auction yet: no standings, no lot. */
 const NO_AUCTION: Parameters<typeof squadView>[0] = { standings: [], lotOpen: false, unsoldPool: [] };
 
+/** The address does not change under a mounted page; it is read when the page renders. */
+const noSubscription = () => () => {};
+
 /** How often the page asks for the state itself while the live feed is down. */
 export const FALLBACK_MS = 5000;
 
+/** A state the fallback poll fetched, with the headers of the answer (they say when it was a saved copy). */
+export type Fetched = { state: AuctionState; headers: Headers | undefined };
+
 /**
  * The state fetched directly while the live feed is down or stale, so the squads still move on a
- * lost connection. Nothing is fetched while the feed is live; the answer is dropped once it is.
+ * lost connection. Nothing is fetched while the feed is live; the answer is dropped once it is, and
+ * again when the feed goes down the next time (an old outage's answer is never shown as new).
+ * The poll's answers are not counted as reads here: the page counts one once it is what it shows.
  */
-function useFallbackState(roomId: string, active: boolean): AuctionState | null {
-  const [fetched, setFetched] = useState<AuctionState | null>(null);
+export function useFallbackState(roomId: string, active: boolean): Fetched | null {
+  const [fetched, setFetched] = useState<Fetched | null>(null);
   useEffect(() => {
     if (!active) return;
     let stopped = false;
-    const pull = () =>
-      getAuction(roomId)
-        .then((next) => !stopped && setFetched(next))
+    const pull = () => {
+      let headers: Headers | undefined;
+      return getAuction(roomId, "poll", (h) => (headers = h))
+        .then((state) => !stopped && setFetched((prev) => (prev && prev.state.lastSeq === state.lastSeq && prev.headers?.get(SAVED_HEADER) === headers?.get(SAVED_HEADER) ? prev : { state, headers })))
         .catch(() => {});
+    };
     void pull();
     const id = setInterval(() => void pull(), FALLBACK_MS);
     return () => {
       stopped = true;
       clearInterval(id);
+      setFetched(null);
     };
   }, [roomId, active]);
   return active ? fetched : null;
@@ -51,13 +64,35 @@ function useFallbackState(roomId: string, active: boolean): AuctionState | null 
  * live feed refreshes them on each hammer. Every room member sees every squad.
  */
 export function SquadsView({ roomId, initialFranchise = null }: { roomId: string; initialFranchise?: string | null }) {
+  useSavedPage();
   const { data, missing, loadFailed, load } = usePoolData(roomId);
   const { live, snapshot } = useLive(roomId);
   // A lost or stale connection falls back to fetching the state until the feed is back.
   const offline = snapshot.connection === "reconnecting";
+  // The offline banner already says it all when the page is drawn from the saved copy.
+  const savedAt = useSavedAt();
   const fetched = useFallbackState(roomId, offline);
-  const state = fetched && (!snapshot.state || fetched.lastSeq >= snapshot.state.lastSeq) ? fetched : snapshot.state;
-  const [picked, setPicked] = useState<string | null>(initialFranchise);
+  const showsFetched = !!fetched && (!snapshot.state || fetched.state.lastSeq >= snapshot.state.lastSeq);
+  const state = showsFetched ? fetched.state : snapshot.state;
+  // The poll's answer may be the saved copy. It counts as a read only while it is what is on
+  // screen; when the live snapshot is newer the read counts as live (and the poll's own answer,
+  // not being noted, cannot bring the banner back on every poll).
+  // Once the feed is live again the auction state on screen is the server's own: the read counts
+  // as live even if the live re-read's answer lost the ordering race to a saved poll answer.
+  const feedLive = snapshot.connection === "live";
+  useEffect(() => {
+    if (fetched) noteRead(showsFetched ? fetched.headers : undefined, auctionPath(roomId));
+    else if (feedLive) noteRead(undefined, auctionPath(roomId));
+  }, [fetched, showsFetched, feedLive, roomId]);
+  // A copy saved for another ?franchise= can open for this address (the worker falls back to the
+  // page without its query): once hydrated, the address in the bar is the one that counts.
+  const addressed = useSyncExternalStore(
+    noSubscription,
+    () => new URLSearchParams(window.location.search).get("franchise"),
+    () => initialFranchise,
+  );
+  const [chosen, setPicked] = useState<string | null>(null);
+  const picked = chosen ?? addressed;
   // Season points follow the server on focus, like the standings they add up to.
   const season = useScoringRead<PlayerSeason[]>(`${roomId}:players`, () => getPlayerSeason(roomId));
   const seasonPoints = useMemo(() => (season.data ? new Map(season.data.map((p) => [p.poolPlayerId, p.total])) : null), [season.data]);
@@ -136,7 +171,8 @@ export function SquadsView({ roomId, initialFranchise = null }: { roomId: string
       active="squads"
       banners={
         <>
-          {offline && (
+          <OfflineBanner what="squads" />
+          {offline && savedAt === null && (
             <div className={r.banner} role="status" style={{ background: "var(--warn-tint)" }} data-testid="squads-offline">
               <Icon name="sync_problem" style={{ color: "var(--warn-ink)" }} />
               <span className={r.bannerText}>

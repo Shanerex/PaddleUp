@@ -33,8 +33,9 @@ vi.mock("../../../../auction/live", async (importOriginal) => ({
 }));
 
 import { getAuction, getMembers, getPlayerSeason, getPool, getRoom, getTicket, type AuctionState, type Member, type Pool, type Room } from "../../../../api/client";
+import { noteRead, resetSaved, SAVED_HEADER } from "../../../../pwa/saved";
 import { startText } from "./squad-panel";
-import { FALLBACK_MS, SquadsView } from "./squads-view";
+import { FALLBACK_MS, SquadsView, useFallbackState } from "./squads-view";
 
 afterEach(() => {
   cleanup();
@@ -438,6 +439,62 @@ describe("SquadsView before the first hammer and offline", () => {
   });
 });
 
+describe("SquadsView from the saved copy", () => {
+  it("shows the offline banner with the saved time and not the live-updates note on top of it", async () => {
+    setup();
+    render(<SquadsView roomId="room-1" />);
+    await screen.findAllByTestId("squad-player");
+    act(() => noteRead(new Headers({ [SAVED_HEADER]: String(new Date(2026, 0, 1, 9, 41).getTime()) })));
+    vi.mocked(getTicket).mockRejectedValue(new Error("down"));
+    await act(async () => sockets[0].handlers.onClose());
+
+    expect(screen.getByTestId("offline-banner").textContent).toContain("Showing squads saved at");
+    expect(screen.queryByTestId("squads-offline")).toBeNull();
+    act(() => resetSaved());
+    expect(await screen.findByTestId("squads-offline")).toBeTruthy();
+  });
+});
+
+describe("SquadsView during a short drop", () => {
+  it("keeps the reconnecting note, not the saved banner, while the live snapshot is on screen", async () => {
+    setup();
+    render(<SquadsView roomId="room-1" />);
+    await screen.findAllByTestId("squad-player");
+    // The poll is answered from the saved copy, which is older than what the live feed holds.
+    let polls = 0;
+    vi.mocked(getAuction).mockImplementation(async (_id, mode, onHeaders) => {
+      if (mode === "poll") {
+        polls++;
+        onHeaders?.(new Headers({ [SAVED_HEADER]: "2000" }));
+      }
+      return auction({ lastSeq: 1 });
+    });
+    vi.mocked(getTicket).mockRejectedValue(new Error("down"));
+    await act(async () => sockets[0].handlers.onClose());
+
+    expect(await screen.findByTestId("squads-offline")).toBeTruthy();
+    await waitFor(() => expect(polls).toBeGreaterThan(0));
+    expect(screen.queryByTestId("offline-banner")).toBeNull();
+    expect(screen.getByTestId("squads-offline")).toBeTruthy();
+  });
+
+  it("shows the saved banner when the saved copy is what is on screen", async () => {
+    vi.mocked(getAuction).mockReset();
+    setup(auction({ lastSeq: 1 }));
+    render(<SquadsView roomId="room-1" />);
+    await screen.findAllByTestId("squad-player");
+    vi.mocked(getAuction).mockImplementation(async (_id, mode, onHeaders) => {
+      if (mode === "poll") onHeaders?.(new Headers({ [SAVED_HEADER]: "2000" }));
+      return auction({ lastSeq: 5 });
+    });
+    vi.mocked(getTicket).mockRejectedValue(new Error("down"));
+    await act(async () => sockets[0].handlers.onClose());
+
+    expect(await screen.findByTestId("offline-banner")).toBeTruthy();
+    expect(screen.queryByTestId("squads-offline")).toBeNull();
+  });
+});
+
 describe("SquadsView season points", () => {
   it("adds the SEASON PTS tile and each player's PTS, which add up, and links the row to the player's matches", async () => {
     setup();
@@ -472,8 +529,37 @@ describe("SquadsView season points", () => {
 
   it("opens on the franchise named in the link", async () => {
     setup();
+    window.history.pushState({}, "", "/rooms/room-1/squads?franchise=fb");
     render(<SquadsView roomId="room-1" initialFranchise="fb" />);
 
     expect((await screen.findByTestId("squad-panel")).getAttribute("data-franchise")).toBe("fb");
+    window.history.pushState({}, "", "/");
+  });
+
+  it("opens on the franchise in the address, not the one the page was saved with (a copy served for another ?franchise=)", async () => {
+    setup();
+    window.history.pushState({}, "", "/rooms/room-1/squads?franchise=fb");
+    render(<SquadsView roomId="room-1" initialFranchise="fa" />);
+    await waitFor(() => expect(screen.getByTestId("squad-panel").getAttribute("data-franchise")).toBe("fb"));
+    cleanup();
+    // The address names none: the default (my own squad), not the saved copy's pick.
+    window.history.pushState({}, "", "/rooms/room-1/squads");
+    render(<SquadsView roomId="room-1" initialFranchise="fb" />);
+    await waitFor(() => expect(screen.getByTestId("squad-panel").getAttribute("data-franchise")).toBe("fa"));
+    window.history.pushState({}, "", "/");
+  });
+});
+
+describe("useFallbackState", () => {
+  it("drops the old outage's answer when the feed comes back, so the next outage starts empty", async () => {
+    const { renderHook } = await import("@testing-library/react");
+    vi.mocked(getAuction).mockResolvedValueOnce(auction({ lastSeq: 9 }));
+    const hook = renderHook(({ active }) => useFallbackState("room-1", active), { initialProps: { active: true } });
+    await waitFor(() => expect(hook.result.current?.state.lastSeq).toBe(9));
+    hook.rerender({ active: false });
+    expect(hook.result.current).toBeNull();
+    vi.mocked(getAuction).mockReturnValue(new Promise(() => {})); // the next poll has not answered
+    hook.rerender({ active: true });
+    expect(hook.result.current).toBeNull();
   });
 });

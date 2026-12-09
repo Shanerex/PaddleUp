@@ -49,6 +49,7 @@ Source of truth for UI. Build agents: read this file first, then open `design-sy
 | Home (v1) | Hub with pre-season rooms only | Home `hubNow` | FR-2 |
 | Join (v1) | Join by typed code; errors: invalid/expired/revoked, full, auction live, rate-limited | Home `joinCode`, `joinError:invalid\|full\|locked\|limited` | FR-11, NFR-7 |
 | Room (v1) | Room link that isn't yours or doesn't exist | Home `roomMissing` | FR-12 |
+| Offline (v1) | Offline page: the service worker's fallback for a page never saved on this device; standalone card, no app header, Try again (15, added 2026-12-09, approved 2026-12-09) | Home `offlinePage` (App Screens 11a) | FR-111 |
 | Pre-auction (v1) | Room in setup/retention/scheduled until the lobby ships: Commissioner below minimum, ready, admin-only, manager view | Room `setup`, `setupReady`, `setupAdmin`, `setupManager` | FR-10–13, FR-15 |
 | Pre-auction (v1) | Player pool: Commissioner (newer season data notice), manager read-only, auction live (locked, write refused), no season data (auction blocked), season data that doesn't fit the room (prices vs purse or price steps, roles or tags vs pack; with or without a pool), stale tab | Room `pool`, `poolMember`, `poolLive`, `poolEmpty`, `poolEmptyUnfit`, `poolEmptyUnfitPack`, `poolUnfit`, `poolUnfitPack`, `poolStale` | FR-20–21 |
 | Pre-auction (v1) | Pool sheets: edit player (field error), add player, confirm remove, confirm reset to latest | Room `poolEdit`, `poolAdd`, `poolRemove`, `poolReset` | FR-21 |

@@ -28,10 +28,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         {/* Icons per docs/design/README.md: Material Symbols Rounded, FILL 0 default, 1 when active.
             display=block (as in the mocks) so icon ligature names never flash as text. The App Router
-            root layout covers every page, so the pages/_document rule does not apply here. */}
+            root layout covers every page, so the pages/_document rule does not apply here. crossOrigin: a
+            no-CORS stylesheet is an opaque answer the service worker cannot keep, so offline the icons
+            would show their ligature names as text. */}
         {/* eslint-disable-next-line @next/next/google-font-display, @next/next/no-page-custom-font */}
         <link
           rel="stylesheet"
+          crossOrigin="anonymous"
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&display=block"
         />
       </head>
