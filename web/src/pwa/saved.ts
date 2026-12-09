@@ -11,22 +11,44 @@ export const SAVE_PAGE_MESSAGE = "pu-save-page";
 const DATA_PREFIX = "pu-data-";
 
 let savedAt: number | null = null;
+// The latest answer of each read this load made: when it was saved, or null when it came live.
+const reads = new Map<string, number | null>();
 const subscribers = new Set<() => void>();
 
-function set(next: number | null) {
+function publish() {
+  const times = [...reads.values()].filter((t): t is number => t !== null);
+  const next = times.length ? Math.min(...times) : null;
   if (next === savedAt) return;
   savedAt = next;
   subscribers.forEach((fn) => fn());
 }
 
+/** Nothing saved on screen: the start of a load. */
+function reset() {
+  reads.clear();
+  publish();
+}
+
 /**
- * Called with the headers of every GET answer. One from the saved copy puts the page in its
- * offline state, showing the oldest save it drew on; one from the network (no header) ends it.
+ * Called with the headers of every GET answer and the read it answers. The page is in its offline
+ * state while any read of this load shows a saved copy, with the oldest save it drew on: a live
+ * answer for one read does not end it while another is still from the copy. Reading the same url
+ * again replaces its earlier answer, so when every read goes live again the state ends.
  */
-export function noteRead(headers: Pick<Headers, "get"> | undefined): void {
+export function noteRead(headers: Pick<Headers, "get"> | undefined, key: string = ""): void {
   const saved = Number(headers?.get?.(SAVED_HEADER));
-  if (Number.isFinite(saved) && saved > 0) set(savedAt === null ? saved : Math.min(savedAt, saved));
-  else set(null);
+  reads.set(key, Number.isFinite(saved) && saved > 0 ? saved : null);
+  publish();
+}
+
+/** True when the browser loaded this url itself (a reload, a new tab): the worker saw that request. */
+function loadedByBrowser(): boolean {
+  try {
+    const entry = performance.getEntriesByType("navigation")[0];
+    return !!entry && entry.name === window.location.href;
+  } catch {
+    return false;
+  }
 }
 
 /** Sends the worker a message: through the controller, or, when the page is not controlled yet, the active worker. */
@@ -43,15 +65,16 @@ function tellWorker(message: { type: string; url?: string }): void {
 
 /**
  * For a page the worker may keep (standings, squads): it starts with nothing saved on screen, asks
- * the worker to keep this page's own address (a page reached by a link was never fetched as a
+ * the worker to keep this page's own address when it was reached by a link (never fetched as a
  * document, so the worker has not seen it), and hands nothing on to the next page when it goes.
  */
 export function useSavedPage(on: boolean = true): void {
   useEffect(() => {
     if (!on) return;
-    set(null);
-    tellWorker({ type: SAVE_PAGE_MESSAGE, url: window.location.pathname + window.location.search });
-    return () => set(null);
+    reset();
+    // Only a page reached by a link needs asking; one the browser loaded was saved by the worker itself.
+    if (!loadedByBrowser()) tellWorker({ type: SAVE_PAGE_MESSAGE, url: window.location.pathname + window.location.search });
+    return () => reset();
   }, [on]);
 }
 
@@ -76,7 +99,7 @@ export function savedTimeText(ms: number, now: number = Date.now()): string {
 
 /** Test hook: back to nothing saved on screen. */
 export function resetSaved(): void {
-  set(null);
+  reset();
 }
 
 /**
@@ -84,7 +107,7 @@ export function resetSaved(): void {
  * The worker is told too, so a read that is still in flight is not saved after this.
  */
 export async function clearSavedData(): Promise<void> {
-  set(null);
+  reset();
   try {
     tellWorker({ type: CLEAR_MESSAGE });
     if (typeof caches !== "undefined") {

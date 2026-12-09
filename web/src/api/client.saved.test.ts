@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const order: string[] = [];
 vi.mock("../pwa/saved", () => ({
+  SAVED_HEADER: "x-pu-saved-at",
   noteRead: vi.fn(() => order.push("noteRead")),
   clearSavedData: vi.fn(async () => void order.push("clear")),
 }));
@@ -27,6 +28,7 @@ describe("saved copies in the api client", () => {
     await getRoom("r1");
     expect(noteRead).toHaveBeenCalledTimes(1);
     expect(vi.mocked(noteRead).mock.calls[0][0]?.get("x-pu-saved-at")).toBe("5000");
+    expect(vi.mocked(noteRead).mock.calls[0][1]).toBe("/api/rooms/r1");
   });
 
   it("does not let a write's answer end the offline state", async () => {
@@ -38,8 +40,20 @@ describe("saved copies in the api client", () => {
   it("clears what this device saved before it signs out", async () => {
     vi.stubGlobal("fetch", ok());
     await signOut();
-    expect(clearSavedData).toHaveBeenCalledTimes(1);
     expect(order.indexOf("clear")).toBeLessThan(order.findIndex((o) => o.startsWith("fetch /api/auth/sign-out")));
+  });
+
+  it("clears again once the sign-out answers: a read that landed during the request is not kept", async () => {
+    vi.stubGlobal("fetch", ok());
+    await signOut();
+    expect(clearSavedData).toHaveBeenCalledTimes(2);
+    expect(order).toEqual(["clear", "fetch /api/auth/sign-out", "clear"]);
+  });
+
+  it("clears again even when the sign-out request fails", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 500 })));
+    await expect(signOut()).rejects.toMatchObject({ status: 500 });
+    expect(clearSavedData).toHaveBeenCalledTimes(2);
   });
 
   it("clears what an earlier session saved once a sign-in code or link is accepted", async () => {

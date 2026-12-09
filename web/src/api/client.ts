@@ -1,6 +1,6 @@
 import { pageClock } from "../auction/clock";
 import type { components } from "./generated";
-import { clearSavedData, noteRead } from "../pwa/saved";
+import { clearSavedData, noteRead, SAVED_HEADER } from "../pwa/saved";
 
 export type Profile = components["schemas"]["ProfileDto"];
 export type ProfileUpdate = components["schemas"]["UpdateProfileRequest"];
@@ -121,10 +121,12 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   const sentAt = performance.now();
   const response = await fetch(path, { credentials: "same-origin", headers, ...init });
   // The Date header is the server's clock to the second: enough for a preview, never for a bid.
-  const date = Date.parse(response.headers?.get?.("Date") ?? "");
+  // A copy the service worker saved has the Date of the day it was fetched and no round trip: it
+  // says nothing about the server's clock now.
+  const date = response.headers?.get?.(SAVED_HEADER) ? NaN : Date.parse(response.headers?.get?.("Date") ?? "");
   if (Number.isFinite(date)) pageClock.observe(date + 500, sentAt, performance.now());
   // A read the service worker answered from what this device saved says so in a header.
-  if (!init.method || init.method === "GET") noteRead(response.headers);
+  if (!init.method || init.method === "GET") noteRead(response.headers, path);
   if (!response.ok) {
     const retry = Number(response.headers?.get?.("Retry-After"));
     throw new ApiError(
@@ -182,7 +184,12 @@ export async function verifyLink(token: string): Promise<Profile> {
 export async function signOut(): Promise<void> {
   // First, so the next person on this device never sees the saved standings and squads.
   await clearSavedData();
-  await send("POST", "/api/auth/sign-out");
+  try {
+    await send("POST", "/api/auth/sign-out");
+  } finally {
+    // Again: a read that was in flight, or a page that saved itself, during the request is not kept.
+    await clearSavedData();
+  }
 }
 
 /** Where the Google button points; the server handles the whole OAuth flow. */

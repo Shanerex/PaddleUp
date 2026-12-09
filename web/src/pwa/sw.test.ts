@@ -302,6 +302,67 @@ describe("service worker routing", () => {
     expect(kept.at(-1)).toContain("/204.js");
   });
 
+  it("forgets a saved read on a 404 too (a removed member, a deleted room)", async () => {
+    sw.net.mockResolvedValueOnce(json({ v: 1 }));
+    await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS);
+    await sw.flush();
+    sw.net.mockResolvedValueOnce(json({ error: "gone" }, { status: 404 }));
+    await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS);
+    await sw.flush();
+    expect(await sw.stores.get("pu-data-v1")!.match(STANDINGS_API)).toBeUndefined();
+  });
+
+  it("keeps no Date header on a saved copy: its age is in x-pu-saved-at, not a clock reading", async () => {
+    sw.net.mockResolvedValueOnce(json({ v: 1 }, { headers: { "Content-Type": "application/json", Date: "Mon, 01 Jan 2001 00:00:00 GMT" } }));
+    await sw.fetchEvent(STANDINGS_API, FROM_STANDINGS);
+    await sw.flush();
+    const saved = await sw.stores.get("pu-data-v1")!.match(STANDINGS_API);
+    expect(saved!.headers.get("Date")).toBeNull();
+    expect(saved!.headers.get("x-pu-saved-at")).not.toBeNull();
+  });
+
+  it("keeps a CORS answer for the icon font stylesheet (the page asks for it with crossorigin)", async () => {
+    const css = new Response("@font-face{}", { status: 200, headers: { "Content-Type": "text/css" } });
+    Object.defineProperty(css, "type", { value: "cors" });
+    sw.net.mockResolvedValueOnce(css);
+    await sw.fetchEvent("https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded");
+    await sw.flush();
+    expect(sw.stores.get("pu-assets-v1")!.entries.size).toBe(1);
+  });
+
+  it("never trims a static file that a saved page still needs, however old it is", async () => {
+    const page = '<html><script src="/_next/static/chunks/0.js?dpl=x"></script><link href="/_next/static/css/app.css" rel="stylesheet"/>' +
+      '<script>self.__next_f.push([1,"\\"/_next/static/chunks/1.js\\""])</script></html>';
+    await keepOfflinePage(sw);
+    sw.net.mockResolvedValueOnce(new Response(page, { headers: { "Content-Type": "text/html" } }));
+    await sw.fetchEvent("/rooms/r1/standings", { mode: "navigate" });
+    await sw.flush();
+    sw.net.mockImplementation(async () => new Response("x"));
+    await sw.fetchEvent("/_next/static/chunks/0.js?dpl=x");
+    await sw.fetchEvent("/_next/static/css/app.css");
+    await sw.fetchEvent("/_next/static/chunks/1.js");
+    for (let i = 10; i < 215; i++) await sw.fetchEvent(`/_next/static/chunks/${i}.js`);
+    await sw.flush();
+    const kept = [...sw.stores.get("pu-assets-v1")!.entries.keys()].map((k) => new URL(k).pathname);
+    expect(kept).toEqual(expect.arrayContaining(["/_next/static/chunks/0.js", "/_next/static/css/app.css", "/_next/static/chunks/1.js"]));
+    expect(kept).toHaveLength(200);
+    expect(kept).not.toContain("/_next/static/chunks/10.js"); // the oldest file no page needs goes first
+  });
+
+  it("trims freely once the page that needed the files is no longer saved", async () => {
+    await keepOfflinePage(sw);
+    sw.net.mockResolvedValueOnce(new Response('<script src="/_next/static/chunks/0.js"></script>', { headers: { "Content-Type": "text/html" } }));
+    await sw.fetchEvent("/rooms/r1/standings", { mode: "navigate" });
+    await sw.flush();
+    await sw.dispatch("message", { data: { type: "pu-clear" } });
+    sw.net.mockImplementation(async () => new Response("x"));
+    for (let i = 0; i < 205; i++) await sw.fetchEvent(`/_next/static/chunks/${i}.js`);
+    await sw.flush();
+    const kept = [...sw.stores.get("pu-assets-v1")!.entries.keys()];
+    expect(kept).toHaveLength(200);
+    expect(kept[0]).toContain("/5.js");
+  });
+
   it("answers at once and finishes the save in the background, kept alive by the event", async () => {
     const slow = new FakeCache();
     let release!: () => void;

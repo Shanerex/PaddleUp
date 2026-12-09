@@ -9,19 +9,35 @@ afterEach(() => {
 });
 
 describe("saved-at tracking", () => {
-  it("notices an answer from the saved copy and ends when one comes from the network", async () => {
+  it("notices an answer from the saved copy and shows the oldest save on screen", async () => {
     const { renderHook, act } = await import("@testing-library/react");
     const { useSavedAt } = await import("./saved");
     const { result } = renderHook(() => useSavedAt());
     expect(result.current).toBeNull();
-    act(() => noteRead(new Headers({ [SAVED_HEADER]: "2000" })));
+    act(() => noteRead(new Headers({ [SAVED_HEADER]: "2000" }), "/a"));
     expect(result.current).toBe(2000);
-    act(() => noteRead(new Headers({ [SAVED_HEADER]: "1000" })));
+    act(() => noteRead(new Headers({ [SAVED_HEADER]: "1000" }), "/b"));
     expect(result.current).toBe(1000); // the oldest save on screen
-    act(() => noteRead(new Headers({ [SAVED_HEADER]: "3000" })));
+    act(() => noteRead(new Headers({ [SAVED_HEADER]: "3000" }), "/c"));
     expect(result.current).toBe(1000);
+  });
+
+  it("keeps the banner when a live read lands after reads that came from the saved copy, until they are live too", async () => {
+    const { renderHook, act } = await import("@testing-library/react");
+    const { useSavedAt } = await import("./saved");
+    const seen = renderHook(() => useSavedAt());
+    const page = renderHook(() => useSavedPage());
+    act(() => noteRead(new Headers({ [SAVED_HEADER]: "2000" }), "/a"));
+    act(() => noteRead(new Headers(), "/b")); // another read of the same load came from the network, last
+    expect(seen.result.current).toBe(2000);
+    act(() => noteRead(new Headers(), "/a")); // the read that was saved is live again: the state ends
+    expect(seen.result.current).toBeNull();
+    act(() => noteRead(new Headers({ [SAVED_HEADER]: "2000" }), "/a"));
+    page.unmount();
+    expect(seen.result.current).toBeNull();
+    renderHook(() => useSavedPage()); // the next load starts live
     act(() => noteRead(new Headers()));
-    expect(result.current).toBeNull();
+    expect(seen.result.current).toBeNull();
   });
 
   it("ignores a header that is not a time", () => {
@@ -51,6 +67,23 @@ describe("a page that keeps its own saved copy", () => {
     window.history.pushState({}, "", "/rooms/r1/squads?franchise=f1");
     renderHook(() => useSavedPage());
     expect(postMessage).toHaveBeenCalledWith({ type: "pu-save-page", url: "/rooms/r1/squads?franchise=f1" });
+  });
+
+  it("asks only for a client-side arrival: a page the browser loaded itself was seen by the worker", async () => {
+    const { renderHook } = await import("@testing-library/react");
+    const postMessage = vi.fn();
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { controller: { postMessage } } });
+    window.history.pushState({}, "", "/rooms/r1/standings");
+    const entry = vi.spyOn(performance, "getEntriesByType");
+    entry.mockReturnValue([{ name: window.location.href } as PerformanceEntry]);
+    renderHook(() => useSavedPage());
+    expect(postMessage).not.toHaveBeenCalled();
+
+    entry.mockReturnValue([{ name: "http://localhost:3000/rooms/r1/standings" } as PerformanceEntry]);
+    window.history.pushState({}, "", "/rooms/r1/squads");
+    renderHook(() => useSavedPage());
+    expect(postMessage).toHaveBeenCalledWith({ type: "pu-save-page", url: "/rooms/r1/squads" });
+    entry.mockRestore();
   });
 
   it("does nothing when told it is not a page to save", async () => {

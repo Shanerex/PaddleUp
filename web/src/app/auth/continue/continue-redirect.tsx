@@ -13,8 +13,8 @@ export function ContinueRedirect() {
   const router = useRouter();
   useEffect(() => {
     // A new session starts clean: what an earlier one saved on this device is not shown to it.
-    void clearSavedData();
-    router.replace(afterSignIn());
+    // Cleared before the next page loads, so it never opens on the earlier session's data.
+    void clearSavedData().then(() => router.replace(afterSignIn()));
   }, [router]);
   return <p>Signing you in.</p>;
 }

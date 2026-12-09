@@ -60,13 +60,37 @@ function storable(response) {
 async function stamped(response) {
   const headers = new Headers(response.headers);
   headers.set(SAVED_HEADER, String(Date.now()));
+  headers.delete("Date"); // the age is x-pu-saved-at; a stale Date would skew the page's server clock
   return new Response(await response.blob(), { status: response.status, statusText: response.statusText, headers });
 }
 
-/** Drops the oldest files beyond the cap (a cache lists its keys oldest first). */
+const STATIC_REF = /\/_next\/static\/[^"'\\\s<>?)]+/g;
+
+/** The /_next/static paths that the saved pages reference: the files they need to render offline. */
+async function neededByPages() {
+  const needed = new Set();
+  if (!(await caches.keys()).includes(DATA_CACHE)) return needed;
+  const data = await caches.open(DATA_CACHE);
+  for (const request of await data.keys()) {
+    if (!PAGE.test(new URL(request.url).pathname)) continue;
+    const page = await data.match(request);
+    if (!page) continue;
+    for (const path of (await page.text()).match(STATIC_REF) ?? []) needed.add(path);
+  }
+  return needed;
+}
+
+/**
+ * Drops the oldest files beyond the cap (a cache lists its keys oldest first), except those a
+ * saved page references: evicting one would leave the saved page unable to start offline.
+ */
 async function trim(cache) {
   const keys = await cache.keys();
-  await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_ASSETS)).map((k) => cache.delete(k)));
+  const excess = keys.length - MAX_ASSETS;
+  if (excess <= 0) return;
+  const needed = await neededByPages();
+  const droppable = keys.filter((k) => !needed.has(new URL(k.url).pathname));
+  await Promise.all(droppable.slice(0, excess).map((k) => cache.delete(k)));
 }
 
 async function store(cacheName, request, response, started) {
@@ -129,7 +153,7 @@ async function fromNetworkFirst(event, kind) {
   }
   // The answer goes back at once; the save finishes in the background, kept alive by the event.
   if (storable(response)) event.waitUntil(store(cacheName, request, response.clone(), started));
-  else if (cacheName === DATA_CACHE && (response.status === 401 || response.status === 403)) event.waitUntil(forget(request));
+  else if (cacheName === DATA_CACHE && [401, 403, 404].includes(response.status)) event.waitUntil(forget(request));
   if (request.mode === "navigate" && response.ok) event.waitUntil(precache(false));
   return response;
 }
