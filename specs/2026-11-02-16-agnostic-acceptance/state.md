@@ -4,9 +4,9 @@ phase: done
 status: approved
 g1: none
 g2: approved:Shanerex:2026-12-09
-g3: none
+g3: approved:Shanerex:2026-12-09
 bump: none
-next: open a PR; a human merges
+next: a human merges the PR
 ---
 # State: 2026-11-02-16-agnostic-acceptance
 
@@ -28,3 +28,4 @@ next: open a PR; a human merges
 - 2026-12-09 verify: rx:qa pass (AC-1..AC-5); /code-review CR-1..CR-5 fixed in fix loop 1, CR-6 open (CR-19 needs a spec id); review.md final; awaiting bump
 - 2026-12-09 verify: human chose bump none; phase close
 - 2026-12-09 close: no new knowledge files; rx-check done green; phase done
+- 2026-12-09 close: /code-review medium on PR #26: 6 test nits fixed in AgnosticSeasonCycleIT (exact keeper breakdown ids, audit field-name check, role ids per element, BigDecimal stat values, Javadoc scope, final purse array); IT passes alone; g3 approved by Shanerex

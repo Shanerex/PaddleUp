@@ -34,7 +34,8 @@ import org.springframework.util.LinkedMultiValueMap;
 
 /**
  * NFR-12, the P0 exit check: one scripted season cycle on the stub football pack, over the public
- * REST API and the auction runner, with zero core changes. A Commissioner creates the room from the
+ * REST API and the auction runner (only the match fixture and the repeat recomputes call the
+ * services directly), with zero core changes. A Commissioner creates the room from the
  * pack's preset, managers join by invite code, an app admin imports the season pool, the auction
  * runs to its end (sold lots, unsold lots, a refused bid, the summary and the audit log), the
  * Commissioner enters a manual stat sheet, and the standings, the match view and the point
@@ -177,7 +178,9 @@ class AgnosticSeasonCycleIT extends AbstractAuctionIT {
     assertThat(created.get("config").get("currencyCode").asText())
         .isEqualTo(preset().currencyCode());
     assertThat(created.get("config").get("purse").asLong()).isEqualTo(preset().purse());
-    assertThat(created.get("packLabels").get("roles").findValuesAsText("id"))
+    List<String> roleIds = new ArrayList<>();
+    created.get("packLabels").get("roles").forEach(r -> roleIds.add(r.get("id").asText()));
+    assertThat(roleIds)
         .containsExactlyElementsOf(pack().roles().stream().map(r -> r.id()).toList());
     assertThat(created.get("packLabels").get("restrictedCategories").get(0).get("tag").asText())
         .isEqualTo(restrictedTag());
@@ -220,7 +223,7 @@ class AgnosticSeasonCycleIT extends AbstractAuctionIT {
 
   // ---- T-2: the auction --------------------------------------------------------------------
 
-  private long[] spentByFranchise = new long[2];
+  private final long[] spentByFranchise = new long[2];
 
   /** Closes the open lot: a lot with a bid sells after its bid timer, one without goes unsold. */
   private void closeLot(boolean hadBid, int lot) {
@@ -323,11 +326,12 @@ class AgnosticSeasonCycleIT extends AbstractAuctionIT {
       previous = e.get("seq").asLong();
       auditSeqs.add(previous);
       assertThat(e.get("at").asText()).endsWith("Z");
+      assertThat(e.findValue("intentId")).isNull();
+      assertThat(e.findValue("actor")).isNull();
     }
     assertThat(kinds.get(0)).isEqualTo("scheduled");
     assertThat(kinds.get(kinds.size() - 1)).isEqualTo("auction_ended");
     assertThat(kinds).contains("auction_started", "main_done");
-    assertThat(audit.toString()).doesNotContain("intentId", "actor");
     // Every business event in the append-only log is an audit entry, in the same order.
     for (String kind :
         List.of("bid_accepted", "lot_sold", "lot_unsold", "main_done", "auction_ended")) {
@@ -456,7 +460,7 @@ class AgnosticSeasonCycleIT extends AbstractAuctionIT {
     enter(entered, accuracy.denominator(), volume);
     enter(entered, accuracy.numerator(), volume);
     List<Map<String, Object>> keeperSheet = new ArrayList<>();
-    entered.forEach((stat, value) -> keeperSheet.add(field(stat, null, value.intValue())));
+    entered.forEach((stat, value) -> keeperSheet.add(field(stat, null, value)));
     keeperSheet.add(field(penalty.stat(), penalty.eventType(), 1));
     assertThat(
             put(room.commissioner(), base + keeper, Map.of("fields", keeperSheet)).getStatusCode())
@@ -536,7 +540,13 @@ class AgnosticSeasonCycleIT extends AbstractAuctionIT {
     }
     assertThat(sum).isEqualByComparingTo(expectedKeeper);
     assertThat(ruleIds)
-        .contains(perUnit.id(), threshold.id(), accuracy.id(), penalty.id(), appearance.id());
+        .containsExactlyInAnyOrder(
+            perUnit.id(),
+            threshold.id(),
+            accuracy.id(),
+            keeperRule().id(),
+            penalty.id(),
+            appearance.id());
     JsonNode other = body(get(room.manager(0), scoringBase + "/results/m1/players/" + outfield));
     assertThat(other.get("total").decimalValue()).isEqualByComparingTo(expectedOutfield);
     assertThat(other.get("lines").findValuesAsText("ruleId"))
