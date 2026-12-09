@@ -90,6 +90,8 @@ export function refusalText(reason: string | undefined): string {
       return "A reason is required. Nothing changed.";
     case "reason_too_long":
       return "That reason is too long. Nothing changed.";
+    case "season_started":
+      return "The season has started, so flags can no longer be fixed. Nothing changed.";
     case "not_a_franchise":
       return "That franchise is not in this room. Nothing changed.";
     default:

@@ -156,7 +156,7 @@ test("the summary, Resolve both ways, a stale sheet, a new tab and the audit log
   // Both fixes are in the audit log for every member.
   await fresh.goto(`/rooms/${fx.roomId}/audit`);
   await expect(fresh.getByTestId("audit")).toContainText("Commissioner assigned", { timeout: 15_000 });
-  await expect(fresh.getByTestId("audit")).toContainText("waived the squad minimum");
+  await expect(fresh.getByTestId("audit")).toContainText("waived the minimums");
   await expect(fresh.getByTestId("audit")).toContainText("No keeper left in the pool");
 });
 

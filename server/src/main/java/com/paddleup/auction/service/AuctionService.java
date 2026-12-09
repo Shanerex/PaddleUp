@@ -33,6 +33,7 @@ import com.paddleup.auction.model.Picks;
 import com.paddleup.auction.model.Reason;
 import com.paddleup.auction.repository.AuctionEventRepository;
 import com.paddleup.rooms.dto.RoomAccessDto;
+import com.paddleup.rooms.dto.RoomState;
 import com.paddleup.rooms.exception.RoomForbiddenException;
 import com.paddleup.rooms.service.AuctionRoomPort;
 import java.time.Clock;
@@ -60,6 +61,7 @@ public class AuctionService {
   private final AuctionBroadcaster broadcaster;
   private final StompTicketService tickets;
   private final List<BidGuard> guards;
+  private final SeasonStartedPort season;
   private final AuctionProperties props;
   private final Clock clock;
 
@@ -72,6 +74,7 @@ public class AuctionService {
       AuctionBroadcaster broadcaster,
       StompTicketService tickets,
       List<BidGuard> guards,
+      SeasonStartedPort season,
       AuctionProperties props,
       Clock clock) {
     this.port = port;
@@ -82,6 +85,7 @@ public class AuctionService {
     this.broadcaster = broadcaster;
     this.tickets = tickets;
     this.guards = List.copyOf(guards);
+    this.season = season;
     this.props = props;
     this.clock = clock;
   }
@@ -233,15 +237,27 @@ public class AuctionService {
 
   /**
    * The summary of an ended auction for any member: each franchise's squad, spend, purse left and
-   * unmet minimums. Refused with 409 {@code not_ended} before the auction has ended.
+   * unmet minimums, and whether the Commissioner may still fix flags. Refused with 409 {@code
+   * not_ended} before the auction has ended.
    */
   public SummaryDto summary(UserId caller, UUID roomId) {
-    port.access(roomId, caller);
+    RoomAccessDto access = port.access(roomId, caller);
     AuctionState state = registry.runner(roomId).state();
     if (state.phase() != Phase.ENDED) {
       throw new AuctionConflictException(Reason.NOT_ENDED, "The auction has not ended");
     }
-    return SummaryViews.summary(state);
+    return SummaryViews.summary(state, !seasonStarted(access));
+  }
+
+  /**
+   * True once the room's season is under way: the room has moved to season live or completed, or a
+   * match already has points. From then on an assign would credit a player with points scored
+   * before the player joined, so the summary fixes are closed.
+   */
+  private boolean seasonStarted(RoomAccessDto access) {
+    return access.state() == RoomState.SEASON_LIVE
+        || access.state() == RoomState.COMPLETED
+        || season.started(access.roomId());
   }
 
   /**
@@ -274,6 +290,10 @@ public class AuctionService {
     RoomAccessDto access = port.access(roomId, caller);
     if (!access.commissioner()) {
       throw new RoomForbiddenException("Only the Commissioner can do this");
+    }
+    if (seasonStarted(access)) {
+      throw new AuctionConflictException(
+          Reason.SEASON_STARTED, "The season has started, so flags can no longer be fixed");
     }
     var fix =
         new Fix(

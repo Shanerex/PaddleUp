@@ -90,7 +90,7 @@ export function auditText(e: AuditEntry, n: Names): string {
     case "flag_assigned":
       return `Commissioner assigned${lotPlayer} to ${who} at base ${n.money(num(d.amount) ?? 0)}`;
     case "flag_waived":
-      return `Commissioner waived the squad minimum for ${who}${str(d.reason) ? ` · "${d.reason}"` : ""}`;
+      return `Commissioner waived the minimums for ${who}${str(d.reason) ? ` · "${d.reason}"` : ""}`;
     case "auction_ended":
       return "The auction ended";
     default:

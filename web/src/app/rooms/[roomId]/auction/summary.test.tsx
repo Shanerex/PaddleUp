@@ -77,6 +77,7 @@ const summary = (rows: SummaryFranchise[], over: Partial<AuctionSummary> = {}): 
   sold: 5,
   unsold: 15,
   openFlags: rows.filter((r) => r.flag === "open").length,
+  fixable: true,
   franchises: rows,
   ...over,
 });
@@ -129,6 +130,17 @@ describe("EndedSummary", () => {
     expect(waived.getAttribute("data-flag")).toBe("waived");
     expect(waived.textContent).toContain("Waived: No keeper left");
     expect(screen.getByTestId("summary-banner").textContent).toContain("No open flags");
+  });
+
+  it("offers no Resolve and drops the before-the-first-match line once the season has started", async () => {
+    vi.mocked(getSummary).mockResolvedValue(summary([flagged], { fixable: false }));
+    mount(commish());
+
+    const banner = await screen.findByTestId("summary-banner");
+    expect(banner.getAttribute("data-kind")).toBe("open");
+    expect(banner.textContent).toContain("1 squad below minimum");
+    expect(banner.textContent).not.toContain("before the first match");
+    expect(screen.queryByTestId("resolve-open")).toBeNull();
   });
 
   it("reads the summary again when the auction's last seq moves", async () => {

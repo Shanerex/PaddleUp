@@ -514,7 +514,7 @@ describe("AuctionView", () => {
   });
 
   it("shows the summary instead of the auction UI once the auction has ended, and the no-auction card with none", async () => {
-    vi.mocked(getSummary).mockResolvedValue({ closedAt: "2030-03-01T09:58:00Z", lots: 6, sold: 2, unsold: 4, openFlags: 0, franchises: [] });
+    vi.mocked(getSummary).mockResolvedValue({ closedAt: "2030-03-01T09:58:00Z", lots: 6, sold: 2, unsold: 4, openFlags: 0, fixable: true, franchises: [] });
     feed.set(snap(live({ phase: "ended", lotOpen: false, nextBid: undefined })));
     render(<AuctionView roomId="r1" />);
     expect(await screen.findByTestId("summary")).toBeTruthy();

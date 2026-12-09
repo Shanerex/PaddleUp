@@ -282,6 +282,36 @@ class AuctionSummaryIT extends AbstractAuctionIT {
   }
 
   @Test
+  void fixesCloseOnceAMatchHasPointsOrTheSeasonIsLive() {
+    Room room = ended(Map.of());
+    assertThat(body(summary(room, room.manager(0))).get("fixable").asBoolean()).isTrue();
+
+    // A scored match: an assign now would credit the player with points from before the sale.
+    jdbc.update(
+        "INSERT INTO scoring_points (room_id, match_id, pool_player_id, total, lines,"
+            + " rule_set_version, computed_at) VALUES (?, 'm1', ?, 12, '[]'::jsonb, 1, now())",
+        UUID.fromString(room.id()),
+        UUID.randomUUID());
+    long seq = lastSeq(room);
+    var late = assign(room, room.commissioner(), UUID.randomUUID(), room.franchise(1), 3);
+    assertThat(late.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(body(late).get("error").asText()).isEqualTo("season_started");
+    var lateWaive = waive(room, room.commissioner(), UUID.randomUUID(), room.franchise(1), "r");
+    assertThat(body(lateWaive).get("error").asText()).isEqualTo("season_started");
+    assertThat(lastSeq(room)).isEqualTo(seq);
+    JsonNode closed = body(summary(room, room.manager(0)));
+    assertThat(closed.get("fixable").asBoolean()).isFalse();
+    assertThat(closed.get("openFlags").asInt()).isEqualTo(1);
+
+    // A room moved to season live is closed even before any points land.
+    Room live = ended(Map.of());
+    jdbc.update("UPDATE rooms SET state = 'season_live' WHERE id = ?", UUID.fromString(live.id()));
+    assertThat(body(summary(live, live.manager(0))).get("fixable").asBoolean()).isFalse();
+    var refused = assign(live, live.commissioner(), UUID.randomUUID(), live.franchise(1), 3);
+    assertThat(body(refused).get("error").asText()).isEqualTo("season_started");
+  }
+
+  @Test
   void theRequestBodyIsValidated() {
     Room room = ended(Map.of());
     var noLot =

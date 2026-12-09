@@ -1957,6 +1957,7 @@ export interface components {
             unsold: number;
             /** Format: int32 */
             openFlags: number;
+            fixable: boolean;
             franchises: components["schemas"]["SummaryFranchiseDto"][];
         };
         SummaryFranchiseDto: {

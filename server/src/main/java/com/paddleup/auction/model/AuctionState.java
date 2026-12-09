@@ -35,7 +35,7 @@ import java.util.UUID;
  * main-round lot picked for the accelerated round stays counted; a re-opened lot is taken off).
  *
  * <p>{@code endedAt} is when the auction ended (null until then). {@code waivers} holds, by
- * franchise, the reason the Commissioner gave for waiving its squad minimum after the auction
+ * franchise, the reason the Commissioner gave for waiving its minimums (squad and role) after the auction
  * ended; a franchise with an entry no longer has an open flag.
  */
 public record AuctionState(

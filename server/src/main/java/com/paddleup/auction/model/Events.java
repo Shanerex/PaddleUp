@@ -306,7 +306,7 @@ public final class Events {
         Map.of("amount", amount));
   }
 
-  /** The Commissioner waived {@code franchise}'s squad minimum; {@code reason} is already clean. */
+  /** The Commissioner waived {@code franchise}'s minimums; {@code reason} is already clean. */
   public static AuctionEvent flagWaived(
       long seq, Instant at, UUID franchise, String reason, UUID actor, UUID intentId) {
     return new AuctionEvent(

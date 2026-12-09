@@ -84,6 +84,7 @@ describe("resolve sheet words", () => {
   it("turns each refusal code into words", () => {
     expect(refusalText("not_flagged")).toMatch(/already/);
     expect(refusalText("not_unsold")).toMatch(/no longer unsold/);
+    expect(refusalText("season_started")).toMatch(/season has started/);
     expect(refusalText("purse")).toMatch(/purse/);
     expect(refusalText("reason_required")).toMatch(/reason/);
     expect(refusalText("surprise")).toMatch(/Nothing changed/);
@@ -93,7 +94,7 @@ describe("resolve sheet words", () => {
 
 describe("summaryLine", () => {
   it("is the close time, lots and sold in the viewer's own time", () => {
-    const line = summaryLine({ closedAt: "2030-03-01T18:18:00Z", lots: 142, sold: 131, unsold: 11, openFlags: 0, franchises: [] }, "en-US", "UTC");
+    const line = summaryLine({ closedAt: "2030-03-01T18:18:00Z", lots: 142, sold: 131, unsold: 11, openFlags: 0, fixable: true, franchises: [] }, "en-US", "UTC");
     expect(line.startsWith("Auction closed Fri")).toBe(true);
     expect(line).toContain("6:18 PM · 142 lots · 131 sold");
   });

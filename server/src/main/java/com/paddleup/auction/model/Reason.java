@@ -44,6 +44,9 @@ public final class Reason {
   public static final String NOMINATING = "nominating";
   public static final String NOT_ENDED = "not_ended";
 
+  // A summary fix is refused once the season has started (answered 409).
+  public static final String SEASON_STARTED = "season_started";
+
   // The lobby ready toggle is refused (answered 409).
   public static final String NOT_SCHEDULED = "not_scheduled";
 }

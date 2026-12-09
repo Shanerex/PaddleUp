@@ -22,7 +22,9 @@ type Who = { name: string; monogram: string; colour: string };
 /**
  * The Auction tab once the auction has ended (Room `summary`, `summaryManager`, `summaryClear`;
  * App Screens 9k, 9m, 9n): "Hammer's down", every franchise's squad, spend and purse left, and the
- * validation flags. The Commissioner's Resolve opens the sheet (`summaryResolve`, 9l). The summary is
+ * validation flags. The Commissioner's Resolve opens the sheet (`summaryResolve`, 9l) until the
+ * season starts; after that the server refuses fixes, so Resolve and the "before the first match"
+ * line are left out. The summary is
  * read again whenever the auction's last seq moves, so a fix made in another tab shows here at once.
  * The Report Card link of the mock stays out until the Report Card spec ships (FR-126).
  */
@@ -62,7 +64,7 @@ export function EndedSummary({ roomId, room, members, lastSeq }: { roomId: strin
   const rows = summary?.franchises ?? [];
   const banner = summary ? bannerView(rows, (id) => whoOf(id).name, room.packLabels) : null;
   const firstOpen = rows.find((r) => r.flag === "open");
-  const sheetRow = resolving ? rows.find((r) => r.franchiseId === resolving) : undefined;
+  const sheetRow = resolving && summary?.fixable ? rows.find((r) => r.franchiseId === resolving) : undefined;
 
   return (
     <RoomFrame
@@ -126,10 +128,10 @@ export function EndedSummary({ roomId, room, members, lastSeq }: { roomId: strin
                 <span className={s.bannerTitle}>{banner.title}</span>
                 <span className={s.bannerBody}>
                   {banner.body}
-                  {banner.kind === "open" && <> {f.commish ? "Fix them before the first match." : "The Commissioner sorts these out before the first match."}</>}
+                  {banner.kind === "open" && summary.fixable && <> {f.commish ? "Fix them before the first match." : "The Commissioner sorts these out before the first match."}</>}
                 </span>
               </div>
-              {banner.kind === "open" && f.commish && firstOpen && (
+              {banner.kind === "open" && f.commish && summary.fixable && firstOpen && (
                 <button type="button" className={s.resolve} data-testid="resolve-open" onClick={() => setResolving(firstOpen.franchiseId)}>
                   Resolve
                 </button>

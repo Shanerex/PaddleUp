@@ -27,3 +27,5 @@ next: open a PR; a human merges
 - 2026-12-04 verify: summaryWaive (App Screens 9o) approved by Shanerex; T-5 design gap closed
 
 - 2026-12-04 close: decision and learning written; rx-check done green; phase done
+- 2026-12-06 review: /code-review on PR #24, 3 findings. Fixed: summary fixes (assign and waive) refused 409 season_started once the room is season_live or completed or any match has points, summary carries fixable and the web hides Resolve; waive audit line now reads "waived the minimums". Kept by decision (Shanerex): a role gap only offers that role.
+- 2026-12-06 review: deferred to FR-62 trades (P2, no spec yet): a franchise short on both squad and a role with no unsold player of that role can only be waived, and the waiver blocks filling its other open places; a trade window with swap deals covers it.

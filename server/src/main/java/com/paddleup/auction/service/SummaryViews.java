@@ -20,7 +20,7 @@ final class SummaryViews {
 
   private SummaryViews() {}
 
-  static SummaryDto summary(AuctionState s) {
+  static SummaryDto summary(AuctionState s, boolean fixable) {
     List<SummaryFranchiseDto> franchises = new ArrayList<>();
     int sold = 0;
     int open = 0;
@@ -33,7 +33,8 @@ final class SummaryViews {
       franchises.add(row);
     }
     int lots = (int) s.lots().stream().map(Lot::playerId).distinct().count();
-    return new SummaryDto(s.endedAt(), lots, sold, s.unsold().size(), open, franchises);
+    return new SummaryDto(
+        s.endedAt(), lots, sold, s.unsold().size(), open, fixable, franchises);
   }
 
   private static SummaryFranchiseDto franchise(AuctionState s, UUID franchise) {
