@@ -111,7 +111,7 @@ function tellWorker(message: { type: string; url?: string }): void {
  * document, so the worker has not seen it), and hands nothing on to the next page when it goes.
  */
 export function useSavedPage(on: boolean = true): void {
-  // A layout effect: it runs before any read of this page starts (those start in passive effects).
+  // A layout effect: it fires before any read of this page starts (those start in passive effects).
   useLayoutEffect(() => {
     if (!on) return;
     reset();
