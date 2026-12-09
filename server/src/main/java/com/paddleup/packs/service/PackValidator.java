@@ -263,6 +263,16 @@ class PackValidator {
               "preset '%s' retention defaultMode must be 'fresh' or 'continue'"
                   .formatted(preset.id())));
     }
+    if (retention.costMode() != null
+        && !PresetDto.Retention.SLAB.equals(retention.costMode())
+        && !PresetDto.Retention.CUSTOM.equals(retention.costMode())) {
+      out.add(
+          violation(
+              file,
+              pack,
+              "retention-bad-mode",
+              "preset '%s' retention costMode must be 'slab' or 'custom'".formatted(preset.id())));
+    }
     var named = new java.util.TreeSet<String>(retention.tagLimits().keySet());
     for (var slab : retention.slabs()) {
       if (slab.tag() == null) {

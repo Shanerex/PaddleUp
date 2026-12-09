@@ -171,6 +171,9 @@ export function controlRefusal(action: string, reason: string | undefined, lotNo
     not_unsold: "One of those players is no longer in the unsold pool.",
     over_slots: "That is more than your open squad slots.",
     not_a_franchise: "Only a franchise can pick players.",
+    retention_open: "The retention window is still open. Close it first.",
+    rtm_pending: "A right to match is still being decided on this lot.",
+    retained: "That player was retained before the auction, so the lot can't be re-opened.",
   };
   return {
     title: action === "reopen" ? `Couldn't re-open${lot}` : action === "skip" ? `Couldn't skip${lot}` : action === "picks" ? "Couldn't send your picks" : "Couldn't do that",

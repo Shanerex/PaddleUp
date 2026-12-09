@@ -324,7 +324,7 @@ public class AuctionService {
             .orElseThrow(() -> new AuctionRequestException("action", "Unknown action"));
     int lot = request.lot() == null ? 0 : request.lot();
     if (lot < 0) {
-      throw new AuctionRequestException("body", "lot must be positive");
+      throw new AuctionRequestException("lot", "lot must be positive");
     }
     RoomAccessDto access = port.access(roomId, caller);
     if (!access.commissioner()) {

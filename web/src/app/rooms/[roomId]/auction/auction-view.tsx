@@ -374,6 +374,8 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
         // With no auction there is no state to sample; the page clock is fed by every request's Date header.
         serverNow={() => (clock.ready ? clock.now() : pageClock.ready ? pageClock.now() : null)}
         poolHref={`/rooms/${roomId}/pool`}
+        previousHref={`/rooms/${roomId}/previous-squads`}
+        defaultMode={room.config.retention?.defaultMode === "continue" ? "continue" : "fresh"}
         onClose={() => setSheet(null)}
         onDone={() => {
           setSheet(null);
