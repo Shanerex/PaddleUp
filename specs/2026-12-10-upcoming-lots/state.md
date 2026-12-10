@@ -1,12 +1,12 @@
 ---
 feature: 2026-12-10-upcoming-lots
-phase: requirements
+phase: build
 status: draft
 g1: none
-g2: none
+g2: approved:Shanerex:2026-12-10
 g3: none
 bump: none
-next: when the design branch is merged, in the quick worktree: git switch -c feature/2026-12-10-upcoming-lots main, write quick.md, set phase plan / awaiting-human, then /rx:next
+next: rx:dev builds T-1..T-5 from quick.md
 ---
 # State: 2026-12-10-upcoming-lots
 
@@ -23,3 +23,6 @@ next: when the design branch is merged, in the quick worktree: git switch -c fea
 - 2026-12-10 intake: design refs: Auction A chip row (Up next) and scenes upcoming (Explorations 3aj) and upcomingLast (3ak). Approved by the owner 2026-12-10 on the design branch design/2026-12-10-timer-upcoming-lots.
 - 2026-12-10 intake: parallel with 2026-12-10-bid-timer (main checkout): both touch AuctionStateDto, AuctionViews, generated.ts and the auction chip row; whichever merges second rebases and regenerates web/src/api/generated.ts.
 - 2026-12-10 intake: done-when: the sheet lists the right lots for mid-set, last-set and after a skip or re-open, matches 3aj/3ak at 390 and 1440, survives a new tab, and no advisor code path reads it.
+- 2026-12-10 plan: quick.md drafted on feature/2026-12-10-upcoming-lots (5 ACs, 5 tasks)
+- 2026-12-10 plan: g2 approved by Shanerex; phase build
+- 2026-12-10 build: T-1 done (UpcomingLots builder + UpcomingLotDto, 11 unit tests green)
