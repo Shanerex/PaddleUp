@@ -785,7 +785,7 @@ describe("AuctionView chip row and panel sheets", () => {
 });
 
 describe("AuctionView Up next (upcoming-lots, Auction A Spotlight 'upcoming' and 'upcomingLast')", () => {
-  const up = (no: number, set: string, over: Record<string, unknown> = {}) => ({ no, role: "gk", name: `Fake ${no}`, tags: ["foreign"], set, basePrice: 300_000, ...over });
+  const up = (no: number, set: string, over: Record<string, unknown> = {}) => ({ no, role: "gk", name: `Fake ${no}`, tags: ["foreign"], set, basePrice: 300_000, reopened: false, ...over });
   const midSet = () =>
     live({
       lot: { ...lot, no: 42, set: "Set 3" },
@@ -849,8 +849,8 @@ describe("AuctionView Up next (upcoming-lots, Auction A Spotlight 'upcoming' and
     expect(within(sheet).getByTestId("upcoming-last-note").textContent).toContain("This is the last set of the main round. Anyone left unsold can come back in the accelerated round.");
   });
 
-  it("shows a re-opened lot first, under its new number", async () => {
-    feed.set(snap(live({ lot: { ...lot, no: 42, set: "Set 3" }, upcoming: [up(120, "Set 3", { name: "Back again" }), up(44, "Set 3"), up(46, "Set 4")] })));
+  it("shows a re-opened lot first, under its new number, noted as re-opened", async () => {
+    feed.set(snap(live({ lot: { ...lot, no: 42, set: "Set 3" }, upcoming: [up(120, "Set 2", { name: "Back again", reopened: true }), up(44, "Set 3"), up(46, "Set 4")] })));
     const user = userEvent.setup();
     render(<AuctionView roomId="r1" />);
 
@@ -859,6 +859,11 @@ describe("AuctionView Up next (upcoming-lots, Auction A Spotlight 'upcoming' and
     const rows = within(await screen.findByRole("dialog", { name: "Up next · 3 lots" })).getAllByTestId("upcoming-row");
     expect(within(rows[0]).getByTestId("upcoming-no").textContent).toBe("120");
     expect(rows[0].textContent).toContain("Back again");
+    const notes = within(await screen.findByRole("dialog", { name: "Up next · 3 lots" })).getAllByTestId("upcoming-group").map((g) => g.textContent);
+    expect(notes[0]).toContain("Re-opened, back next");
+    expect(notes[0]).not.toContain("Next set");
+    expect(notes[1]).toContain("Rest of this set");
+    expect(notes[2]).toContain("Next set");
   });
 
   it("draws no group, only the notes, when the server's list is empty", async () => {

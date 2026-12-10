@@ -1389,6 +1389,7 @@ export interface components {
             set: string;
             /** Format: int64 */
             basePrice: number;
+            reopened: boolean;
         };
         RetentionRequest: {
             /** Format: uuid */

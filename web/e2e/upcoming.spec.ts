@@ -136,16 +136,16 @@ test.describe("Up next", () => {
 
     // The last set: the Commissioner skips on until the server says no set follows.
     let s = await auctionState(fx);
-    while (!s.upcomingLastSet) {
+    // (in the last set itself, not in the gap before it: no listed lot is from another set)
+    for (let i = 0; i < 60 && !(s.upcomingLastSet && s.lot && s.upcoming.every((r) => r.set === s.lot?.set)); i++) {
       await skipToNextLot(fx);
       s = await auctionState(fx);
     }
-    expect(s.upcoming.length).toBeGreaterThan(0);
+    expect(s.upcomingLastSet).toBe(true);
     await me.reload();
     await me.getByTestId("upcoming-chip").click();
     const last = me.getByRole("dialog", { name: /^Up next/ });
     await expect(last.getByTestId("upcoming-last-note")).toContainText("This is the last set of the main round.");
-    await expect(last.getByTestId("upcoming-group")).toHaveCount(1);
     expect(await sheetList(me)).toEqual(await serverList(fx));
     await shoot(me, browser, "last-set", "3ak");
   });

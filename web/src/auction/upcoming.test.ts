@@ -3,9 +3,9 @@ import type { AuctionState } from "../api/client";
 import { upcomingGroups, upcomingShown, upcomingTitle } from "./upcoming";
 
 type Row = AuctionState["upcoming"][number];
-const row = (no: number, set: string, over: Partial<Row> = {}): Row => ({ no, role: "gk", name: `Fake ${no}`, tags: [], set, basePrice: 100, ...over });
+const row = (no: number, set: string, over: Partial<Row> = {}): Row => ({ no, role: "gk", name: `Fake ${no}`, tags: [], set, basePrice: 100, reopened: false, ...over });
 const lot = (set: string) => ({ no: 1, playerId: "p", name: "P", country: "C", role: "gk", tags: [], set, position: 0, basePrice: 1 });
-const state = (over: Partial<AuctionState> = {}) => ({ phase: "live", round: "main", lot: lot("Set 3"), upcoming: [], upcomingLastSet: false, ...over }) as unknown as AuctionState;
+const state = (over: Partial<AuctionState> | { lot: null } = {}) => ({ phase: "live", round: "main", lot: lot("Set 3"), upcoming: [], upcomingLastSet: false, ...over }) as unknown as AuctionState;
 
 describe("upcomingShown", () => {
   it("is true in a live main round, held or not", () => {
@@ -44,11 +44,45 @@ describe("upcomingGroups", () => {
     expect(upcomingGroups(s).map((g) => [g.title, g.note, g.rows.length])).toEqual([["Set 9", "Rest of this set", 2]]);
   });
 
-  it("puts a re-opened lot first, as the server ordered it, in the group of its own set", () => {
-    const s = state({ upcoming: [row(120, "Set 3", { name: "Back again" }), row(44, "Set 3"), row(46, "Set 4")] });
+  it("puts a re-opened lot first in a group of its own set, noted as re-opened, and never calls it the next set", () => {
+    const s = state({ lot: lot("Set 4"), upcoming: [row(120, "Set 2", { name: "Back again", reopened: true }), row(44, "Set 4"), row(46, "Set 5")] });
     const groups = upcomingGroups(s);
-    expect(groups[0].rows.map((r) => r.no)).toEqual([120, 44]);
+    expect(groups.map((g) => [g.title, g.note, g.rows.map((r) => r.no)])).toEqual([
+      ["Set 2", "Re-opened, back next", [120]],
+      ["Set 4", "Rest of this set", [44]],
+      ["Set 5", "Next set", [46]],
+    ]);
     expect(groups[0].rows[0].name).toBe("Back again");
+  });
+
+  it("keeps a re-opened lot of the current set apart from the rest of that set", () => {
+    const s = state({ upcoming: [row(120, "Set 3", { reopened: true }), row(44, "Set 3"), row(46, "Set 4")] });
+    expect(upcomingGroups(s).map((g) => [g.title, g.note, g.rows.map((r) => r.no)])).toEqual([
+      ["Set 3", "Re-opened, back next", [120]],
+      ["Set 3", "Rest of this set", [44]],
+      ["Set 4", "Next set", [46]],
+    ]);
+  });
+
+  it("groups several re-opened lots by their sets, ahead of the list", () => {
+    const s = state({ upcoming: [row(121, "Set 1", { reopened: true }), row(120, "Set 1", { reopened: true }), row(44, "Set 3")] });
+    expect(upcomingGroups(s).map((g) => [g.title, g.note, g.rows.map((r) => r.no)])).toEqual([
+      ["Set 1", "Re-opened, back next", [121, 120]],
+      ["Set 3", "Rest of this set", [44]],
+    ]);
+  });
+
+  it("with only a re-opened lot to show, labels nothing as the next set", () => {
+    const s = state({ lot: lot("Set 9"), upcoming: [row(120, "Set 2", { reopened: true })], upcomingLastSet: true });
+    expect(upcomingGroups(s).map((g) => [g.title, g.note])).toEqual([["Set 2", "Re-opened, back next"]]);
+  });
+
+  it("before lot 1 opens, the first listed set is the current one and the set after it is the next", () => {
+    const s = state({ lot: undefined, upcoming: [row(1, "Set 1"), row(2, "Set 1"), row(3, "Set 2")] });
+    expect(upcomingGroups(s).map((g) => [g.title, g.note])).toEqual([
+      ["Set 1", "Rest of this set"],
+      ["Set 2", "Next set"],
+    ]);
   });
 
   it("is empty when the server sent nothing", () => {

@@ -2,8 +2,9 @@ import type { AuctionState } from "../api/client";
 
 type Row = AuctionState["upcoming"][number];
 
-export type UpcomingGroup = { title: string; note: "Rest of this set" | "Next set"; rows: Row[] };
+export type UpcomingGroup = { title: string; note: "Re-opened, back next" | "Rest of this set" | "Next set"; rows: Row[] };
 
+const REOPENED = "Re-opened, back next";
 const HELD = new Set(["live", "paused", "adjourned", "resume_lobby"]);
 
 /** The Up next chip shows in a live main round (held or not); never in the accelerated round (upcoming-lots AC-3). */
@@ -17,18 +18,22 @@ export function upcomingTitle(count: number): string {
 }
 
 /**
- * The server's list laid out as the mock groups it: stretches of one set, in the order sent. The stretch in
- * the current lot's set is "Rest of this set", any other is "Next set". The server decides what is
- * in the list and in which order; this only draws it.
+ * The server's list laid out as the mock groups it: re-opened lots first, each stretch of one set in a
+ * group of its own set noted "Re-opened, back next", then the stretches of the rest. The stretch in the
+ * current set (the open lot's, or before lot 1 opens the first non-re-opened row's) is "Rest of this
+ * set", any other is "Next set". The server decides what is in the list and in which order; this only
+ * draws it.
  */
 export function upcomingGroups(state: AuctionState): UpcomingGroup[] {
+  const current = state.lot?.set ?? state.upcoming.find((r) => !r.reopened)?.set;
   const groups: UpcomingGroup[] = [];
   for (const row of state.upcoming) {
     const last = groups[groups.length - 1];
-    if (last && last.title === row.set) {
+    if (last && last.title === row.set && (last.note === REOPENED) === row.reopened) {
       last.rows.push(row);
     } else {
-      groups.push({ title: row.set, note: !state.lot || state.lot.set === row.set ? "Rest of this set" : "Next set", rows: [row] });
+      const note = row.reopened ? REOPENED : row.set === current ? "Rest of this set" : "Next set";
+      groups.push({ title: row.set, note, rows: [row] });
     }
   }
   return groups;

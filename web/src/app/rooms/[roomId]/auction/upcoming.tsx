@@ -29,8 +29,8 @@ export function UpcomingSheet({ state, labels, config, onClose }: { state: Aucti
   return (
     <Sheet label={title} title={title} onClose={onClose}>
       <div className={s.body} data-testid="upcoming-sheet">
-        {upcomingGroups(state).map((g) => (
-          <div key={`${g.title}:${g.note}`} className={s.group} data-testid="upcoming-group">
+        {upcomingGroups(state).map((g, i) => (
+          <div key={`${i}:${g.rows[0].no}`} className={s.group} data-testid="upcoming-group">
             <div className={s.groupHead}>
               <span className={s.groupTitle}>{g.title}</span>
               <span className={s.groupNote}>{g.note}</span>
