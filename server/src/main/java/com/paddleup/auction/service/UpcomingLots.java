@@ -9,13 +9,14 @@ import java.util.List;
 
 /**
  * The lots a manager can see coming up (upcoming-lots AC-1): the play queue in order, cut after the
- * last lot of the set that follows the current one. Built from the server's queue on every state
- * read, so a skip, a re-open (first in the queue) or a restart needs no bookkeeping. Managers may
+ * last lot of the set that follows the current one. Re-opened lots (always at the queue head) are
+ * listed first and play no part in working out the current and next sets. Built from the server's
+ * queue on every state read, so a skip, a re-open or a restart needs no bookkeeping. Managers may
  * see set order; the advisor never does (FR-123), so nothing in the advisor module reads this.
  */
 final class UpcomingLots {
 
-  /** {@code lastSet} is true when no set follows the current one; false when there is no list. */
+  /** {@code lastSet} is true when no set follows the last one listed; false with no list. */
   record View(List<UpcomingLotDto> lots, boolean lastSet) {}
 
   private static final View NONE = new View(List.of(), false);
@@ -32,10 +33,18 @@ final class UpcomingLots {
     if (!live || !AuctionState.MAIN.equals(s.round())) {
       return NONE;
     }
+    List<Integer> queue = List.copyOf(s.queue());
+    int lead = leadingReopened(s, queue);
+    List<UpcomingLotDto> out = new ArrayList<>();
+    for (int no : queue.subList(0, lead)) {
+      out.add(row(s.lots().get(no - 1)));
+    }
+    // The current and next sets come from the rest of the queue, never from a re-opened lot.
+    List<Integer> rest = queue.subList(lead, queue.size());
     String current = s.lot() != null ? s.lot().set() : null;
     String next = null;
-    List<UpcomingLotDto> out = new ArrayList<>();
-    for (int no : s.queue()) {
+    boolean cut = false;
+    for (int no : rest) {
       Lot lot = s.lots().get(no - 1);
       if (current == null) {
         current = lot.set();
@@ -44,13 +53,46 @@ final class UpcomingLots {
         if (next == null) {
           next = lot.set();
         } else if (!lot.set().equals(next)) {
+          cut = true;
           break;
         }
       }
-      out.add(
-          new UpcomingLotDto(
-              lot.no(), lot.role(), lot.name(), lot.tags(), lot.set(), lot.basePrice()));
+      out.add(row(lot));
     }
-    return new View(List.copyOf(out), next == null);
+    return new View(List.copyOf(out), !cut);
+  }
+
+  private static UpcomingLotDto row(Lot lot) {
+    return new UpcomingLotDto(
+        lot.no(), lot.role(), lot.name(), lot.tags(), lot.set(), lot.basePrice());
+  }
+
+  /**
+   * How many lots at the head of the queue are re-opened ones (they always go first). A lot is
+   * re-opened when its card was already numbered earlier, or when it is numbered above a lot that
+   * plays after it (main-round lots are queued in number order).
+   */
+  private static int leadingReopened(AuctionState s, List<Integer> queue) {
+    int n = 0;
+    while (n < queue.size() && reopened(s, queue, n)) {
+      n++;
+    }
+    return n;
+  }
+
+  private static boolean reopened(AuctionState s, List<Integer> queue, int at) {
+    int no = queue.get(at);
+    for (int later : queue.subList(at + 1, queue.size())) {
+      if (later < no) {
+        return true;
+      }
+    }
+    var player = s.lots().get(no - 1).playerId();
+    for (int i = 0; i < no - 1; i++) {
+      if (s.lots().get(i).playerId().equals(player)) {
+        return true;
+      }
+    }
+    return false;
   }
 }

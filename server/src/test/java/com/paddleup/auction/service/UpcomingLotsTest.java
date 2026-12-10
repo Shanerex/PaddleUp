@@ -151,4 +151,80 @@ class UpcomingLotsTest {
       assertThat(v.lastSet()).as(p.name()).isFalse();
     }
   }
+
+  /** Sets A=1-2, B=3-4, C=5-6, each lot its own player. */
+  private static List<Lot> sixLots() {
+    var lots = new ArrayList<Lot>();
+    String[] sets = {"A", "A", "B", "B", "C", "C"};
+    for (int i = 0; i < sets.length; i++) {
+      lots.add(new Lot(i + 1, UUID.randomUUID(), "P" + (i + 1), "x", "r", List.of(), sets[i], i, 10));
+    }
+    return lots;
+  }
+
+  private static Lot again(Lot of, int no) {
+    return new Lot(no, of.playerId(), of.name(), "x", of.role(), List.of(), of.set(), of.position(), 10);
+  }
+
+  @Test
+  void reopeningALotFromAnEarlierSetKeepsTheRestOfTheCurrentAndNextSet() {
+    var lots = new ArrayList<>(sixLots());
+    lots.add(again(lots.get(0), 7));
+
+    var v = UpcomingLots.of(state(lots, 3, true, List.of(7, 4, 5, 6)));
+
+    assertThat(nos(v)).containsExactly(7, 4, 5, 6);
+    assertThat(v.lots().getFirst().set()).isEqualTo("A");
+    assertThat(v.lastSet()).isTrue();
+  }
+
+  @Test
+  void aReopenedLotIsRecognisedByItsCardWhenItsNumberIsNotAboveTheRest() {
+    // Nothing but the re-opened lot is left: no later lot to compare numbers with.
+    var lots = new ArrayList<>(sixLots());
+    lots.add(again(lots.get(0), 7));
+
+    var v = UpcomingLots.of(state(lots, 6, false, List.of(7)));
+
+    assertThat(nos(v)).containsExactly(7);
+    assertThat(v.lastSet()).isTrue();
+  }
+
+  @Test
+  void severalReopenedLotsAllSitAheadOfTheList() {
+    var lots = new ArrayList<>(sixLots());
+    lots.add(again(lots.get(0), 7));
+    lots.add(again(lots.get(1), 8));
+
+    var v = UpcomingLots.of(state(lots, 3, true, List.of(8, 7, 4, 5, 6)));
+
+    assertThat(nos(v)).containsExactly(8, 7, 4, 5, 6);
+  }
+
+  @Test
+  void reopeningWhileInTheLastSetStillSaysNoSetFollows() {
+    var lots = new ArrayList<>(sixLots());
+    lots.add(again(lots.get(0), 7));
+
+    var v = UpcomingLots.of(state(lots, 5, true, List.of(7, 6)));
+
+    assertThat(nos(v)).containsExactly(7, 6);
+    assertThat(v.lastSet()).isTrue();
+  }
+
+  @Test
+  void inTheGapJustBeforeTheFinalSetTheFinalSetIsListedAndItIsTheLastSet() {
+    var v = UpcomingLots.of(state(sixLots(), 4, false, List.of(5, 6)));
+
+    assertThat(nos(v)).containsExactly(5, 6);
+    assertThat(v.lastSet()).isTrue();
+  }
+
+  @Test
+  void aSetFollowingTheListedNextSetMeansItIsNotTheLastSet() {
+    var v = UpcomingLots.of(state(sixLots(), 1, true, List.of(2, 3, 4, 5, 6)));
+
+    assertThat(nos(v)).containsExactly(2, 3, 4);
+    assertThat(v.lastSet()).isFalse();
+  }
 }
