@@ -1,78 +1,104 @@
 package com.paddleup.advisor;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.regex.Pattern;
-import java.util.stream.Stream;
+import com.paddleup.auction.dto.AuctionStateDto;
+import com.paddleup.auction.dto.UpcomingLotDto;
+import com.paddleup.auction.service.AuctionService;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaMethodCall;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /**
  * FR-123 (upcoming-lots AC-5): managers may see the set order and what is still to come, the
- * advisor never does. No class in the advisor module may mention the upcoming list, its dto or
- * builder, or the auction state dto that carries it (which also holds the next lot and the unsold
- * pool). The scan reads the advisor main sources as text, so an import, a fully qualified name or a
- * field access all count.
+ * advisor never does. A class dependency check over the compiled classes: nothing in {@code
+ * com.paddleup.advisor} may depend on the auction state dto (which carries the list, the next lot
+ * and the unsold pool), on the upcoming row dto, or call {@code AuctionService#state}. The rule is
+ * proven on fixture classes in {@code com.paddleup.boundaryfixture}, because the advisor module
+ * has no classes yet.
  */
 class AdvisorBoundaryTest {
 
-  private static final Path ADVISOR = Path.of("src/main/java/com/paddleup/advisor");
+  private static final String ADVISOR = "com.paddleup.advisor..";
+  private static final String FIXTURE = "com.paddleup.boundaryfixture..";
 
-  /** Names the advisor must not use: the list, its row, its builder and the state that holds it. */
-  private static final Pattern FORBIDDEN =
-      Pattern.compile("\\w*(upcoming|AuctionStateDto)\\w*", Pattern.CASE_INSENSITIVE);
+  /** The shipped code only: this test and its fixtures are not part of the module. */
+  private static final JavaClasses MAIN =
+      new ClassFileImporter()
+          .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+          .importPackages("com.paddleup");
 
-  /** One line per advisor file that names the upcoming list or the state dto. */
-  static List<String> violations(Path root) throws IOException {
-    var found = new ArrayList<String>();
-    try (Stream<Path> files = Files.walk(root)) {
-      for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
-        var m = FORBIDDEN.matcher(Files.readString(file));
-        while (m.find()) {
-          found.add(root.relativize(file) + " uses " + m.group());
+  private static final JavaClasses FIXTURES =
+      new ClassFileImporter().importPackages("com.paddleup.boundaryfixture");
+
+  private static final ArchCondition<com.tngtech.archunit.core.domain.JavaClass> CALLS_STATE =
+      new ArchCondition<>("call AuctionService#state") {
+        @Override
+        public void check(
+            com.tngtech.archunit.core.domain.JavaClass item, ConditionEvents events) {
+          for (JavaMethodCall call : item.getMethodCallsFromSelf()) {
+            if (call.getTargetOwner().isEquivalentTo(AuctionService.class)
+                && call.getName().equals("state")) {
+              events.add(SimpleConditionEvent.satisfied(item, call.getDescription()));
+            }
+          }
         }
-      }
-    }
-    return found;
+      };
+
+  private static ArchRule noStateDto(String pkg) {
+    return noClasses()
+        .that()
+        .resideInAPackage(pkg)
+        .should()
+        .dependOnClassesThat()
+        .areAssignableTo(AuctionStateDto.class)
+        .allowEmptyShould(true);
+  }
+
+  private static ArchRule noUpcomingDto(String pkg) {
+    return noClasses()
+        .that()
+        .resideInAPackage(pkg)
+        .should()
+        .dependOnClassesThat()
+        .areAssignableTo(UpcomingLotDto.class)
+        .allowEmptyShould(true);
+  }
+
+  private static ArchRule noStateCall(String pkg) {
+    return noClasses().that().resideInAPackage(pkg).should(CALLS_STATE).allowEmptyShould(true);
   }
 
   @Test
-  void noAdvisorClassReferencesTheUpcomingListOrTheStateThatCarriesIt() throws IOException {
-    assertThat(ADVISOR).isDirectory();
-    assertThat(violations(ADVISOR)).isEmpty();
+  void noAdvisorClassDependsOnTheAuctionStateOrTheUpcomingList() {
+    noStateDto(ADVISOR).check(MAIN);
+    noUpcomingDto(ADVISOR).check(MAIN);
+    noStateCall(ADVISOR).check(MAIN);
   }
 
   @Test
-  void theScanCatchesAnImportAFieldAndAQualifiedUse(@TempDir Path dir) throws IOException {
-    Path service = Files.createDirectories(dir.resolve("service"));
-    Files.writeString(
-        service.resolve("Leaky.java"),
-        """
-        package com.paddleup.advisor.service;
-        import com.paddleup.auction.dto.UpcomingLotDto;
-        class Leaky {
-          com.paddleup.auction.dto.AuctionStateDto state;
-          Object peek(java.util.Map<String, Object> m) { return m.get("upcomingLastSet"); }
-        }
-        """);
-    Files.writeString(service.resolve("Clean.java"), "package x; class Clean {}");
-
-    assertThat(violations(dir))
-        .containsExactly(
-            "service/Leaky.java uses UpcomingLotDto",
-            "service/Leaky.java uses AuctionStateDto",
-            "service/Leaky.java uses upcomingLastSet");
+  void theRulesCatchAFieldOfTheStateDto() {
+    assertThatThrownBy(() -> noStateDto(FIXTURE).check(FIXTURES))
+        .hasMessageContaining("LeakyState")
+        .hasMessageNotContaining("Clean");
   }
 
   @Test
-  void theScanSeesTheAdvisorModule() throws IOException {
-    try (Stream<Path> files = Files.walk(ADVISOR)) {
-      assertThat(files.filter(f -> f.toString().endsWith(".java")).count()).isPositive();
-    }
+  void theRulesCatchAUseOfTheUpcomingRow() {
+    assertThatThrownBy(() -> noUpcomingDto(FIXTURE).check(FIXTURES))
+        .hasMessageContaining("LeakyUpcoming");
+  }
+
+  @Test
+  void theRulesCatchACallToAuctionServiceState() {
+    assertThatThrownBy(() -> noStateCall(FIXTURE).check(FIXTURES))
+        .hasMessageContaining("LeakyCall");
   }
 }

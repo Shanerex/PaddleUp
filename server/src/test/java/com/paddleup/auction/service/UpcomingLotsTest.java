@@ -63,7 +63,7 @@ class UpcomingLotsTest {
     var v = UpcomingLots.of(state(lots(), 2, true, List.of(3, 4, 5, 6, 7, 8)));
 
     assertThat(v.lots().getFirst())
-        .isEqualTo(new UpcomingLotDto(3, "r0", "Player 3", List.of("t2"), "A", 30));
+        .isEqualTo(new UpcomingLotDto(3, "r0", "Player 3", List.of("t2"), "A", 30, false));
   }
 
   @Test
@@ -175,6 +175,7 @@ class UpcomingLotsTest {
 
     assertThat(nos(v)).containsExactly(7, 4, 5, 6);
     assertThat(v.lots().getFirst().set()).isEqualTo("A");
+    assertThat(v.lots().stream().map(UpcomingLotDto::reopened)).containsExactly(true, false, false, false);
     assertThat(v.lastSet()).isTrue();
   }
 

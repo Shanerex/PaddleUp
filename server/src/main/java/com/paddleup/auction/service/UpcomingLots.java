@@ -37,7 +37,7 @@ final class UpcomingLots {
     int lead = leadingReopened(s, queue);
     List<UpcomingLotDto> out = new ArrayList<>();
     for (int no : queue.subList(0, lead)) {
-      out.add(row(s.lots().get(no - 1)));
+      out.add(row(s.lots().get(no - 1), true));
     }
     // The current and next sets come from the rest of the queue, never from a re-opened lot.
     List<Integer> rest = queue.subList(lead, queue.size());
@@ -57,14 +57,14 @@ final class UpcomingLots {
           break;
         }
       }
-      out.add(row(lot));
+      out.add(row(lot, false));
     }
     return new View(List.copyOf(out), !cut);
   }
 
-  private static UpcomingLotDto row(Lot lot) {
+  private static UpcomingLotDto row(Lot lot, boolean reopened) {
     return new UpcomingLotDto(
-        lot.no(), lot.role(), lot.name(), lot.tags(), lot.set(), lot.basePrice());
+        lot.no(), lot.role(), lot.name(), lot.tags(), lot.set(), lot.basePrice(), reopened);
   }
 
   /**
