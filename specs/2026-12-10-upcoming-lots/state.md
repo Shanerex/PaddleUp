@@ -27,3 +27,4 @@ next: rx:dev builds T-1..T-5 from quick.md
 - 2026-12-10 plan: g2 approved by Shanerex; phase build
 - 2026-12-10 build: T-1 done (UpcomingLots builder + UpcomingLotDto, 11 unit tests green)
 - 2026-12-10 build: T-2 done (AuctionStateDto upcoming + upcomingLastSet via AuctionViews; clients refetch state on every non-bid event so no extra broadcast; AuctionUpcomingIT + restart test green)
+- 2026-12-10 build: T-3 done (AdvisorBoundaryTest scans advisor sources for upcoming/AuctionStateDto; check-agnostic ok)
