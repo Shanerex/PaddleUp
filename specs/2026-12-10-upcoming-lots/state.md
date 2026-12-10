@@ -6,7 +6,7 @@ g1: none
 g2: approved:Shanerex:2026-12-10
 g3: none
 bump: none
-next: rx:dev builds T-1..T-5 from quick.md
+next: build done; rx verify (qa, security, /code-review) then close
 ---
 # State: 2026-12-10-upcoming-lots
 
@@ -29,3 +29,4 @@ next: rx:dev builds T-1..T-5 from quick.md
 - 2026-12-10 build: T-2 done (AuctionStateDto upcoming + upcomingLastSet via AuctionViews; clients refetch state on every non-bid event so no extra broadcast; AuctionUpcomingIT + restart test green)
 - 2026-12-10 build: T-3 done (AdvisorBoundaryTest scans advisor sources for upcoming/AuctionStateDto; check-agnostic ok)
 - 2026-12-10 build: T-4 done (generated.ts regenerated; Up next chip + read-only sheet per 3aj/3ak; unit + AuctionView tests green, 893 web tests)
+- 2026-12-10 build: T-5 done (web/e2e/upcoming.spec.ts green on alt ports; pairs in web/test-results/upcoming/pair-{390,1440}-{mid-set,last-set}.png beside 3aj/3ak)
