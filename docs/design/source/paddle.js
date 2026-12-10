@@ -111,8 +111,24 @@
   ];
   // A manager's open slots: squad maximum minus players held. Picks are capped by it, not by a fixed number.
   const OPEN_SLOTS = 3;
+  // Upcoming lots (2026-12-10 upcoming-lots): every manager sees the rest of the current set and the whole next set, in play order.
+  // The Team Table advisor never sees this list (FR-123); it is a manager view only.
+  const UPCOMING = [
+    { n: 43, name: 'Callum Hayes', role: 'BOWL', tags: 'Overseas · Capped', base: 150, set: 'Set 3 · Fast bowlers' },
+    { n: 44, name: 'Pranav Menon', role: 'BOWL', tags: 'Capped', base: 100, set: 'Set 3 · Fast bowlers' },
+    { n: 45, name: 'Joel Mbeki', role: 'BOWL', tags: 'Overseas', base: 75, set: 'Set 3 · Fast bowlers' },
+    { n: 46, name: 'Ravi Teja Nair', role: 'WK', tags: 'Capped', base: 150, set: 'Set 4 · Wicketkeepers' },
+    { n: 47, name: 'Owen Parry', role: 'WK', tags: 'Overseas', base: 100, set: 'Set 4 · Wicketkeepers' },
+    { n: 48, name: 'Siddharth Kale', role: 'WK', tags: 'Capped', base: 100, set: 'Set 4 · Wicketkeepers' },
+    { n: 49, name: 'Ishan Bhatt', role: 'WK', tags: 'Uncapped', base: 30, set: 'Set 4 · Wicketkeepers' }
+  ];
+  // The last set of the main round: only the rest of the current set is left.
+  const UPCOMING_LAST = [
+    { n: 118, name: 'Tariq Baig', role: 'BAT', tags: 'Capped', base: 50, set: 'Set 9 · Uncapped' },
+    { n: 119, name: 'Nikhil Sharma', role: 'BOWL', tags: 'Uncapped', base: 30, set: 'Set 9 · Uncapped' }
+  ];
   // Scenes where the viewer is the Commissioner (with a franchise): the Controls chip shows and pause/adjourn notices get actions.
-  const COMMISH = ['controls', 'pausedCommish', 'skip', 'reopen', 'adjourn', 'adjournedCommish', 'controlRefused', 'accelCommish', 'mainDoneCommish'];
+  const COMMISH = ['timer', 'controls', 'pausedCommish', 'skip', 'reopen', 'adjourn', 'adjournedCommish', 'controlRefused', 'accelCommish', 'mainDoneCommish'];
   const VERDICT_BG = { ok: 'var(--ok)', warn: 'var(--warn)', bad: 'var(--bad)' };
   const VERDICT_INK = { ok: '#fff', warn: 'oklch(0.25 0.05 70)', bad: '#fff' };
 
@@ -192,6 +208,11 @@
     }
     if (scene === 'live') { s.endsAt = now() + 22000; s.nextRivalAt = now() + 1200; }
     // auction-controls P-1 (added 2026-11-17, approved). Commissioner scenes open their sheet from the screen.
+    // Lot timer (2026-12-10 bid-timer): one value for the opening clock and the reset after each bid, 5–30s, default 10s.
+    if (scene === 'timer') { placeBid('CC', 760); placeBid('SS', 780); s.frozenLeft = 12000; }
+    if (scene === 'timerChanged') { s.lotIdx = 2; s.lotN = 43; s.lotSecs = 20; s.frozenLeft = 20000; toast('admin', 'Lot timer is now 20s', 'The Commissioner changed it from 15s, starting with this lot. Every lot opens with 20s and each bid resets the clock to 20s.', true); }
+    if (scene === 'upcoming') { placeBid('CC', 760); s.frozenLeft = 13000; }
+    if (scene === 'upcomingLast') { s.lotN = 117; s.frozenLeft = 13000; s.lastSet = true; }
     if (scene === 'controls' || scene === 'reopen' || scene === 'adjourn') { placeBid('CC', 760); placeBid('SS', 780); s.frozenLeft = 12000; }
     if (scene === 'pausedCommish') { placeBid('CC', 760); placeBid('SS', 780); s.phase = 'paused'; s.frozenLeft = 9000; }
     if (scene === 'skip') { s.frozenLeft = 24000; }
@@ -294,6 +315,7 @@
       const paused = s.phase === 'paused'; const lastN = s.lotN - 1; const lastTo = team('CC');
       const ctlRaw = [
         { key: 'pause', icon: paused ? 'play_arrow' : 'pause', label: paused ? 'Resume' : 'Pause', sub: paused ? 'The timer restarts where it froze.' : 'Freezes the timer for everyone.', on: s.phase === 'open' || paused },
+        { key: 'timer', icon: 'timer', label: 'Lot timer', sub: '15s now. A change starts with the next lot.', on: s.phase === 'open' || paused },
         { key: 'skip', icon: 'skip_next', label: 'Skip lot', sub: s.bid == null ? 'No bids yet. The player goes to the unsold pool.' : 'This lot has bids, and bids stand. Let it close.', on: s.bid == null && s.phase === 'open' },
         { key: 'reopen', icon: 'undo', label: 'Re-open Lot ' + lastN, sub: `Sold to ${lastTo.name} · ${fmt(875)}. Needs a reason.`, on: true },
         { key: 'adjourn', icon: 'bedtime', label: 'Adjourn', sub: 'Stops after this lot. You pick when it resumes.', on: s.phase === 'open' || paused },
@@ -306,6 +328,12 @@
         return { i, name: p.name, role: p.role, roleBg: `var(--role${ROLE_SLOT[p.role]}-bg)`, roleInk: `var(--role${ROLE_SLOT[p.role]}-ink)`, tags: p.tags, base: fmt(p.base), on,
           check: on ? 'check' : '', boxBg: on ? 'var(--team)' : 'transparent', boxBorder: on ? 'var(--team)' : 'var(--line)', rowBg: on ? 'var(--team-tint)' : 'transparent',
           picks: p.picks === 1 ? '1 pick' : p.picks + ' picks', picksInk: p.picks ? 'var(--ink)' : 'var(--ink-3)', cur: s.picksSent ? 'default' : 'pointer' }; });
+      const upRaw = s.lastSet ? UPCOMING_LAST : UPCOMING; const curSet = s.lastSet ? 'Set 9 · Uncapped' : l.set;
+      const upRow = (p) => ({ n: p.n, name: p.name, role: p.role, roleBg: `var(--role${ROLE_SLOT[p.role]}-bg)`, roleInk: `var(--role${ROLE_SLOT[p.role]}-ink)`, tags: p.tags, base: fmt(p.base) });
+      const upGroups = [{ title: curSet, note: 'Rest of this set', rows: upRaw.filter((p) => p.set === curSet).map(upRow) }];
+      const nextRows = upRaw.filter((p) => p.set !== curSet);
+      if (nextRows.length) upGroups.push({ title: nextRows[0].set, note: 'Next set', rows: nextRows.map(upRow) });
+      const upcoming = { groups: upGroups, count: upRaw.length, lastSet: !!s.lastSet };
       const doneIds = ['CC', 'BB', 'SS', 'KK', 'GG'];
       const nom = { picked: s.picks.length, max: OPEN_SLOTS, list: nomList, pool: UNSOLD.length + 15,
         done: (doneIds.length + (s.picksSent ? 1 : 0)) + '/' + teams.length, waiting: teams.length - doneIds.length - (s.picksSent ? 1 : 0), sent: s.picksSent, canSend: !s.picksSent && s.picks.length > 0,
@@ -315,14 +343,15 @@
         lot: { n: s.lotN, name: l.name, country: l.country, style: l.style, role: l.role, roleBg: `var(--role${ROLE_SLOT[l.role]}-bg)`, roleInk: `var(--role${ROLE_SLOT[l.role]}-ink)`, tags: l.tags.map((x) => ({ t: x })).concat(s.accel ? [{ t: 'Picked by ' + s.accel.picks }] : []), base: fmt(l.base), last: l.last ? l.last + ' pts' : 'New', matches: l.m || '–', hasStats: !!l.stats, noStats: !l.stats, statsTitle: l.stats ? l.stats.fmt + ' career' : '', statsMatches: l.stats ? l.stats.m + ' matches' : '', statGroups: l.stats ? [((label, o) => o ? { label, cells: Object.keys(o).map((k) => ({ k, v: o[k] })) } : null)('BATTING', l.stats.bat), ((label, o) => o ? { label, cells: Object.keys(o).map((k) => ({ k, v: o[k] })) } : null)('BOWLING', l.stats.bowl)].filter(Boolean) : [], set: s.accel ? 'ACCELERATED ROUND' : l.set.toUpperCase(), setRaw: s.accel ? 'Accelerated round' : l.set },
         accelSub: s.accel ? `Accelerated round · ${s.accel.n} of ${s.accel.of}` : '', isAccel: !!s.accel,
         isCommish: s.commish, isPausedCommish: paused && s.commish, isPausedMgr: paused && !s.commish, isAdjournedCommish: s.phase === 'adjourned' && s.commish,
-        isNominate: s.phase === 'nominate', isNominateCommish: s.phase === 'nominate' && s.commish, isMainDone: s.phase === 'mainDone', isMainDoneCommish: s.phase === 'mainDone' && s.commish, isMainDoneMgr: s.phase === 'mainDone' && !s.commish, main: { sold: 11, unsold: UNSOLD.length + 15, franchises: teams.length }, controls, lastLot, nom,
+        isNominate: s.phase === 'nominate', isNominateCommish: s.phase === 'nominate' && s.commish, isMainDone: s.phase === 'mainDone', isMainDoneCommish: s.phase === 'mainDone' && s.commish, isMainDoneMgr: s.phase === 'mainDone' && !s.commish, main: { sold: 11, unsold: UNSOLD.length + 15, franchises: teams.length }, controls, lastLot, nom, upcoming,
+        timerSet: { now: '15s', next: '20s', from: s.lotN + 1 },
         hasBid: s.bid != null, bid: s.bid != null ? fmt(s.bid) : fmt(l.base), bidLabel: s.bid != null ? 'CURRENT BID' : 'OPENS AT',
         leaderName: leaderT ? (leaderT.me ? 'You' : leaderT.name) : 'No bids yet', leaderId: leaderT ? leaderT.id : '', leaderBg: leaderT ? `oklch(0.56 0.15 ${leaderT.hue})` : 'var(--surface-2)', leaderIsMe: s.leader === 'MR',
         next: fmt(nxt), incr: '+' + (s.bid == null ? 'base' : fmt(inc(s.bid))),
         time: '0:' + String(secs).padStart(2, '0'), timePct: Math.max(0, Math.min(100, (left / total) * 100)).toFixed(1) + '%', urgent,
         timerColor: urgent ? 'var(--bad)' : blocked ? 'var(--ink-3)' : 'var(--ink)', barColor: urgent ? 'var(--bad)' : 'var(--team)', barTrack: urgent ? 'var(--bad-tint)' : 'var(--team-tint-2)',
         ring: `conic-gradient(${urgent ? 'var(--bad)' : blocked ? 'var(--ink-3)' : 'var(--team)'} ${Math.max(0, Math.min(100, (left / total) * 100)).toFixed(1)}%, ${urgent ? 'var(--bad-tint)' : 'var(--team-tint-2)'} 0)`,
-        timerNote: blocked ? (s.phase === 'closed' ? 'ENDED' : s.phase === 'paused' ? 'PAUSED' : s.phase === 'rtm' ? 'RTM HOLD' : 'WAITING') : urgent ? 'GOING…' : s.bid == null ? 'opening clock' : 'resets to 15s',
+        timerNote: blocked ? (s.phase === 'closed' ? 'ENDED' : s.phase === 'paused' ? 'PAUSED' : s.phase === 'rtm' ? 'RTM HOLD' : 'WAITING') : urgent ? 'GOING…' : s.bid == null ? 'opening clock' : 'resets to ' + (s.lotSecs || 15) + 's',
         isOpen: s.phase === 'open', isSold: s.phase === 'sold', isUnsold: s.phase === 'unsold', isResolved: resolved, isPaused: s.phase === 'paused', isRtm: s.phase === 'rtm', isAdjourned: s.phase === 'adjourned', isClosed: s.phase === 'closed' && !s.noAuction, isNoAuction: !!s.noAuction, isOffline: !s.connected, showLot: s.phase !== 'adjourned' && s.phase !== 'closed' && s.phase !== 'nominate' && s.phase !== 'mainDone',
         isObserver: s.observer, hasFranchise: !s.observer, showPurse: !s.observer && s.phase !== 'closed', showDock: s.phase !== 'closed' && s.phase !== 'nominate' && s.phase !== 'mainDone', showChips: s.phase !== 'closed', pillLabel: s.phase === 'closed' ? (s.noAuction ? 'AUCTION NEXT' : 'ENDED') : 'LIVE', pillDot: s.phase === 'closed' ? 'none' : 'block',
         soldTo: leaderT ? (leaderT.me ? 'You' : leaderT.name) : '', soldBg: leaderT ? `oklch(0.56 0.15 ${leaderT.hue})` : '', soldId: leaderT ? leaderT.id : '',
