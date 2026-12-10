@@ -157,13 +157,15 @@ class UpcomingLotsTest {
     var lots = new ArrayList<Lot>();
     String[] sets = {"A", "A", "B", "B", "C", "C"};
     for (int i = 0; i < sets.length; i++) {
-      lots.add(new Lot(i + 1, UUID.randomUUID(), "P" + (i + 1), "x", "r", List.of(), sets[i], i, 10));
+      lots.add(
+          new Lot(i + 1, UUID.randomUUID(), "P" + (i + 1), "x", "r", List.of(), sets[i], i, 10));
     }
     return lots;
   }
 
   private static Lot again(Lot of, int no) {
-    return new Lot(no, of.playerId(), of.name(), "x", of.role(), List.of(), of.set(), of.position(), 10);
+    return new Lot(
+        no, of.playerId(), of.name(), "x", of.role(), List.of(), of.set(), of.position(), 10);
   }
 
   @Test
@@ -175,7 +177,8 @@ class UpcomingLotsTest {
 
     assertThat(nos(v)).containsExactly(7, 4, 5, 6);
     assertThat(v.lots().getFirst().set()).isEqualTo("A");
-    assertThat(v.lots().stream().map(UpcomingLotDto::reopened)).containsExactly(true, false, false, false);
+    assertThat(v.lots().stream().map(UpcomingLotDto::reopened))
+        .containsExactly(true, false, false, false);
     assertThat(v.lastSet()).isTrue();
   }
 

@@ -116,6 +116,8 @@ class AuctionUpcomingIT extends AbstractAuctionIT {
     assertThat(nos(s)).containsExactly(7, 3, 4);
     assertThat(s.get("upcoming").get(0).get("name").asText()).isEqualTo("Player 1");
     assertThat(s.get("upcoming").get(0).get("basePrice").asLong()).isEqualTo(20);
+    assertThat(s.get("upcoming").get(0).get("reopened").asBoolean()).isTrue();
+    assertThat(s.get("upcoming").get(1).get("reopened").asBoolean()).isFalse();
   }
 
   @Test

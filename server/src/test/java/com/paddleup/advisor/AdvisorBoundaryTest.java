@@ -21,8 +21,8 @@ import org.junit.jupiter.api.Test;
  * advisor never does. A class dependency check over the compiled classes: nothing in {@code
  * com.paddleup.advisor} may depend on the auction state dto (which carries the list, the next lot
  * and the unsold pool), on the upcoming row dto, or call {@code AuctionService#state}. The rule is
- * proven on fixture classes in {@code com.paddleup.boundaryfixture}, because the advisor module
- * has no classes yet.
+ * proven on fixture classes in {@code com.paddleup.boundaryfixture}, because the advisor module has
+ * no classes yet.
  */
 class AdvisorBoundaryTest {
 
@@ -41,8 +41,7 @@ class AdvisorBoundaryTest {
   private static final ArchCondition<com.tngtech.archunit.core.domain.JavaClass> CALLS_STATE =
       new ArchCondition<>("call AuctionService#state") {
         @Override
-        public void check(
-            com.tngtech.archunit.core.domain.JavaClass item, ConditionEvents events) {
+        public void check(com.tngtech.archunit.core.domain.JavaClass item, ConditionEvents events) {
           for (JavaMethodCall call : item.getMethodCallsFromSelf()) {
             if (call.getTargetOwner().isEquivalentTo(AuctionService.class)
                 && call.getName().equals("state")) {
