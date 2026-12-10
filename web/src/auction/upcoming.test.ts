@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AuctionState } from "../api/client";
-import { upcomingGroups, upcomingShown, upcomingTitle } from "./upcoming";
+import { upcomingGroups, upcomingInLastSet, upcomingShown, upcomingTitle } from "./upcoming";
 
 type Row = AuctionState["upcoming"][number];
 const row = (no: number, set: string, over: Partial<Row> = {}): Row => ({ no, role: "gk", name: `Fake ${no}`, tags: [], set, basePrice: 100, reopened: false, ...over });
@@ -110,5 +110,22 @@ describe("upcomingGroups", () => {
 
   it("is empty when the server sent nothing", () => {
     expect(upcomingGroups(state())).toEqual([]);
+  });
+});
+
+describe("upcomingInLastSet", () => {
+  it("is false mid-way through the second-to-last set, even when the server says nothing was cut off", () => {
+    const s = state({ lot: lot("Set B", 4), upcoming: [row(5, "Set B"), row(6, "Set C")], upcomingLastSet: true });
+    expect(upcomingInLastSet(s, upcomingGroups(s))).toBe(false);
+  });
+  it("is true in the last set and in the gap just before it", () => {
+    const inLast = state({ lot: lot("Set C", 6), upcoming: [row(7, "Set C")], upcomingLastSet: true });
+    expect(upcomingInLastSet(inLast, upcomingGroups(inLast))).toBe(true);
+    const gap = state({ lot: lot("Set B", 5), upcoming: [row(6, "Set C")], upcomingLastSet: true });
+    expect(upcomingInLastSet(gap, upcomingGroups(gap))).toBe(true);
+  });
+  it("is false when the server cut the list", () => {
+    const s = state({ upcoming: [row(43, "Set 3")], upcomingLastSet: false });
+    expect(upcomingInLastSet(s, upcomingGroups(s))).toBe(false);
   });
 });

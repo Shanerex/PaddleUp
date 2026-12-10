@@ -1,7 +1,7 @@
 "use client";
 
 import type { AuctionState, RoomConfig } from "../../../../api/client";
-import { upcomingGroups, upcomingTitle } from "../../../../auction/upcoming";
+import { upcomingGroups, upcomingInLastSet, upcomingTitle } from "../../../../auction/upcoming";
 import { formatMoney } from "../../../../rooms/money";
 import { roleLabel, roleSlot, tagLabel, type PackLabels } from "../../../../rooms/pool";
 import { Icon } from "../../../../ui/Icon";
@@ -26,10 +26,11 @@ export function UpcomingChip({ onClick }: { onClick: () => void }) {
  */
 export function UpcomingSheet({ state, labels, config, onClose }: { state: AuctionState; labels: PackLabels; config: RoomConfig; onClose: () => void }) {
   const title = upcomingTitle(state.upcoming.length);
+  const groups = upcomingGroups(state);
   return (
     <Sheet label={title} title={title} onClose={onClose}>
       <div className={s.body} data-testid="upcoming-sheet">
-        {upcomingGroups(state).map((g, i) => (
+        {groups.map((g, i) => (
           <div key={`${i}:${g.rows[0].no}`} className={s.group} data-testid="upcoming-group">
             <div className={s.groupHead}>
               <span className={s.groupTitle}>{g.title}</span>
@@ -60,7 +61,7 @@ export function UpcomingSheet({ state, labels, config, onClose }: { state: Aucti
             })}
           </div>
         ))}
-        {state.upcomingLastSet && (
+        {upcomingInLastSet(state, groups) && (
           <div className={s.last} data-testid="upcoming-last-note">
             <Icon name="info" size={20} className={s.lastIcon} />
             <span>This is the last set of the main round. Anyone left unsold can come back in the accelerated round.</span>

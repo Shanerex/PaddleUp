@@ -137,7 +137,7 @@ test.describe("Up next", () => {
     // The last set: the Commissioner skips on until the server says no set follows.
     let s = await auctionState(fx);
     // (in the last set itself, not in the gap before it: no listed lot is from another set)
-    for (let i = 0; i < 60 && !(s.upcomingLastSet && s.lot && s.upcoming.every((r) => r.set === s.lot?.set)); i++) {
+    for (let i = 0; i < 60 && !(s.upcomingLastSet && s.lot && s.upcoming.every((r: { set: string }) => r.set === s.lot?.set)); i++) {
       await skipToNextLot(fx);
       s = await auctionState(fx);
     }

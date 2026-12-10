@@ -41,3 +41,15 @@ export function upcomingGroups(state: AuctionState): UpcomingGroup[] {
   }
   return groups;
 }
+
+/**
+ * The last-set note shows only when the set the sheet is about is the last one. The server's
+ * upcomingLastSet means nothing was cut off, which is also true mid-way through the second-to-last
+ * set (rest of this set plus the final set as "Next set"); there the current set is not the last.
+ */
+export function upcomingInLastSet(state: AuctionState, groups: UpcomingGroup[]): boolean {
+  if (!state.upcomingLastSet) return false;
+  const rest = groups.some((g) => g.note === "Rest of this set");
+  const next = groups.some((g) => g.note === "Next set");
+  return !(rest && next);
+}
