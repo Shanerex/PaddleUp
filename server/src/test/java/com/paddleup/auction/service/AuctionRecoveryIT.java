@@ -157,6 +157,31 @@ class AuctionRecoveryIT extends AbstractAuctionIT {
     }
   }
 
+  /** upcoming-lots AC-2: the list is rebuilt from the log, a skip and a re-open included. */
+  @Test
+  void aRestartRebuildsTheSameUpcomingListAfterASkipAndAReopen() {
+    Room room = room(2, 6);
+    goLive(room);
+    bid(room, room.manager(0), 1, 20);
+    advance(10);
+    tick();
+    advance(5);
+    tick();
+    assertThat(outcome(control(room, "reopen", "lot", 1, "reason", "Wrong player")))
+        .isEqualTo("accepted");
+    assertThat(outcome(control(room, "skip", "lot", 2))).isEqualTo("accepted");
+    JsonNode before = state(room, room.commissioner());
+    assertThat(before.get("upcoming")).isNotEmpty();
+    assertThat(before.get("upcoming").get(0).get("no").asInt()).isEqualTo(7);
+
+    try (Server restarted = new Server(clock.instant())) {
+      JsonNode after = restarted.state(room, room.commissioner());
+
+      assertThat(after.get("upcoming")).isEqualTo(before.get("upcoming"));
+      assertThat(after.get("upcomingLastSet")).isEqualTo(before.get("upcomingLastSet"));
+    }
+  }
+
   @Test
   void aRejectedIntentKeepsItsFirstAnswerAcrossARestartEvenWhenItWouldNowBeAccepted() {
     Room room = room(2, 6);

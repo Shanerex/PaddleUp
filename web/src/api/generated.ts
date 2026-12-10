@@ -1227,6 +1227,8 @@ export interface components {
             retention?: components["schemas"]["RetentionDto"];
             rtm?: components["schemas"]["RtmDto"];
             cards?: components["schemas"]["CardsDto"][];
+            upcoming: components["schemas"]["UpcomingLotDto"][];
+            upcomingLastSet: boolean;
         };
         BidLockDto: {
             reason: string;
@@ -1377,6 +1379,17 @@ export interface components {
             from?: number;
             /** Format: int64 */
             step?: number;
+        };
+        UpcomingLotDto: {
+            /** Format: int32 */
+            no: number;
+            role: string;
+            name: string;
+            tags: string[];
+            set: string;
+            /** Format: int64 */
+            basePrice: number;
+            reopened: boolean;
         };
         RetentionRequest: {
             /** Format: uuid */

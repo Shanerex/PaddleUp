@@ -81,6 +81,7 @@ final class AuctionViews {
                             .toList()))
             .toList();
     AccelSlot slot = s.lot() == null ? null : s.accel().get(s.lot().no());
+    UpcomingLots.View upcoming = UpcomingLots.of(s);
     return new AuctionStateDto(
         s.phase().value(),
         s.startsAt(),
@@ -132,7 +133,9 @@ final class AuctionViews {
         RetentionViews.mode(s),
         RetentionViews.retention(s, viewerFranchise, commissioner),
         RetentionViews.rtm(s),
-        RetentionViews.cards(s));
+        RetentionViews.cards(s),
+        upcoming.lots(),
+        upcoming.lastSet());
   }
 
   /** Players kept before the auction: their lots are numbered after the ones that are played. */

@@ -84,7 +84,7 @@ test.describe("auction panels", () => {
     // AC-1: the chip row, and AC-4: the Your needs card, with nothing bid yet.
     await expect(me.getByTestId("rivals-chip")).toBeVisible({ timeout: 10000 });
     const chips = await me.getByRole("button").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")).filter((id) => id?.endsWith("-chip")));
-    expect(chips).toEqual(["rivals-chip", "feed-chip", "squad-chip"]);
+    expect(chips).toEqual(["rivals-chip", "feed-chip", "upcoming-chip", "squad-chip"]);
     await expect(me.getByTestId("need-gk")).toContainText("0/1");
     await expect(me.getByTestId("need-def")).toContainText("0/2");
     await expect(me.getByTestId("needs-squad")).toContainText("0 / 3");
@@ -164,7 +164,7 @@ test.describe("auction panels", () => {
     await boss.goto(`/rooms/${fx.roomId}/auction`);
     await expect(boss.getByTestId("controls-chip")).toBeVisible({ timeout: 10000 });
     const chips = await boss.getByRole("button").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")).filter((id) => id?.endsWith("-chip")));
-    expect(chips).toEqual(["controls-chip", "rivals-chip", "feed-chip"]);
+    expect(chips).toEqual(["controls-chip", "rivals-chip", "feed-chip", "upcoming-chip"]);
     await expect(feedRows(boss)).toHaveCount(1, { timeout: 10000 });
     await expect(boss.getByTestId("needs-card")).toHaveCount(0);
     await shoot(boss, "commissioner-screen");

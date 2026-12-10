@@ -8,6 +8,7 @@ import { formatLotTime, pageClock } from "../../../../auction/clock";
 import { controlRefusal, reopenedNotice, rtmRefusal, skippedNotice, type Notice } from "../../../../auction/copy";
 import { feedView, type FeedParty } from "../../../../auction/feed";
 import { needsView, rivalsView, type Party } from "../../../../auction/rivals";
+import { upcomingShown } from "../../../../auction/upcoming";
 import { useBid } from "../../../../auction/useBid";
 import { useFeed } from "../../../../auction/useFeed";
 import { usePool } from "../../../../auction/usePool";
@@ -28,6 +29,7 @@ import { BidDock } from "./bid-dock";
 import { Controls } from "./controls";
 import { Lobby } from "./lobby";
 import { SquadChip, SquadSheet } from "./my-squad";
+import { UpcomingChip, UpcomingSheet } from "./upcoming";
 import { EndedSummary } from "./summary";
 import { FeedCard, FeedChip, FeedSheet, NeedsCard, RivalsChip, RivalsSheet } from "./panels";
 import { LotCard, type LotResult } from "./lot-card";
@@ -267,7 +269,7 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
   // The Commissioner sets or moves the start. The sheet only asks; what shows is the server's reply.
   const [sheet, setSheet] = useState<"new" | "move" | "retime" | null>(null);
   const [squadOpen, setSquadOpen] = useState(false);
-  const [panel, setPanel] = useState<"rivals" | "feed" | null>(null);
+  const [panel, setPanel] = useState<"rivals" | "feed" | "upcoming" | null>(null);
   const commish = room.myRole === "commissioner";
 
   // Commissioner intents that need no form: each only asks, and the server's answer or a refusal shows.
@@ -477,6 +479,7 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
     <>
       <RivalsChip onClick={() => setPanel("rivals")} />
       <FeedChip onClick={() => setPanel("feed")} />
+      {upcomingShown(state) ? <UpcomingChip onClick={() => setPanel("upcoming")} /> : null}
       {me ? <SquadChip onClick={() => setSquadOpen(true)} /> : null}
     </>
   );
@@ -660,6 +663,7 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
       )}
       {panel === "rivals" && <RivalsSheet rows={rivals} failed={poolFailed} onRetry={retryPool} config={room.config} onClose={() => setPanel(null)} />}
       {panel === "feed" && <FeedSheet lot={lot?.no ?? null} view={bids} onClose={() => setPanel(null)} />}
+      {panel === "upcoming" && upcomingShown(state) && <UpcomingSheet state={state} labels={room.packLabels} config={room.config} onClose={() => setPanel(null)} />}
       {squadOpen && me && (
         <SquadSheet
           pool={pool}

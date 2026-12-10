@@ -34,6 +34,12 @@ import java.util.UUID;
  * <p>{@code retentionMode} is {@code fresh} or {@code continue}; {@code retention} is the window
  * (absent for a Fresh schedule), {@code rtm} the right-to-match offer on the open lot (absent when
  * there is none) and {@code cards} each franchise's right-to-match cards (empty without retention).
+ *
+ * <p>{@code upcoming} is the play queue in order, cut after the last lot of the set that follows
+ * the current one (a re-opened lot first); {@code upcomingLastSet} says no set follows. Both are
+ * the same for every member and empty/false in the accelerated round and outside a live main round.
+ * Built by the server from its queue on every read; a client refetches the state after each lot
+ * event, so it never derives the list. The advisor never reads either (FR-123).
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record AuctionStateDto(
@@ -76,4 +82,6 @@ public record AuctionStateDto(
     String retentionMode,
     RetentionDto retention,
     RtmDto rtm,
-    List<CardsDto> cards) {}
+    List<CardsDto> cards,
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<UpcomingLotDto> upcoming,
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean upcomingLastSet) {}
