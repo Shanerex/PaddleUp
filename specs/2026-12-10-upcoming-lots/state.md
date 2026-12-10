@@ -1,0 +1,25 @@
+---
+feature: 2026-12-10-upcoming-lots
+phase: requirements
+status: draft
+g1: none
+g2: none
+g3: none
+bump: none
+next: when the design branch is merged, in the quick worktree: git switch -c feature/2026-12-10-upcoming-lots main, write quick.md, set phase plan / awaiting-human, then /rx:next
+---
+# State: 2026-12-10-upcoming-lots
+
+## Log
+<!-- Append one line per event: YYYY-MM-DD phase: what happened. -->
+- 2026-12-10 intake: feature created by the owner as a P0 addition before deployment; quick lane (a read-only view, nothing with a lifetime); build order in docs/roadmap.md "P0 additions"
+- 2026-12-10 intake: scope: FR-41 amended (managers see what is coming up); module: auction (view), web
+- 2026-12-10 intake: depends on: 2026-11-02-09-auction-controls (merged)
+- 2026-12-10 intake: why: knowing who is still to come in this set and the next is the main input to "go for this lot or wait".
+- 2026-12-10 intake: who: every room member on the auction screen, Commissioner observer included.
+- 2026-12-10 intake: rule: an "Up next" chip opens a read-only sheet: the rest of the current set, then the whole next set, in play order, each lot with lot number, role, name, tags and base price (pack labels and currency only). In the last set there is no next group and a note says so. A re-opened lot comes back next, ahead of the list. Main round only; in the accelerated round the chip is hidden (not mocked).
+- 2026-12-10 intake: server builds the list from the live queue (server is the authority); it is part of the auction state a client reads on connect and after each lot change, not a separate client computation.
+- 2026-12-10 intake: boundary: FR-123 is unchanged. The advisor still never sees upcoming lots, the remaining pool or set order; this list must never reach an advisor prompt. Decision record at close: managers may see set order, the advisor may not.
+- 2026-12-10 intake: design refs: Auction A chip row (Up next) and scenes upcoming (Explorations 3aj) and upcomingLast (3ak). Approved by the owner 2026-12-10 on the design branch design/2026-12-10-timer-upcoming-lots.
+- 2026-12-10 intake: parallel with 2026-12-10-bid-timer (main checkout): both touch AuctionStateDto, AuctionViews, generated.ts and the auction chip row; whichever merges second rebases and regenerates web/src/api/generated.ts.
+- 2026-12-10 intake: done-when: the sheet lists the right lots for mid-set, last-set and after a skip or re-open, matches 3aj/3ak at 390 and 1440, survives a new tab, and no advisor code path reads it.

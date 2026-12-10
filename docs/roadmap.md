@@ -86,6 +86,20 @@ regenerate `web/src/api/generated.ts`.
 | 15 | pwa-offline | FR-111 | web | 07, 14 | quick |
 | 16 | agnostic-acceptance | NFR-12 (P0 exit) | tests | 09, 10, 14 | quick |
 
+### P0 additions (2026-12-10, before deployment)
+
+Found by the owner while testing P0. Both ship before the deployment spec (2026-12-09-deploy-railway-vercel),
+built side by side: the full spec in the main checkout, the quick one in the quick worktree. Their screens
+were drawn and approved together on `design/2026-12-10-timer-upcoming-lots`, which merges first.
+
+| Id | Feature | PRD scope | Server module | Depends on | Lane | Checkout |
+|---|---|---|---|---|---|---|
+| 2026-12-10-bid-timer | One lot timer (5-30s, default 10s) for the opening clock and each bid reset; Commissioner sets it in Room settings and from Controls during the auction, effective next lot | FR-43 | rooms, auction | 09, 17 | full | main |
+| 2026-12-10-upcoming-lots | "Up next" sheet: rest of the current set and the whole next set, full cards, read-only; never reaches the advisor (FR-123) | FR-41 | auction | 09 | quick | quick worktree |
+
+Both touch `AuctionStateDto`, `AuctionViews`, `web/src/api/generated.ts` and the auction chip row. The one
+that merges second rebases on `main` and regenerates `generated.ts` before verify.
+
 ## P1: season-ready (AI in PRD order: Player Intel, Fit Engine, Report Card, lifelines)
 
 | # | Feature | PRD scope | Server module | Depends on | Lane |
