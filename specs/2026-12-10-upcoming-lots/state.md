@@ -1,12 +1,12 @@
 ---
 feature: 2026-12-10-upcoming-lots
-phase: build
+phase: verify
 status: draft
 g1: none
 g2: approved:Shanerex:2026-12-10
 g3: none
 bump: none
-next: build done; rx verify (qa, security, /code-review) then close
+next: rx:qa verify + /code-review on the branch
 ---
 # State: 2026-12-10-upcoming-lots
 
@@ -30,3 +30,7 @@ next: build done; rx verify (qa, security, /code-review) then close
 - 2026-12-10 build: T-3 done (AdvisorBoundaryTest scans advisor sources for upcoming/AuctionStateDto; check-agnostic ok)
 - 2026-12-10 build: T-4 done (generated.ts regenerated; Up next chip + read-only sheet per 3aj/3ak; unit + AuctionView tests green, 893 web tests)
 - 2026-12-10 build: T-5 done (web/e2e/upcoming.spec.ts green on alt ports; pairs in web/test-results/upcoming/pair-{390,1440}-{mid-set,last-set}.png beside 3aj/3ak)
+- 2026-12-10 build: T-1..T-5 done (4c550c2..d4e7f1f); phase verify
+- 2026-12-10 fix1: F-1/F-5 UpcomingLots takes leading re-opened lots off the queue head first, works out current and next sets from the rest, upcomingLastSet = nothing cut off; rows carry a new `reopened` flag (UpcomingLotDto, generated.ts, matches springdoc) so the sheet groups a re-opened lot under its own set noted "Re-opened, back next"
+- 2026-12-10 fix1: F-2 first non-re-opened row is the current set before lot 1 opens; F-3 group key is index + first lot no; F-4 AdvisorBoundaryTest is now an ArchUnit class-dependency rule (AuctionStateDto, UpcomingLotDto, AuctionService#state) proven on fixtures in com.paddleup.boundaryfixture (advisor module has no classes yet); F-6 e2e last-set check asserts upcomingLastSet and the note only
+- 2026-12-10 fix1: verified UpcomingLotsTest, AdvisorBoundaryTest, AuctionUpcomingIT, 897 vitest, check-agnostic, make lint, upcoming Playwright on alt ports (pairs refreshed)
