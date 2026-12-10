@@ -34,6 +34,8 @@ function state(over: Partial<AuctionState> = {}): AuctionState {
     waiting: [],
     resumeLobbySeconds: 120,
     lotsClosed: 0,
+    upcoming: [],
+    upcomingLastSet: false,
     nextBid: 20,
     deadline: "2030-03-01T10:00:23Z",
     ...over,
