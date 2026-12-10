@@ -20,12 +20,15 @@ export function upcomingTitle(count: number): string {
 /**
  * The server's list laid out as the mock groups it: re-opened lots first, each stretch of one set in a
  * group of its own set noted "Re-opened, back next", then the stretches of the rest. The stretch in the
- * current set (the open lot's, or before lot 1 opens the first non-re-opened row's) is "Rest of this
+ * current set (the open lot's, or the first non-re-opened row's before lot 1 opens and while a re-opened lot is open) is "Rest of this
  * set", any other is "Next set". The server decides what is in the list and in which order; this only
  * draws it.
  */
 export function upcomingGroups(state: AuctionState): UpcomingGroup[] {
-  const current = state.lot?.set ?? state.upcoming.find((r) => !r.reopened)?.set;
+  const first = state.upcoming.find((r) => !r.reopened);
+  // A re-opened lot is numbered above everything still queued (as the server decides it), so when the open
+  // or just-closed lot is one, the current set is the first queued one, as before lot 1 opens.
+  const current = state.lot && !(first && state.lot.no > first.no) ? state.lot.set : first?.set;
   const groups: UpcomingGroup[] = [];
   for (const row of state.upcoming) {
     const last = groups[groups.length - 1];

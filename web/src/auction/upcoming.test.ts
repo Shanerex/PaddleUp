@@ -4,7 +4,7 @@ import { upcomingGroups, upcomingShown, upcomingTitle } from "./upcoming";
 
 type Row = AuctionState["upcoming"][number];
 const row = (no: number, set: string, over: Partial<Row> = {}): Row => ({ no, role: "gk", name: `Fake ${no}`, tags: [], set, basePrice: 100, reopened: false, ...over });
-const lot = (set: string) => ({ no: 1, playerId: "p", name: "P", country: "C", role: "gk", tags: [], set, position: 0, basePrice: 1 });
+const lot = (set: string, no = 1) => ({ no, playerId: "p", name: "P", country: "C", role: "gk", tags: [], set, position: 0, basePrice: 1 });
 const state = (over: Partial<AuctionState> | { lot: null } = {}) => ({ phase: "live", round: "main", lot: lot("Set 3"), upcoming: [], upcomingLastSet: false, ...over }) as unknown as AuctionState;
 
 describe("upcomingShown", () => {
@@ -75,6 +75,29 @@ describe("upcomingGroups", () => {
   it("with only a re-opened lot to show, labels nothing as the next set", () => {
     const s = state({ lot: lot("Set 9"), upcoming: [row(120, "Set 2", { reopened: true })], upcomingLastSet: true });
     expect(upcomingGroups(s).map((g) => [g.title, g.note])).toEqual([["Set 2", "Re-opened, back next"]]);
+  });
+
+  it("with a re-opened lot open, the current set is the first queued set, not the open lot's", () => {
+    // Lot 7 re-opens set A; the run was in set B (4 left) with set C next.
+    const s = state({ lot: lot("Set A", 7), upcoming: [row(4, "Set B"), row(5, "Set C"), row(6, "Set C")], upcomingLastSet: true });
+    expect(upcomingGroups(s).map((g) => [g.title, g.note, g.rows.map((r) => r.no)])).toEqual([
+      ["Set B", "Rest of this set", [4]],
+      ["Set C", "Next set", [5, 6]],
+    ]);
+  });
+
+  it("with a re-opened lot open and only the last set queued, that set is the rest of this set", () => {
+    const s = state({ lot: lot("Set A", 7), upcoming: [row(5, "Set C"), row(6, "Set C")], upcomingLastSet: true });
+    expect(upcomingGroups(s).map((g) => [g.title, g.note])).toEqual([["Set C", "Rest of this set"]]);
+  });
+
+  it("in the gap after a re-opened lot closes, and with more re-opens queued, groups the same way", () => {
+    const s = state({ lot: lot("Set A", 7), upcoming: [row(8, "Set A", { reopened: true }), row(4, "Set B"), row(5, "Set C")], upcomingLastSet: true });
+    expect(upcomingGroups(s).map((g) => [g.title, g.note, g.rows.map((r) => r.no)])).toEqual([
+      ["Set A", "Re-opened, back next", [8]],
+      ["Set B", "Rest of this set", [4]],
+      ["Set C", "Next set", [5]],
+    ]);
   });
 
   it("before lot 1 opens, the first listed set is the current one and the set after it is the next", () => {

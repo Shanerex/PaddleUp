@@ -41,7 +41,10 @@ final class UpcomingLots {
     }
     // The current and next sets come from the rest of the queue, never from a re-opened lot.
     List<Integer> rest = queue.subList(lead, queue.size());
-    String current = s.lot() != null ? s.lot().set() : null;
+    // When the open (or just-closed) lot is itself a re-open, the current set is the one the
+    // auction was in before it opened: the first non-re-opened lot still queued, as before lot 1.
+    Lot open = s.lot();
+    String current = open != null && !reopened(s, open.no(), queue) ? open.set() : null;
     String next = null;
     boolean cut = false;
     for (int no : rest) {
@@ -81,8 +84,11 @@ final class UpcomingLots {
   }
 
   private static boolean reopened(AuctionState s, List<Integer> queue, int at) {
-    int no = queue.get(at);
-    for (int later : queue.subList(at + 1, queue.size())) {
+    return reopened(s, queue.get(at), queue.subList(at + 1, queue.size()));
+  }
+
+  private static boolean reopened(AuctionState s, int no, List<Integer> playsAfter) {
+    for (int later : playsAfter) {
       if (later < no) {
         return true;
       }

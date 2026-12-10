@@ -231,4 +231,64 @@ class UpcomingLotsTest {
     assertThat(nos(v)).containsExactly(2, 3, 4);
     assertThat(v.lastSet()).isFalse();
   }
+
+  @Test
+  void anOpenReopenedLotLeavesTheViewAsItWasJustBeforeItOpenedMinusThatLot() {
+    // Lot 3 (set B) played, lot 7 (a re-open of lot 1, set A) is now open, 4-6 still queued.
+    var lots = new ArrayList<>(sixLots());
+    lots.add(again(lots.get(0), 7));
+
+    var v = UpcomingLots.of(state(lots, 7, true, List.of(4, 5, 6)));
+
+    assertThat(nos(v)).containsExactly(4, 5, 6);
+    assertThat(v.lastSet()).isTrue();
+  }
+
+  @Test
+  void anOpenReopenedLotWithOnlyTheLastSetQueuedHasNoNextSet() {
+    var lots = new ArrayList<>(sixLots());
+    lots.add(again(lots.get(0), 7));
+
+    var v = UpcomingLots.of(state(lots, 7, true, List.of(5, 6)));
+
+    assertThat(nos(v)).containsExactly(5, 6);
+    assertThat(v.lastSet()).isTrue();
+  }
+
+  @Test
+  void anOpenReopenedLotBeforeASetBoundaryKeepsTheNextSetWhole() {
+    // Lot 2 (end of set A) played, lot 7 open: the view was the whole of B and C minus nothing.
+    var lots = new ArrayList<>(sixLots());
+    lots.add(again(lots.get(0), 7));
+
+    var v = UpcomingLots.of(state(lots, 7, true, List.of(3, 4, 5, 6)));
+
+    assertThat(nos(v)).containsExactly(3, 4, 5, 6);
+    assertThat(v.lastSet()).isTrue();
+  }
+
+  @Test
+  void theGapRightAfterAReopenedLotClosesIsTheSameView() {
+    var lots = new ArrayList<>(sixLots());
+    lots.add(again(lots.get(0), 7));
+
+    var v = UpcomingLots.of(state(lots, 7, false, List.of(4, 5, 6)));
+
+    assertThat(nos(v)).containsExactly(4, 5, 6);
+    assertThat(v.lastSet()).isTrue();
+  }
+
+  @Test
+  void severalReopensQueuedBehindAnOpenReopenedLotStillSitFirst() {
+    var lots = new ArrayList<>(sixLots());
+    lots.add(again(lots.get(0), 7));
+    lots.add(again(lots.get(1), 8));
+
+    var v = UpcomingLots.of(state(lots, 7, true, List.of(8, 4, 5, 6)));
+
+    assertThat(nos(v)).containsExactly(8, 4, 5, 6);
+    assertThat(v.lots().stream().map(UpcomingLotDto::reopened))
+        .containsExactly(true, false, false, false);
+    assertThat(v.lastSet()).isTrue();
+  }
 }

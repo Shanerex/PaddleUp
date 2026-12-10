@@ -5,8 +5,8 @@ status: draft
 g1: none
 g2: approved:Shanerex:2026-12-10
 g3: none
-bump: none
-next: rx:qa verify + /code-review on the branch
+bump: minor
+next: QA round 3, review.md, close
 ---
 # State: 2026-12-10-upcoming-lots
 
@@ -34,3 +34,6 @@ next: rx:qa verify + /code-review on the branch
 - 2026-12-10 fix1: F-1/F-5 UpcomingLots takes leading re-opened lots off the queue head first, works out current and next sets from the rest, upcomingLastSet = nothing cut off; rows carry a new `reopened` flag (UpcomingLotDto, generated.ts, matches springdoc) so the sheet groups a re-opened lot under its own set noted "Re-opened, back next"
 - 2026-12-10 fix1: F-2 first non-re-opened row is the current set before lot 1 opens; F-3 group key is index + first lot no; F-4 AdvisorBoundaryTest is now an ArchUnit class-dependency rule (AuctionStateDto, UpcomingLotDto, AuctionService#state) proven on fixtures in com.paddleup.boundaryfixture (advisor module has no classes yet); F-6 e2e last-set check asserts upcomingLastSet and the note only
 - 2026-12-10 fix1: verified UpcomingLotsTest, AdvisorBoundaryTest, AuctionUpcomingIT, 897 vitest, check-agnostic, make lint, upcoming Playwright on alt ports (pairs refreshed)
+- 2026-12-10 verify: QA round 2 PASS (make test 1530 server + 897 web); one finding left: an open re-opened lot shrinks Up next; owner chose fix now (loop 2)
+- 2026-12-10 verify: owner approved the re-opened group note "Re-opened, back next" as built; the mock scene gets added to the design source afterwards; bump minor
+- 2026-12-10 fix2: F-7 UpcomingLots takes the current set from the first non-re-opened queued lot when the open or just-closed lot is itself a re-open (same rule as before lot 1); web upcomingGroups uses the same rule (open lot numbered above the first non-re-opened row = re-open); verified UpcomingLotsTest (+5), AdvisorBoundaryTest, AuctionUpcomingIT, 900 vitest, make lint, check-agnostic; no layout change so Playwright not re-run
