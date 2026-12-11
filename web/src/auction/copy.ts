@@ -175,6 +175,7 @@ export function controlRefusal(action: string, reason: string | undefined, lotNo
     rtm_pending: "A right to match is still being decided on this lot.",
     retained: "That player was retained before the auction, so the lot can't be re-opened.",
     unchanged: "The lot timer is already that value.",
+    out_of_range: "The lot timer must be 5 to 30 seconds.",
   };
   return {
     title: action === "reopen" ? `Couldn't re-open${lot}` : action === "skip" ? `Couldn't skip${lot}` : action === "picks" ? "Couldn't send your picks" : action === "lot_timer" ? "Couldn't change the lot timer" : "Couldn't do that",

@@ -215,7 +215,11 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
     if (adminEvent.kind === "lot_skipped") {
       setAdminToast(skippedNotice(adminEvent.lot, state?.lot?.no === adminEvent.lot ? (state?.lot?.name ?? null) : closedName));
     } else if (adminEvent.kind === "lot_timer_changed" && adminEvent.timer) {
-      setAdminToast(timerChangedNotice(adminEvent.timer.from, adminEvent.timer.to, state?.config?.nextLotNo ?? null));
+      // The queue head names the first lot on the new timer only when the state is exactly current
+      // around this event; a state behind it (a lot_opened still being fetched) or past it would name
+      // the wrong lot, so the notice falls back to "the next lot".
+      const current = !!state && (state.lastSeq === adminEvent.seq - 1 || state.lastSeq === adminEvent.seq);
+      setAdminToast(timerChangedNotice(adminEvent.timer.from, adminEvent.timer.to, current ? (state?.config?.nextLotNo ?? null) : null));
     } else {
       setAdminToast(
         reopenedNotice(adminEvent.newLot, adminEvent.reason, adminEvent.franchiseId && adminEvent.amount !== null ? { name: whoOf(adminEvent.franchiseId)?.name ?? "The buyer", amount: money(adminEvent.amount) } : null),
