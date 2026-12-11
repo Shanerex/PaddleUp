@@ -48,7 +48,7 @@ async function buy(fx: Fixture, who: number, lot: number) {
 
 /** Club 1 and Club 2 each own one player and the Commissioner has entered points for both. */
 async function scoredRoom() {
-  const fx = await seedRoom({ managers: 2, startInSec: 600, open: 5, bid: 3, gap: 1, squadMin: 1 });
+  const fx = await seedRoom({ managers: 2, startInSec: 600, lot: 5, gap: 1, squadMin: 1 });
   await goLive(fx);
   await buy(fx, 0, 1);
   await buy(fx, 1, 2);

@@ -71,6 +71,7 @@ final class AuditViews {
             EventKind.LOT_REOPENED,
             EventKind.ADJOURNED,
             EventKind.RESUME_TIME_CHANGED,
+            EventKind.LOT_TIMER_CHANGED,
             EventKind.RESUME_LOBBY_OPENED,
             EventKind.MAIN_DONE,
             EventKind.NOMINATING_OPENED,
@@ -121,6 +122,7 @@ final class AuditViews {
     DETAIL.put(EventKind.LOT_REOPENED, List.of("reason", "newLot", "amount"));
     DETAIL.put(EventKind.ADJOURNED, List.of("resumeAt", "heldMs"));
     DETAIL.put(EventKind.RESUME_TIME_CHANGED, List.of("from", "to"));
+    DETAIL.put(EventKind.LOT_TIMER_CHANGED, List.of("from", "to"));
     DETAIL.put(EventKind.RESUME_LOBBY_OPENED, List.of("liveAt"));
     DETAIL.put(EventKind.MAIN_DONE, List.of("pool"));
     DETAIL.put(EventKind.ROUND_STARTED, List.of("order"));

@@ -51,7 +51,6 @@ final class AuctionFixtures {
         seq,
         T0,
         List.of(new Step(0, 5), new Step(100, 10)),
-        20,
         10,
         5,
         Map.of(A, 1000L, B, 1000L, POOR, 10L),

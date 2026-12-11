@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useIntentRetry } from "../../../../api/intent";
 import { ApiError, getMembers, getRoom, sendControl, sendPicks, sendRtm, setReady, type AuctionState, type Member, type Room, type RtmAction } from "../../../../api/client";
 import { formatLotTime, pageClock } from "../../../../auction/clock";
-import { controlRefusal, reopenedNotice, rtmRefusal, skippedNotice, type Notice } from "../../../../auction/copy";
+import { controlRefusal, reopenedNotice, rtmRefusal, skippedNotice, timerChangedNotice, type Notice } from "../../../../auction/copy";
 import { feedView, type FeedParty } from "../../../../auction/feed";
 import { needsView, rivalsView, type Party } from "../../../../auction/rivals";
 import { upcomingShown } from "../../../../auction/upcoming";
@@ -216,6 +216,12 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
     const closedName = state?.lastResult?.card?.name ?? null;
     if (adminEvent.kind === "lot_skipped") {
       setAdminToast(skippedNotice(adminEvent.lot, state?.lot?.no === adminEvent.lot ? (state?.lot?.name ?? null) : closedName));
+    } else if (adminEvent.kind === "lot_timer_changed" && adminEvent.timer) {
+      // The queue head names the first lot on the new timer only when the state is exactly current
+      // around this event; a state behind it (a lot_opened still being fetched) or past it would name
+      // the wrong lot, so the notice falls back to "the next lot".
+      const current = !!state && (state.lastSeq === adminEvent.seq - 1 || state.lastSeq === adminEvent.seq);
+      setAdminToast(timerChangedNotice(adminEvent.timer.from, adminEvent.timer.to, current ? (state?.config?.nextLotNo ?? null) : null));
     } else {
       setAdminToast(
         reopenedNotice(adminEvent.newLot, adminEvent.reason, adminEvent.franchiseId && adminEvent.amount !== null ? { name: whoOf(adminEvent.franchiseId)?.name ?? "The buyer", amount: money(adminEvent.amount) } : null),
@@ -424,7 +430,7 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
           room={room}
           members={members}
           startsAt={state.startsAt}
-          timer={state.config}
+          timer={{ lotSeconds: room.config.lotSeconds }}
           untilStartMs={offline ? snapshot.frozenLeft : serverNow === null ? null : Date.parse(state.startsAt) - serverNow}
           connected={snapshot.connected}
           ready={snapshot.ready}

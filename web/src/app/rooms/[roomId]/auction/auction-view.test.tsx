@@ -100,7 +100,7 @@ const live = (over: Partial<AuctionState> = {}): AuctionState => ({
   startsAt: "2030-03-01T09:59:00Z",
   serverNow: "2030-03-01T10:00:00Z",
   lastSeq: 3,
-  config: { openSeconds: 30, bidSeconds: 15, gapSeconds: 5, ladder: [] },
+  config: { lotSeconds: 15, openLotSeconds: 15, gapSeconds: 5, ladder: [] },
   lotCount: 6,
   lot,
   lotOpen: true,
@@ -316,6 +316,35 @@ describe("AuctionView", () => {
       await userEvent.click(within(screen.getByTestId("notice-outbid")).getByRole("button", { name: "Dismiss" }));
       expect(screen.queryByTestId("notice-outbid")).toBeNull();
       expect(screen.getByTestId("notice-admin")).toBeTruthy();
+    });
+  });
+
+  describe("the lot timer notice every manager sees (Explorations 3ai)", () => {
+    const changed = { seq: 4, kind: "lot_timer_changed", lot: null, newLot: null, reason: null, franchiseId: null, amount: null, timer: { from: 15, to: 20 } };
+    const config = { lotSeconds: 15, openLotSeconds: 15, gapSeconds: 5, ladder: [], nextLotNo: 2 };
+
+    it("names the new value, the old one and the lot it starts with, and the open lot's clock stays as it was", async () => {
+      feed.set(snap(live({ config })));
+      render(<AuctionView roomId="r1" />);
+      await screen.findByTestId("bid-button");
+      expect(screen.queryByTestId("notice-admin")).toBeNull();
+
+      act(() => feed.set(snap(live({ lastSeq: 4, config: { ...config, lotSeconds: 20 } }), { adminEvent: changed })));
+
+      const text = (await screen.findByTestId("notice-admin")).textContent ?? "";
+      expect(text).toContain("Lot timer is now 20s");
+      expect(text).toContain("The Commissioner changed it from 15s, starting with Lot 2.");
+      expect(text).toContain("each bid resets the clock to 20s");
+      expect(screen.getByTestId("timer-note").textContent).toBe("opening clock");
+    });
+
+    it("shows nothing for a state that already holds a change (a new tab, a reload)", async () => {
+      feed.set(snap(live({ lastSeq: 9, config: { ...config, lotSeconds: 20 } })));
+      render(<AuctionView roomId="r1" />);
+
+      await screen.findByTestId("bid-button");
+
+      expect(screen.queryByTestId("notice-admin")).toBeNull();
     });
   });
 
@@ -1416,7 +1445,7 @@ describe("AuctionView right to match (AuctionRtm, Auction Explorations 3af-3ag)"
       leaderFranchiseId: "fb",
       lot: { ...lot, name: "Fake 1", basePrice: 300_000 },
       deadline: "2030-03-01T10:00:22Z",
-      config: { openSeconds: 30, bidSeconds: 15, gapSeconds: 5, ladder: [{ from: 0, step: 100_000 }] },
+      config: { lotSeconds: 15, openLotSeconds: 15, gapSeconds: 5, ladder: [{ from: 0, step: 100_000 }] },
       cards: [{ franchiseId: "fa", cards: 2 }],
       rtm: { step, rtmFranchiseId: "fa", winnerFranchiseId: "fb", offered: 1_800_000, standing: 1_800_000, nextRaise: 1_900_000, stepSeconds: 30 },
       ...over,

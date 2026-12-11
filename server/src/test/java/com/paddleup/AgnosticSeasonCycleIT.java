@@ -55,9 +55,8 @@ class AgnosticSeasonCycleIT extends AbstractAuctionIT {
   private static final int LOTS = 6;
 
   /** The auction clocks the room is saved with; the script advances the clock by these. */
-  private static final int OPEN_SECONDS = 20;
+  private static final int LOT_SECONDS = 10;
 
-  private static final int BID_SECONDS = 10;
   private static final int GAP_SECONDS = 5;
 
   @Autowired PackService packs;
@@ -209,7 +208,7 @@ class AgnosticSeasonCycleIT extends AbstractAuctionIT {
     ObjectNode config = (ObjectNode) created.get("config");
     config.put("squadMin", 1).put("squadMax", 3);
     config.putObject("roleMinimums");
-    config.put("openSeconds", OPEN_SECONDS).put("bidSeconds", BID_SECONDS);
+    config.put("lotSeconds", LOT_SECONDS);
     config.put("gapSeconds", GAP_SECONDS);
     config.putObject("categoryQuotas").put(pack().restrictedCategories().get(0).id(), 1);
     var saved =
@@ -225,9 +224,9 @@ class AgnosticSeasonCycleIT extends AbstractAuctionIT {
 
   private final long[] spentByFranchise = new long[2];
 
-  /** Closes the open lot: a lot with a bid sells after its bid timer, one without goes unsold. */
+  /** Closes the open lot: a lot with a bid sells after the lot timer, one without goes unsold. */
   private void closeLot(boolean hadBid, int lot) {
-    advance(hadBid ? BID_SECONDS : OPEN_SECONDS);
+    advance(LOT_SECONDS);
     tick();
     if (lot < LOTS) {
       advance(GAP_SECONDS);

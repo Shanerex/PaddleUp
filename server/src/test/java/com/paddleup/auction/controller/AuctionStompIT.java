@@ -103,7 +103,7 @@ class AuctionStompIT extends AbstractAuctionIT {
       assertThat(opened.get("lot").asInt()).isEqualTo(2);
       assertThat(opened.get("payload").get("card").get("name").asText()).isEqualTo("Player 2");
       assertThat(opened.get("payload").get("deadline").asText())
-          .isEqualTo(clock.instant().plusSeconds(20).toString());
+          .isEqualTo(clock.instant().plusSeconds(10).toString());
     }
   }
 

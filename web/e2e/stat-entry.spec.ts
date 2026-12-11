@@ -28,7 +28,7 @@ async function goLive(fx: Fixture) {
 
 /** A live auction in which Club 1 and Club 2 each bought a lot, so the pool has owners. */
 async function roomWithOwners() {
-  const fx = await seedRoom({ managers: 2, startInSec: 600, open: 5, bid: 3, gap: 1, squadMin: 1 });
+  const fx = await seedRoom({ managers: 2, startInSec: 600, lot: 5, gap: 1, squadMin: 1 });
   await goLive(fx);
   await bidAs(fx, fx.managers[0], 1, (await auctionState(fx)).nextBid);
   await expect.poll(async () => (await auctionState(fx)).lastResult?.lot, { timeout: 12_000 }).toBe(1);

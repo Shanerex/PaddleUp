@@ -30,7 +30,8 @@ class AuctionReadIT extends AbstractAuctionIT {
     assertThat(s.get("standings")).hasSize(2);
     assertThat(s.get("standings").get(0).get("purse").asLong()).isEqualTo(1000);
     assertThat(s.get("standings").get(0).get("squad")).isEmpty();
-    assertThat(s.get("config").get("bidSeconds").asInt()).isEqualTo(10);
+    assertThat(s.get("config").get("lotSeconds").asInt()).isEqualTo(10);
+    assertThat(s.get("config").get("openLotSeconds").asInt()).isEqualTo(10);
     assertThat(s.get("config").get("ladder")).hasSize(4);
     assertThat(s.get("connected")).isEmpty();
     assertThat(s.get("lotCount").asInt()).isEqualTo(6);
