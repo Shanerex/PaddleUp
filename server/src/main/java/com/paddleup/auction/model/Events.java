@@ -81,14 +81,13 @@ public final class Events {
       long seq,
       Instant at,
       List<Step> ladder,
-      int openSeconds,
-      int bidSeconds,
+      int lotSeconds,
       int gapSeconds,
       Map<UUID, Long> purses,
       List<UUID> lotOrder,
       SquadRules squad) {
     return auctionStarted(
-        seq, at, ladder, openSeconds, bidSeconds, gapSeconds, purses, lotOrder, squad, Map.of());
+        seq, at, ladder, lotSeconds, gapSeconds, purses, lotOrder, squad, Map.of());
   }
 
   /**
@@ -100,8 +99,7 @@ public final class Events {
       long seq,
       Instant at,
       List<Step> ladder,
-      int openSeconds,
-      int bidSeconds,
+      int lotSeconds,
       int gapSeconds,
       Map<UUID, Long> purses,
       List<UUID> lotOrder,
@@ -113,8 +111,7 @@ public final class Events {
         ladder.stream()
             .map(s -> Map.<String, Object>of("from", s.from(), "step", s.step()))
             .toList());
-    payload.put("openSeconds", openSeconds);
-    payload.put("bidSeconds", bidSeconds);
+    payload.put("lotSeconds", lotSeconds);
     payload.put("gapSeconds", gapSeconds);
     var byFranchise = new LinkedHashMap<String, Object>();
     purses.forEach((id, purse) -> byFranchise.put(id.toString(), purse));
@@ -286,6 +283,20 @@ public final class Events {
     payload.put("to", to.toString());
     return new AuctionEvent(
         seq, at, EventKind.RESUME_TIME_CHANGED, null, null, actor, intentId, payload);
+  }
+
+  /** The Commissioner changed the lot timer; it applies from the next lot to open. */
+  public static AuctionEvent lotTimerChanged(
+      long seq, Instant at, UUID actor, UUID intentId, int from, int to) {
+    return new AuctionEvent(
+        seq,
+        at,
+        EventKind.LOT_TIMER_CHANGED,
+        null,
+        null,
+        actor,
+        intentId,
+        Map.of("from", from, "to", to));
   }
 
   /** Opens the resume lobby on Resume now (actor set) or at the stored time (actor null). */

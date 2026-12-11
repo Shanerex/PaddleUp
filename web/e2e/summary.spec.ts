@@ -55,7 +55,7 @@ async function toEnded(fx: Fixture) {
   await waitPhase(fx, "ended");
 }
 
-const seed = (managers: number) => seedRoom({ managers, startInSec: 3600, open: 60, bid: 3, gap: 0, squadMin: 1, squadMax: 20, roleMinimums: { gk: 1 } });
+const seed = (managers: number) => seedRoom({ managers, startInSec: 3600, lot: 5, gap: 0, squadMin: 1, squadMax: 20, roleMinimums: { gk: 1 } });
 
 async function shoot(page: Page, name: string) {
   ensureDir(OUT);

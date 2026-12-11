@@ -40,7 +40,7 @@ class AuctionLifecycleIT extends AbstractAuctionIT {
     assertThat(lot.get("name").asText()).isEqualTo("Player 1");
     assertThat(lot.get("basePrice").asLong()).isEqualTo(20);
     assertThat(lot.get("set").asText()).isEqualTo("Marquee");
-    assertThat(Instant.parse(state.get("deadline").asText())).isEqualTo(T0.plusSeconds(20));
+    assertThat(Instant.parse(state.get("deadline").asText())).isEqualTo(T0.plusSeconds(10));
   }
 
   @Test
@@ -53,8 +53,9 @@ class AuctionLifecycleIT extends AbstractAuctionIT {
     assertThat(log.findValuesAsText("kind"))
         .containsExactly("scheduled", "auction_started", "lot_opened");
     JsonNode started = log.get(1).get("payload");
-    assertThat(started.get("openSeconds").asInt()).isEqualTo(20);
-    assertThat(started.get("bidSeconds").asInt()).isEqualTo(10);
+    assertThat(started.get("lotSeconds").asInt()).isEqualTo(10);
+    assertThat(started.has("openSeconds")).isFalse();
+    assertThat(started.has("bidSeconds")).isFalse();
     assertThat(started.get("gapSeconds").asInt()).isEqualTo(5);
     assertThat(started.get("ladder")).hasSize(4);
     assertThat(started.get("ladder").get(0).get("step").asInt()).isEqualTo(5);
@@ -65,7 +66,7 @@ class AuctionLifecycleIT extends AbstractAuctionIT {
     assertThat(opened.get("lot").asInt()).isEqualTo(1);
     assertThat(opened.get("payload").get("card").get("name").asText()).isEqualTo("Player 1");
     assertThat(Instant.parse(opened.get("payload").get("deadline").asText()))
-        .isEqualTo(T0.plusSeconds(20));
+        .isEqualTo(T0.plusSeconds(10));
     assertThat(
             jdbc.queryForObject(
                 "SELECT count(*) FROM auction_lots WHERE room_id = ?",
@@ -114,7 +115,7 @@ class AuctionLifecycleIT extends AbstractAuctionIT {
     assertThat(two.get("lot").get("no").asInt()).isEqualTo(2);
     assertThat(two.get("currentBid").asLong()).isZero();
     assertThat(Instant.parse(two.get("deadline").asText()))
-        .isEqualTo(clock.instant().plusSeconds(20));
+        .isEqualTo(clock.instant().plusSeconds(10));
   }
 
   @Test

@@ -367,6 +367,19 @@ describe("RoomView as the Commissioner (Room `setup`, `setupReady`, `setupAdmin`
     expect(screen.getByText("Needs 3 managers to move on. Only franchises count.")).toBeTruthy();
   });
 
+  it("shows every member the lot timer in force in the house rules (bid-timer R-3)", async () => {
+    vi.mocked(getRoom).mockResolvedValue(room("setup", { myRole: "manager", config: { ...config, lotSeconds: 14 } }));
+    const { unmount } = render(<RoomView roomId="room-1" />);
+
+    const rule = (await screen.findByText("LOT TIMER")).parentElement as HTMLElement;
+    expect(rule.textContent).toBe("LOT TIMER14s");
+    unmount();
+
+    vi.mocked(getRoom).mockResolvedValue(room("setup"));
+    render(<RoomView roomId="room-1" />);
+    expect(((await screen.findByText("LOT TIMER")).parentElement as HTMLElement).textContent).toBe("LOT TIMER10s");
+  });
+
   it("shows the invite code and expiry, and can replace or revoke it", async () => {
     vi.mocked(issueInvite).mockResolvedValue({ code: "NEWCODE12345", link: "l", expiresAt: "2031-01-09T00:00:00Z" });
     const user = userEvent.setup();

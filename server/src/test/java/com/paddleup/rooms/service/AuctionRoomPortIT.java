@@ -101,7 +101,7 @@ class AuctionRoomPortIT extends AbstractRoomsIT {
     assertThat(inputs.players().stream().map(p -> p.name()))
         .containsExactly("Ed Fu", "Gus Ho", "Ann Lee", "Bo Ray", "Cy Day", "Di Ox");
     assertThat(inputs.franchises()).hasSize(1);
-    assertThat(inputs.config().openSeconds()).isEqualTo(20);
+    assertThat(inputs.config().lotSeconds()).isEqualTo(10);
   }
 
   @Test

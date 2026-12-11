@@ -1161,12 +1161,14 @@ export interface components {
         };
         AuctionConfigDto: {
             /** Format: int32 */
-            openSeconds?: number;
+            lotSeconds: number;
             /** Format: int32 */
-            bidSeconds?: number;
+            openLotSeconds: number;
             /** Format: int32 */
-            gapSeconds?: number;
-            ladder?: components["schemas"]["StepDto"][];
+            gapSeconds: number;
+            ladder: components["schemas"]["StepDto"][];
+            /** Format: int32 */
+            nextLotNo?: number;
         };
         AuctionStateDto: {
             phase: string;
@@ -1560,14 +1562,9 @@ export interface components {
             ai: components["schemas"]["AiSettingsDto"];
             /**
              * Format: int32
-             * @description Seconds a lot waits for its first bid; absent reads as 20, allowed 5 to 120
+             * @description Seconds a lot waits for its first bid and the reset after every bid; absent reads as 10, allowed 5 to 30
              */
-            openSeconds?: number;
-            /**
-             * Format: int32
-             * @description Seconds a bid keeps the lot open; absent reads as 10, allowed 3 to 60
-             */
-            bidSeconds?: number;
+            lotSeconds?: number;
             /**
              * Format: int32
              * @description Seconds between one lot closing and the next opening; absent reads as 5, allowed 0 to 30
@@ -1803,6 +1800,11 @@ export interface components {
             reason?: string;
             /** Format: date-time */
             resumeAt?: string;
+            /**
+             * Format: int32
+             * @description Lot timer in seconds, 5 to 30; required by lot_timer
+             */
+            seconds?: number;
         };
         BidRequest: {
             /** Format: uuid */

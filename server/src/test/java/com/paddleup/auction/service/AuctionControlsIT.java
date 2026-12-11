@@ -490,7 +490,7 @@ class AuctionControlsIT extends AbstractAuctionIT {
 
   @Test
   void withAGapOfZeroThereIsNoWindowToReopenTheLastLot() {
-    Room room = room(2, 2, 20, 10, 0);
+    Room room = room(2, 2, 10, 0);
     goLive(room);
     bid(room, room.manager(0), 1, 20);
     advance(10);

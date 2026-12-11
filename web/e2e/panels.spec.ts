@@ -76,7 +76,7 @@ const rowsText = async (page: Page) => (await feedRows(page).evaluateAll((els) =
 test.describe("auction panels", () => {
   test.setTimeout(240_000);
   test("chips, feed, rivals and needs follow two managers' bids with no reload; a new tab and a socket-less tab agree", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 3, startInSec: 600, open: 60, bid: 30, gap: 8, squadMin: 3, roleMinimums: { gk: 1, def: 2 } });
+    const fx = await seedRoom({ managers: 3, startInSec: 600, lot: 30, gap: 8, squadMin: 3, roleMinimums: { gk: 1, def: 2 } });
     const me = await (await contextFor(browser, fx.managers[0].cookie)).newPage();
     await me.goto(`/rooms/${fx.roomId}/auction`);
     await goLive(fx);
@@ -157,7 +157,7 @@ test.describe("auction panels", () => {
   });
 
   test("a Commissioner with no franchise gets the chips and the feed, but no Squad chip or Your needs card", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 2, startInSec: 600, open: 60, bid: 30, gap: 8, squadMin: 3, roleMinimums: { gk: 1 } });
+    const fx = await seedRoom({ managers: 2, startInSec: 600, lot: 30, gap: 8, squadMin: 3, roleMinimums: { gk: 1 } });
     await goLive(fx);
     await raise(fx, 0);
     const boss = await (await contextFor(browser, fx.commissioner)).newPage();

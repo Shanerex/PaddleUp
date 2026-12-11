@@ -50,37 +50,84 @@ class RoomConfigIT extends AbstractRoomsIT {
     Person commissioner = person();
     String roomId = createRoom(commissioner);
     jdbc.update(
-        "UPDATE rooms SET config = config - 'openSeconds' - 'bidSeconds' - 'gapSeconds'"
-            + " WHERE id = ?",
+        "UPDATE rooms SET config = config - 'lotSeconds' - 'gapSeconds' WHERE id = ?",
         UUID.fromString(roomId));
 
     ObjectNode stored = config(commissioner, roomId);
-    assertThat(stored.get("openSeconds").asInt()).isEqualTo(20);
-    assertThat(stored.get("bidSeconds").asInt()).isEqualTo(10);
+    assertThat(stored.get("lotSeconds").asInt()).isEqualTo(10);
     assertThat(stored.get("gapSeconds").asInt()).isEqualTo(5);
-    stored.put("openSeconds", 30).put("bidSeconds", 8).put("gapSeconds", 0);
+    stored.put("lotSeconds", 30).put("gapSeconds", 0);
     var saved = save(commissioner, roomId, 1, stored);
 
     assertThat(saved.getStatusCode()).as(saved.getBody()).isEqualTo(HttpStatus.OK);
     JsonNode read = body(get(commissioner, "/api/rooms/" + roomId)).get("config");
-    assertThat(read.get("openSeconds").asInt()).isEqualTo(30);
-    assertThat(read.get("bidSeconds").asInt()).isEqualTo(8);
+    assertThat(read.get("lotSeconds").asInt()).isEqualTo(30);
     assertThat(read.get("gapSeconds").asInt()).isEqualTo(0);
   }
 
+  /** AC-1, AC-2: a new room reads 10; 5 and 30 save; 4, 31, 0 and -1 are refused, value kept. */
   @Test
-  void aNewRoomCarriesTheDefaultTimersAndOutOfRangeTimersAreRefused() {
+  void aNewRoomReadsLotTimer10AndOnlyFiveToThirtySaves() {
     Person commissioner = person();
     String roomId = createRoom(commissioner);
     ObjectNode config = config(commissioner, roomId);
-    assertThat(config.get("openSeconds").asInt()).isEqualTo(20);
-    assertThat(config.get("bidSeconds").asInt()).isEqualTo(10);
+    assertThat(config.get("lotSeconds").asInt()).isEqualTo(10);
+    assertThat(config.has("openSeconds")).isFalse();
+    assertThat(config.has("bidSeconds")).isFalse();
+
+    int version = 1;
+    for (int ok : new int[] {5, 30}) {
+      config.put("lotSeconds", ok);
+      var saved = save(commissioner, roomId, version, config);
+      assertThat(saved.getStatusCode()).as(saved.getBody()).isEqualTo(HttpStatus.OK);
+      version = configVersion(commissioner, roomId);
+      assertThat(config(commissioner, roomId).get("lotSeconds").asInt()).isEqualTo(ok);
+    }
+    for (int bad : new int[] {4, 31, 0, -1}) {
+      config.put("lotSeconds", bad);
+      assertThat(violationFields(save(commissioner, roomId, version, config)))
+          .containsExactly("lotSeconds");
+      assertThat(configVersion(commissioner, roomId)).isEqualTo(version);
+      assertThat(config(commissioner, roomId).get("lotSeconds").asInt()).isEqualTo(30);
+    }
+  }
+
+  /** AC-2: integer fields are strict app-wide; a float or text is a 400 and nothing changes. */
+  @Test
+  void aFloatOrTextForAnIntegerFieldIs400AndTheConfigIsUnchanged() {
+    Person commissioner = person();
+    String roomId = createRoom(commissioner);
+
+    for (String field : new String[] {"lotSeconds", "gapSeconds", "squadMax"}) {
+      ObjectNode floaty = config(commissioner, roomId);
+      floaty.put(field, 12.5);
+      ObjectNode digits = config(commissioner, roomId);
+      digits.put(field, "12");
+      ObjectNode text = config(commissioner, roomId);
+      text.put(field, "abc");
+      for (ObjectNode bad : List.of(floaty, digits, text)) {
+        var response = save(commissioner, roomId, 1, bad);
+        assertThat(response.getStatusCode())
+            .as(field + " " + bad.get(field))
+            .isEqualTo(HttpStatus.BAD_REQUEST);
+      }
+    }
+
+    assertThat(configVersion(commissioner, roomId)).isEqualTo(1);
+    assertThat(config(commissioner, roomId).get("lotSeconds").asInt()).isEqualTo(10);
+  }
+
+  @Test
+  void aNewRoomCarriesTheDefaultGapAndOutOfRangeGapIsRefused() {
+    Person commissioner = person();
+    String roomId = createRoom(commissioner);
+    ObjectNode config = config(commissioner, roomId);
     assertThat(config.get("gapSeconds").asInt()).isEqualTo(5);
 
-    config.put("openSeconds", 4).put("bidSeconds", 61).put("gapSeconds", 31);
+    config.put("gapSeconds", 31);
 
     assertThat(violationFields(save(commissioner, roomId, 1, config)))
-        .containsExactlyInAnyOrder("openSeconds", "bidSeconds", "gapSeconds");
+        .containsExactly("gapSeconds");
     assertThat(configVersion(commissioner, roomId)).isEqualTo(1);
   }
 

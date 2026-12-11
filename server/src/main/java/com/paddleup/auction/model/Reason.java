@@ -28,6 +28,8 @@ public final class Reason {
   public static final String ROUND_DONE = "round_done";
   public static final String NOT_UNSOLD = "not_unsold";
   public static final String OVER_SLOTS = "over_slots";
+  public static final String UNCHANGED = "unchanged";
+  public static final String OUT_OF_RANGE = "out_of_range";
 
   // A post-auction fix was refused (answered 200, outcome rejected, nothing written).
   public static final String NOT_FLAGGED = "not_flagged";

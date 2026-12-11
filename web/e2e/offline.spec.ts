@@ -20,25 +20,25 @@ const timerMs = (text: string) => {
 
 test.describe("offline, new tab and stale state", () => {
   test("the lot clock matches the server deadline within 1 s with the browser clock 5 min ahead, and resets on a bid", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 2, startInSec: 600, open: 30, bid: 20 });
+    const fx = await seedRoom({ managers: 2, startInSec: 600, lot: 30 });
     const context = await contextFor(browser, fx.managers[0].cookie, { skewMs: 5 * 60_000 });
     const page = await context.newPage();
     await page.goto(auctionUrl(fx));
     await goLive(fx);
     await expect(page.getByTestId("bid-button")).toHaveAttribute("data-state", "ready");
-    await sleep(1200);
+    await sleep(3000);
     const open = await auctionState(fx);
     const truth = Date.parse(open.deadline) - Date.now();
     const shown = timerMs((await page.getByTestId("timer").textContent()) ?? "0:00");
     expect(Math.abs(shown - truth)).toBeLessThan(1000); // AC-6: within 1 s
 
     await bidAs(fx, fx.managers[1], 1, open.nextBid);
-    await expect(page.getByTestId("timer")).toHaveText(/0:(19|20)/, { timeout: 500 }); // AC-6: reset within 500 ms
+    await expect(page.getByTestId("timer")).toHaveText(/0:(29|30)/, { timeout: 500 }); // AC-6: reset to the lot timer within 500 ms
     await context.close();
   });
 
   test("going offline shows the notice within 3 s, locks the button and freezes the timer; coming back resyncs to the server's lot and purse", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 3, startInSec: 600, open: 8, bid: 4, gap: 2 });
+    const fx = await seedRoom({ managers: 3, startInSec: 600, lot: 5, gap: 2 });
     const context = await contextFor(browser, fx.managers[0].cookie);
     const page = await context.newPage();
     await page.goto(auctionUrl(fx));
@@ -76,7 +76,7 @@ test.describe("offline, new tab and stale state", () => {
   });
 
   test("a reload and a new tab show the server's state within 2 s", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 2, startInSec: 600, open: 30, bid: 30 });
+    const fx = await seedRoom({ managers: 2, startInSec: 600, lot: 30 });
     const context = await contextFor(browser, fx.managers[0].cookie);
     const page = await context.newPage();
     await page.goto(auctionUrl(fx));
@@ -98,7 +98,7 @@ test.describe("offline, new tab and stale state", () => {
   });
 
   test("a stale tab sends no bid before it has resynced", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 2, startInSec: 600, open: 30, bid: 30 });
+    const fx = await seedRoom({ managers: 2, startInSec: 600, lot: 30 });
     const context = await contextFor(browser, fx.managers[0].cookie);
     const page = await context.newPage();
     const bids: string[] = [];

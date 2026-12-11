@@ -32,16 +32,21 @@ export type LiveSnapshot = {
   bids: AuctionEvent[];
 };
 
-/** A lot the Commissioner skipped or re-opened, as the broadcast says it (3s, 3t). */
+/**
+ * A lot the Commissioner skipped or re-opened, or a lot timer change, as the broadcast says it (3s,
+ * 3t, 3ai). Only an event that arrives live becomes one; a replay or a fresh load never does.
+ */
 export type AdminEvent = {
   seq: number;
-  kind: "lot_skipped" | "lot_reopened";
+  kind: "lot_skipped" | "lot_reopened" | "lot_timer_changed";
   lot: number | null;
   /** For a re-open: the number the lot plays under now (its old number is `lot`); null for a skip. */
   newLot: number | null;
   reason: string | null;
   franchiseId: string | null;
   amount: number | null;
+  /** For a lot timer change: the value before and after, in seconds; null for the other kinds. */
+  timer: { from: number; to: number } | null;
 };
 
 /** One open socket: subscribe to a destination, close. */
@@ -267,9 +272,12 @@ export function createLive(deps: LiveDeps) {
 
   const onEvent = (e: AuctionEvent) => {
     const s = snap.state;
-    if ((e.kind === "lot_skipped" || e.kind === "lot_reopened") && (!s || e.seq > s.lastSeq)) {
+    const from = Number(e.payload.from);
+    const to = Number(e.payload.to);
+    if ((e.kind === "lot_skipped" || e.kind === "lot_reopened" || (e.kind === "lot_timer_changed" && Number.isFinite(from) && Number.isFinite(to))) && (!s || e.seq > s.lastSeq)) {
       emit({
         adminEvent: {
+          timer: e.kind === "lot_timer_changed" ? { from, to } : null,
           seq: e.seq,
           kind: e.kind,
           lot: e.lot ?? null,

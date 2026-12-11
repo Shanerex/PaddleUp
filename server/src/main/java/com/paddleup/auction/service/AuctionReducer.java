@@ -72,6 +72,7 @@ public final class AuctionReducer {
         b.lotOpen = true;
         b.deadline = e.instant("deadline");
         b.nextOpenAt = null;
+        b.openLotSeconds = b.lotSeconds;
       }
       case BID_ACCEPTED -> {
         b.currentBid = e.number("amount");
@@ -115,6 +116,7 @@ public final class AuctionReducer {
         b.resumeAt = e.instant("to");
         b.liveAt = null;
       }
+      case LOT_TIMER_CHANGED -> b.lotSeconds = (int) e.number("to");
       case RESUME_LOBBY_OPENED -> {
         b.phase = Phase.RESUME_LOBBY;
         b.liveAt = e.instant("liveAt");
@@ -427,8 +429,13 @@ public final class AuctionReducer {
                             ((Number) m.get("from")).longValue(),
                             ((Number) m.get("step")).longValue()))
                 .toList();
-    b.openSeconds = (int) e.number("openSeconds");
-    b.bidSeconds = (int) e.number("bidSeconds");
+    // A log written before the one lot timer holds openSeconds and bidSeconds; bidSeconds, clamped,
+    // is the value its rooms were migrated to.
+    b.lotSeconds =
+        e.payload().containsKey("lotSeconds")
+            ? (int) e.number("lotSeconds")
+            : Math.max(5, Math.min(30, (int) e.number("bidSeconds")));
+    b.openLotSeconds = b.lotSeconds;
     b.gapSeconds = (int) e.number("gapSeconds");
     b.squadRules = squadRules((Map<String, Object>) e.payload().get("squad"));
     // Sorted by franchise id: jsonb does not keep key order, so live state and replay must agree.

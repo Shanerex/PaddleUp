@@ -248,3 +248,88 @@ describe("AdjournedCard", () => {
     expect(screen.getByTestId("adjourned-card").textContent).toContain("Start now opens Lot 87 at once.");
   });
 });
+
+describe("Controls lot timer (bid-timer, Spotlight `timer`, Explorations 3ah)", () => {
+  const config = { lotSeconds: 15, openLotSeconds: 10, gapSeconds: 5, ladder: [], nextLotNo: 8 };
+  const timerCtx = (over: Partial<AuctionState> = {}) => ctx({ state: state({ config, ...over }) });
+  const openSheet = async (c: ControlsContext) => {
+    await open(c);
+    await userEvent.click(screen.getByTestId("control-timer"));
+  };
+  const picked = () => screen.getByTestId("timer-picked").textContent;
+
+  it("lists a Lot timer row that says the value in force and that a change starts with the next lot", async () => {
+    await open(timerCtx());
+    const row = screen.getByTestId("control-timer");
+    expect(row.textContent).toContain("Lot timer");
+    expect(row.textContent).toContain("15s now. A change starts with the next lot.");
+    expect((row as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it.each(["paused", "adjourned", "resume_lobby", "main_done", "nominating"])("is available while %s", async (phase) => {
+    await open(timerCtx({ phase, lotOpen: false }));
+    expect((screen.getByTestId("control-timer") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it.each(["scheduled", "ended"])("is locked while %s: Room settings or nothing", async (phase) => {
+    await open(timerCtx({ phase, lotOpen: false }));
+    expect((screen.getByTestId("control-timer") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("opens a sheet at the value in force with 5 to 30 in steps of 1, what it starts with and what the open lot keeps", async () => {
+    await openSheet(timerCtx());
+    expect(screen.getByRole("dialog", { name: "Lot timer" })).toBeTruthy();
+    expect(picked()).toBe("15s");
+    expect(screen.getByTestId("timer-sheet").textContent).toContain("5 to 30 seconds, in steps of 1. Now 15s.");
+    expect(screen.getByTestId("timer-starts-with").textContent).toBe("Lot 8");
+    expect(screen.getByTestId("timer-keeps").textContent).toBe("Lot 7 keeps its10s clock");
+  });
+
+  it("disables Set to while the pick equals the value in force, and sends the pick as lot_timer", async () => {
+    vi.mocked(sendControl).mockResolvedValue({ outcome: "accepted", lot: 7, serverNow: "" });
+    const c = timerCtx();
+    await openSheet(c);
+    const set = () => screen.getByRole("button", { name: /^Set to/ }) as HTMLButtonElement;
+    expect(set().disabled).toBe(true);
+    expect(set().textContent).toBe("Set to 15s");
+
+    await userEvent.click(screen.getByRole("button", { name: "Increase Lot timer" }));
+    expect(picked()).toBe("16s");
+    expect(set().disabled).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: "Decrease Lot timer" }));
+    expect(set().disabled).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Increase Lot timer" }));
+    await userEvent.click(set());
+
+    await waitFor(() => expect(sendControl).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(sendControl).mock.calls[0].slice(0, 3)).toEqual(["r1", "lot_timer", { seconds: 16 }]);
+    await waitFor(() => expect(c.onResync).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("stops at 5 and at 30", async () => {
+    await openSheet(timerCtx({ config: { ...config, lotSeconds: 5 } }));
+    expect((screen.getByRole("button", { name: "Decrease Lot timer" }) as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    await openSheet(timerCtx({ config: { ...config, lotSeconds: 30 } }));
+    expect((screen.getByRole("button", { name: "Increase Lot timer" }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Decrease Lot timer" }));
+    expect(picked()).toBe("29s");
+  });
+
+  it("says the next lot generically when none is queued, and names no kept lot between lots", async () => {
+    await openSheet(timerCtx({ lotOpen: false, config: { ...config, nextLotNo: undefined } }));
+    expect(screen.getByTestId("timer-starts-with").textContent).toBe("The next lot");
+    expect(screen.queryByTestId("timer-keeps")).toBeNull();
+  });
+
+  it("shows the server's refusal and leaves the value alone when the value is already in force", async () => {
+    vi.mocked(sendControl).mockResolvedValue({ outcome: "rejected", reason: "unchanged", lot: 7, serverNow: "" });
+    const c = timerCtx();
+    await openSheet(c);
+    await userEvent.click(screen.getByRole("button", { name: "Increase Lot timer" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Set to/ }));
+
+    await waitFor(() => expect(c.onNotice).toHaveBeenCalledWith({ title: "Couldn't change the lot timer", body: "The lot timer is already that value. Nothing changed." }));
+  });
+});

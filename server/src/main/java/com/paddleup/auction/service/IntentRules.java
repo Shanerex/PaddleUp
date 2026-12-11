@@ -111,7 +111,7 @@ public final class IntentRules {
             intent.actor(),
             intent.intentId(),
             intent.amount(),
-            now.plus(Duration.ofSeconds(s.bidSeconds())));
+            now.plus(Duration.ofSeconds(s.openLotSeconds())));
     return new Decision.Accepted(List.of(accepted));
   }
 }

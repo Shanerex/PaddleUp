@@ -13,7 +13,7 @@ function state(over: Partial<AuctionState> = {}): AuctionState {
     serverNow: "2030-03-01T10:00:03Z",
     lastSeq: 5,
     lotCount: 6,
-    config: { openSeconds: 20, bidSeconds: 10, gapSeconds: 5, ladder: [] },
+    config: { lotSeconds: 10, openLotSeconds: 10, gapSeconds: 5, ladder: [] },
     lot: { no: 1, playerId: "p", name: "P", country: "C", role: "BAT", tags: [], set: "S", position: 0, basePrice: 20 },
     lotOpen: true,
     currentBid: 0,
@@ -159,7 +159,20 @@ describe("buildView", () => {
     expect(buildView(input({ serverNow: NOW + 18_500, connection: "reconnecting", synced: false, frozenLeft: 4000 })).urgent).toBe(false);
   });
 
-  it("scales the bar by the open clock before a bid and the bid clock after", () => {
+  it("scales the bar by the one lot timer the open lot opened with, not the value now in force (bid-timer AC-4)", () => {
+    const config = { lotSeconds: 20, openLotSeconds: 10, gapSeconds: 5, ladder: [] };
+    const open = buildView(input({ serverNow: NOW + 2_000 }, { config, deadline: "2030-03-01T10:00:12Z" }));
+    expect(open.timeLeftMs).toBe(7000);
+    expect(open.timePct).toBe(70);
+    expect(open.timerNote).toBe("opening clock");
+    const bidding = buildView(
+      input({ serverNow: NOW + 2_000 }, { config, currentBid: 25, leaderFranchiseId: RIVAL, nextBid: 30, deadline: "2030-03-01T10:00:12Z" }),
+    );
+    expect(bidding.timePct).toBe(70);
+    expect(bidding.timerNote).toBe("resets to 10s");
+  });
+
+  it("scales the bar the same before and after a bid", () => {
     expect(buildView(input()).timePct).toBe(100);
     const bidding = buildView(input({ serverNow: NOW + 18_000 }, { currentBid: 25, leaderFranchiseId: RIVAL, nextBid: 30, deadline: "2030-03-01T10:00:26Z" }));
     expect(bidding.timeLeftMs).toBe(5000);

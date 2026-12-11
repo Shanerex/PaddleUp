@@ -210,7 +210,7 @@
     // auction-controls P-1 (added 2026-11-17, approved). Commissioner scenes open their sheet from the screen.
     // Lot timer (2026-12-10 bid-timer): one value for the opening clock and the reset after each bid, 5–30s, default 10s.
     if (scene === 'timer') { placeBid('CC', 760); placeBid('SS', 780); s.frozenLeft = 12000; }
-    if (scene === 'timerChanged') { s.lotIdx = 2; s.lotN = 43; s.lotSecs = 20; s.frozenLeft = 20000; toast('admin', 'Lot timer is now 20s', 'The Commissioner changed it from 15s, starting with this lot. Every lot opens with 20s and each bid resets the clock to 20s.', true); }
+    if (scene === 'timerChanged') { s.lotIdx = 2; s.lotN = 43; s.lotSecs = 20; s.frozenLeft = 20000; toast('admin', 'Lot timer is now 20s', 'The Commissioner changed it from 15s, starting with Lot 43. Every lot opens with 20s and each bid resets the clock to 20s.', true); }
     if (scene === 'upcoming') { placeBid('CC', 760); s.frozenLeft = 13000; }
     if (scene === 'upcomingLast') { s.lotN = 117; s.frozenLeft = 13000; s.lastSet = true; }
     if (scene === 'controls' || scene === 'reopen' || scene === 'adjourn') { placeBid('CC', 760); placeBid('SS', 780); s.frozenLeft = 12000; }

@@ -61,10 +61,11 @@ final class AuctionViews {
     AuctionConfigDto config =
         started
             ? new AuctionConfigDto(
-                s.openSeconds(),
-                s.bidSeconds(),
+                s.lotSeconds(),
+                s.openLotSeconds(),
                 s.gapSeconds(),
-                s.ladder().stream().map(x -> new StepDto(x.from(), x.step())).toList())
+                s.ladder().stream().map(x -> new StepDto(x.from(), x.step())).toList(),
+                s.queue().isEmpty() ? null : s.queue().getFirst())
             : null;
     List<StandingDto> standings =
         s.purses().entrySet().stream()

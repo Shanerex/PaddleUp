@@ -131,7 +131,6 @@ final class RetentionFixtures {
             seq,
             T0.plusSeconds(7200),
             List.of(new Step(0, 5), new Step(100, 10)),
-            20,
             10,
             5,
             Map.of(A, purseA, B, 1000L, C, 1000L),

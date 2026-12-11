@@ -60,7 +60,7 @@ public final class TimerRules {
       if (s.hasMoreLots()) {
         return List.of(
             Events.lotOpened(
-                seq, now, s.queue().getFirst(), now.plus(Duration.ofSeconds(s.openSeconds()))));
+                seq, now, s.queue().getFirst(), now.plus(Duration.ofSeconds(s.lotSeconds()))));
       }
       // The last lot's gap has ended (R-14): lots left unsold go to the Commissioner's choice,
       // none (or an accelerated round just played) ends the auction.
@@ -73,15 +73,16 @@ public final class TimerRules {
   }
 
   /**
-   * The resume event for a lot whose deadline passed while the server was down, with a fresh T_bid
-   * from now; empty when the lot is still within its deadline or no lot is open.
+   * The resume event for a lot whose deadline passed while the server was down, with a fresh clock
+   * of the value the lot opened with from now; empty when the lot is still within its deadline or
+   * no lot is open.
    */
   public static List<AuctionEvent> resume(AuctionState s, Instant now) {
     if (s.phase() == Phase.LIVE
         && s.lotOpen()
         && s.deadline() != null
         && now.compareTo(s.deadline()) >= 0) {
-      int seconds = s.inRtm() ? RtmRules.stepSeconds(s) : s.bidSeconds();
+      int seconds = s.inRtm() ? RtmRules.stepSeconds(s) : s.openLotSeconds();
       return List.of(
           Events.lotResumed(
               s.lastSeq() + 1, now, s.currentLot(), now.plus(Duration.ofSeconds(seconds))));

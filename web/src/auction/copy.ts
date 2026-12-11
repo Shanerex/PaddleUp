@@ -174,9 +174,10 @@ export function controlRefusal(action: string, reason: string | undefined, lotNo
     retention_open: "The retention window is still open. Close it first.",
     rtm_pending: "A right to match is still being decided on this lot.",
     retained: "That player was retained before the auction, so the lot can't be re-opened.",
+    unchanged: "The lot timer is already that value.",
   };
   return {
-    title: action === "reopen" ? `Couldn't re-open${lot}` : action === "skip" ? `Couldn't skip${lot}` : action === "picks" ? "Couldn't send your picks" : "Couldn't do that",
+    title: action === "reopen" ? `Couldn't re-open${lot}` : action === "skip" ? `Couldn't skip${lot}` : action === "picks" ? "Couldn't send your picks" : action === "lot_timer" ? "Couldn't change the lot timer" : "Couldn't do that",
     body: `${(reason && WHY[reason]) ?? `The server turned that down${reason ? ` (${reason})` : ""}.`} Nothing changed.`,
   };
 }
@@ -194,6 +195,17 @@ export function reopenedNotice(lot: number | null, reason: string | null, refund
   const why = reason ? ` "${reason}"` : "";
   const back = refund ? ` ${refund.name} get ${refund.amount} back and bidding restarts at base.` : " Bidding restarts at base.";
   return { title: lot ? `Lot ${lot} is back` : "A lot is back", body: `The Commissioner re-opened it:${why}.${back}` };
+}
+
+/**
+ * The notice every manager sees when the Commissioner changes the lot timer (3ai). A change starts
+ * with the next lot to open, `nextLot`; the lot on the block keeps its clock.
+ */
+export function timerChangedNotice(from: number, to: number, nextLot: number | null): Notice {
+  return {
+    title: `Lot timer is now ${to}s`,
+    body: `The Commissioner changed it from ${from}s, starting with ${nextLot ? `Lot ${nextLot}` : "the next lot"}. Every lot opens with ${to}s and each bid resets the clock to ${to}s.`,
+  };
 }
 
 /** What a refused right-to-match decision says, by the server's reason code. Nothing changed in any case. */

@@ -62,7 +62,7 @@ class TimerRulesTest {
     assertThat(due).hasSize(1);
     assertThat(due.get(0).kind()).isEqualTo(EventKind.LOT_OPENED);
     assertThat(due.get(0).lot()).isEqualTo(2);
-    assertThat(due.get(0).instant("deadline")).isEqualTo(T0.plusSeconds(45));
+    assertThat(due.get(0).instant("deadline")).isEqualTo(T0.plusSeconds(35));
   }
 
   /** Lot 3 open, with lots 1 and 2 closed unsold. */

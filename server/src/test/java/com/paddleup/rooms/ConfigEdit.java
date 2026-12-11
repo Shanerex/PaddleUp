@@ -25,8 +25,7 @@ public final class ConfigEdit {
   public PresetDto.Retention retention;
   public RuleSetDto scoringRules;
   public AiSettingsDto ai;
-  public Integer openSeconds;
-  public Integer bidSeconds;
+  public Integer lotSeconds;
   public Integer gapSeconds;
   public Integer rtmInvokeSeconds;
   public Integer rtmRaiseSeconds;
@@ -48,8 +47,7 @@ public final class ConfigEdit {
     retention = c.retention();
     scoringRules = c.scoringRules();
     ai = c.ai();
-    openSeconds = c.openSeconds();
-    bidSeconds = c.bidSeconds();
+    lotSeconds = c.lotSeconds();
     gapSeconds = c.gapSeconds();
     rtmInvokeSeconds = c.rtmInvokeSeconds();
     rtmRaiseSeconds = c.rtmRaiseSeconds();
@@ -73,8 +71,7 @@ public final class ConfigEdit {
         retention,
         scoringRules,
         ai,
-        openSeconds,
-        bidSeconds,
+        lotSeconds,
         gapSeconds,
         rtmInvokeSeconds,
         rtmRaiseSeconds,

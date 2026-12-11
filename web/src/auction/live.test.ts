@@ -507,4 +507,42 @@ describe("createLive", () => {
     });
     expect(t.live.snapshot().adminEvent).toMatchObject({ kind: "lot_reopened", lot: 3, newLot: 12, reason: "Wrong paddle" });
   });
+
+  it("raises a lot timer notice for a change that arrives live and reads the state again (bid-timer AC-9)", async () => {
+    const t = setup();
+    t.live.start();
+    const { socket } = await t.connectLatest();
+    expect(t.live.snapshot().adminEvent).toBeNull();
+    const fetched = t.getAuction.mock.calls.length;
+    t.setFetches(state({ lastSeq: 4, config: { lotSeconds: 20, openLotSeconds: 10, gapSeconds: 5, ladder: [], nextLotNo: 2 } }));
+
+    socket.send(topicOf(ROOM), { seq: 4, at: "x", kind: "lot_timer_changed", payload: { from: 10, to: 20 } });
+
+    expect(t.live.snapshot().adminEvent).toMatchObject({ seq: 4, kind: "lot_timer_changed", timer: { from: 10, to: 20 }, lot: null });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.getAuction.mock.calls.length).toBeGreaterThan(fetched);
+    expect(t.live.snapshot().state?.config?.lotSeconds).toBe(20);
+    expect(t.live.snapshot().state?.config?.openLotSeconds).toBe(10);
+  });
+
+  it("raises no timer notice for a change the state already holds: a replay or a late duplicate", async () => {
+    const t = setup(state({ lastSeq: 7 }));
+    t.live.start();
+    const { socket } = await t.connectLatest();
+
+    socket.send(topicOf(ROOM), { seq: 5, at: "x", kind: "lot_timer_changed", payload: { from: 10, to: 20 } });
+    socket.send(topicOf(ROOM), { seq: 7, at: "x", kind: "lot_timer_changed", payload: { from: 20, to: 12 } });
+
+    expect(t.live.snapshot().adminEvent).toBeNull();
+  });
+
+  it("ignores a timer event with no usable values", async () => {
+    const t = setup();
+    t.live.start();
+    const { socket } = await t.connectLatest();
+
+    socket.send(topicOf(ROOM), { seq: 4, at: "x", kind: "lot_timer_changed", payload: {} });
+
+    expect(t.live.snapshot().adminEvent).toBeNull();
+  });
 });

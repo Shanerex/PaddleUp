@@ -16,7 +16,7 @@ async function goLive(fx: Fixture) {
 
 test.describe("results and the observer", () => {
   test("sold and unsold match the server's events, and the purse is the server's", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 2, startInSec: 600, open: 5, bid: 3, gap: 2 });
+    const fx = await seedRoom({ managers: 2, startInSec: 600, lot: 5, gap: 2 });
     const page = await (await contextFor(browser, fx.managers[1].cookie)).newPage();
     await page.goto(auctionUrl(fx));
     await goLive(fx);
@@ -41,7 +41,7 @@ test.describe("results and the observer", () => {
   });
 
   test("a Commissioner without a franchise sees live bids, no bid button and the stated cause", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 2, startInSec: 600, open: 20, bid: 10 });
+    const fx = await seedRoom({ managers: 2, startInSec: 600, lot: 20 });
     const page = await (await contextFor(browser, fx.commissioner)).newPage();
     await page.goto(auctionUrl(fx));
     await expect(page.getByTestId("lobby-admin")).toBeVisible();
