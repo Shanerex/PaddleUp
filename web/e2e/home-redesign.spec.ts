@@ -376,7 +376,7 @@ for (const vp of [
   test(`lobby and season data import at ${vp.width}`, async ({ browser }) => {
     mkdirSync(OUT, { recursive: true });
     test.setTimeout(300_000);
-    const fx = await seedRoom({ managers: 3, startInSec: 600, open: 20, bid: 60, gap: 8 });
+    const fx = await seedRoom({ managers: 3, startInSec: 600, lot: 30, gap: 8 });
     const shot = async (page: Page, name: string) => {
       await page.waitForTimeout(500);
       const base = `${OUT}/${vp.width}-${name}`;
@@ -437,7 +437,7 @@ for (const vp of [
 
 test("auction header is as tall as its mock, h1 margin 0 (AC-12)", async ({ browser }) => {
   test.setTimeout(120_000);
-  const fx = await seedRoom({ managers: 2, startInSec: 4, open: 20, bid: 60 });
+  const fx = await seedRoom({ managers: 2, startInSec: 4, lot: 30 });
   const context = await contextFor(browser, fx.managers[0].cookie, { width: 390, height: 844 });
   const page = await context.newPage();
   await page.goto(`/rooms/${fx.roomId}/auction`);

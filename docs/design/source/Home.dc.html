@@ -359,6 +359,9 @@
                   <div style="display:flex;justify-content:space-between;padding:10px 14px;font-size:13px"><span style="color:var(--ink-2)">Above ₹5 Cr</span><span style="font-family:'DM Mono',monospace">+₹25 L</span></div>
                 </div>
               </div>
+              <!-- bid-timer (2026-12-10, approved): one lot timer for the opening clock and the reset after each bid. 5-30s, default 10s.
+                   Editable here until the auction goes live; after that the Commissioner changes it from the auction's Controls sheet. -->
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--line)"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:14px;font-weight:700">Lot timer</span><span style="font-size:12px;color:var(--ink-2);line-height:1.4">Wait for the first bid, and after each bid. 5 to 30 seconds.</span></div><div style="display:flex;align-items:center;gap:10px"><button data-k="lotSecs" data-d="-1" onClick="{{ adj }}" style="width:36px;height:36px;border:0;border-radius:10px;background:var(--surface-2);cursor:pointer;font-family:'Material Symbols Rounded';font-size:18px;color:var(--ink)">remove</button><span style="font-family:'DM Mono',monospace;font-size:18px;font-weight:500;min-width:36px;text-align:center">{{ f.lotSecs }}s</span><button data-k="lotSecs" data-d="1" onClick="{{ adj }}" style="width:36px;height:36px;border:0;border-radius:10px;background:var(--surface-2);cursor:pointer;font-family:'Material Symbols Rounded';font-size:18px;color:var(--ink)">add</button></div></div>
               <!-- v1: the proxy bids toggle arrives with the proxy-bids feature. -->
             </div>
           </sc-if>
@@ -438,7 +441,7 @@
 <script type="text/x-dc" data-dc-script data-props="{&quot;screen&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;signin&quot;,&quot;hub&quot;,&quot;empty&quot;,&quot;join&quot;,&quot;wizard:1&quot;,&quot;wizard:2&quot;,&quot;wizard:3&quot;,&quot;wizard:4&quot;,&quot;wizard:5&quot;,&quot;wizard:6&quot;,&quot;hubNow&quot;,&quot;wall:many&quot;,&quot;wall:live&quot;,&quot;wall:scheduled&quot;,&quot;wall:scheduledNoTime&quot;,&quot;wall:retention&quot;,&quot;wall:setupAdmin&quot;,&quot;wall:setupAdminOnly&quot;,&quot;wall:setupSeat&quot;,&quot;wall:setupWait&quot;,&quot;wall:season&quot;,&quot;wall:one&quot;,&quot;wall:past&quot;,&quot;wall:lonePast&quot;,&quot;wall:error&quot;,&quot;wall:loading&quot;,&quot;settings:basics&quot;,&quot;settings:squad&quot;,&quot;settings:scoring&quot;,&quot;settings:ai&quot;,&quot;settings:invite&quot;,&quot;settings:locked&quot;,&quot;settings:conflict&quot;,&quot;profile&quot;,&quot;joinCode&quot;,&quot;joinError:invalid&quot;,&quot;joinError:full&quot;,&quot;joinError:locked&quot;,&quot;joinError:limited&quot;,&quot;roomMissing&quot;,&quot;offlinePage&quot;],&quot;default&quot;:&quot;hub&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Prototype&quot;},&quot;mode&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;light&quot;,&quot;dark&quot;],&quot;default&quot;:&quot;light&quot;,&quot;tsType&quot;:&quot;'light'|'dark'&quot;,&quot;section&quot;:&quot;Theme&quot;},&quot;height&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;string&quot;}}">
 class Component extends DCLogic {
   state = { screen: null, step: 1, bp: 'phone', hue: 195, preset: 'standard', mine: false,
-    f: { minM: 2, maxM: 10, purse: 120, sqMin: 18, sqMax: 25, WK: 2, BAT: 5, BOWL: 5, AR: 3, os: 8, proxy: false, ai: true, fit: 1, ceil: 1, scan: 1, scoring: 'default' } };
+    f: { minM: 2, maxM: 10, purse: 120, sqMin: 18, sqMax: 25, WK: 2, BAT: 5, BOWL: 5, AR: 3, os: 8, lotSecs: 10, proxy: false, ai: true, fit: 1, ceil: 1, scan: 1, scoring: 'default' } };
   rootRef = React.createRef();
   componentDidMount() {
     const go = () => {
@@ -543,7 +546,7 @@ class Component extends DCLogic {
       locked: { icon: 'gavel', tileBg: 'var(--bad-tint)', tileInk: 'var(--bad)', title: 'The auction has started', body: "New managers can't join once bidding is live. Catch them next season.", cta: 'Try another code', ctaBg: 'var(--brand)', ctaInk: '#fffaf6', wait: '' },
       limited: { icon: 'hourglass_top', tileBg: 'var(--warn-tint)', tileInk: 'var(--warn-ink)', title: 'Too many tries', body: 'Take a breather. You can try a code again in a minute.', cta: 'Try again in', ctaBg: 'var(--surface-2)', ctaInk: 'var(--ink-3)', wait: '0:42' }
     };
-    const lim = { minM: [2, 12], maxM: [2, 12], purse: [20, 500], sqMin: [11, 30], sqMax: [11, 30], WK: [0, 6], BAT: [0, 10], BOWL: [0, 10], AR: [0, 8], os: [0, 12], fit: [0, 5], ceil: [0, 5], scan: [0, 5] };
+    const lim = { minM: [2, 12], maxM: [2, 12], purse: [20, 500], sqMin: [11, 30], sqMax: [11, 30], WK: [0, 6], BAT: [0, 10], BOWL: [0, 10], AR: [0, 8], os: [0, 12], lotSecs: [5, 30], fit: [0, 5], ceil: [0, 5], scan: [0, 5] };
     return {
       rootRef: this.rootRef, frameH: this.props.height ?? '100vh', wide,
       isSignin: scr === 'signin', notSignin: scr !== 'signin' && scr !== 'offlinePage', isHub: scr === 'hub', isHubEmpty: scr === 'empty', isJoin: scr === 'join', isWizard: scr === 'wizard' || isSet,

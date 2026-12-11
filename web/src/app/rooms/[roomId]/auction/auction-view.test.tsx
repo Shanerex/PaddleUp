@@ -100,7 +100,7 @@ const live = (over: Partial<AuctionState> = {}): AuctionState => ({
   startsAt: "2030-03-01T09:59:00Z",
   serverNow: "2030-03-01T10:00:00Z",
   lastSeq: 3,
-  config: { openSeconds: 30, bidSeconds: 15, gapSeconds: 5, ladder: [] },
+  config: { lotSeconds: 15, openLotSeconds: 15, gapSeconds: 5, ladder: [] },
   lotCount: 6,
   lot,
   lotOpen: true,
@@ -122,6 +122,8 @@ const live = (over: Partial<AuctionState> = {}): AuctionState => ({
   waiting: [],
   resumeLobbySeconds: 120,
   lotsClosed: 0,
+  upcoming: [],
+  upcomingLastSet: false,
   nextBid: 300_000,
   deadline: "2030-03-01T10:00:30Z",
   ...over,
@@ -314,6 +316,35 @@ describe("AuctionView", () => {
       await userEvent.click(within(screen.getByTestId("notice-outbid")).getByRole("button", { name: "Dismiss" }));
       expect(screen.queryByTestId("notice-outbid")).toBeNull();
       expect(screen.getByTestId("notice-admin")).toBeTruthy();
+    });
+  });
+
+  describe("the lot timer notice every manager sees (Explorations 3ai)", () => {
+    const changed = { seq: 4, kind: "lot_timer_changed", lot: null, newLot: null, reason: null, franchiseId: null, amount: null, timer: { from: 15, to: 20 } };
+    const config = { lotSeconds: 15, openLotSeconds: 15, gapSeconds: 5, ladder: [], nextLotNo: 2 };
+
+    it("names the new value, the old one and the lot it starts with, and the open lot's clock stays as it was", async () => {
+      feed.set(snap(live({ config })));
+      render(<AuctionView roomId="r1" />);
+      await screen.findByTestId("bid-button");
+      expect(screen.queryByTestId("notice-admin")).toBeNull();
+
+      act(() => feed.set(snap(live({ lastSeq: 4, config: { ...config, lotSeconds: 20 } }), { adminEvent: changed })));
+
+      const text = (await screen.findByTestId("notice-admin")).textContent ?? "";
+      expect(text).toContain("Lot timer is now 20s");
+      expect(text).toContain("The Commissioner changed it from 15s, starting with Lot 2.");
+      expect(text).toContain("each bid resets the clock to 20s");
+      expect(screen.getByTestId("timer-note").textContent).toBe("opening clock");
+    });
+
+    it("shows nothing for a state that already holds a change (a new tab, a reload)", async () => {
+      feed.set(snap(live({ lastSeq: 9, config: { ...config, lotSeconds: 20 } })));
+      render(<AuctionView roomId="r1" />);
+
+      await screen.findByTestId("bid-button");
+
+      expect(screen.queryByTestId("notice-admin")).toBeNull();
     });
   });
 
@@ -740,7 +771,7 @@ describe("AuctionView chip row and panel sheets", () => {
     feed.set(snap(live()));
     render(<AuctionView roomId="r1" />);
     await screen.findByTestId("squad-chip");
-    expect(order()).toEqual(["rivals-chip", "feed-chip", "squad-chip"]);
+    expect(order()).toEqual(["rivals-chip", "feed-chip", "upcoming-chip", "squad-chip"]);
   });
 
   it("puts Controls first for a Commissioner, and leaves Squad out when they have no franchise", async () => {
@@ -748,13 +779,13 @@ describe("AuctionView chip row and panel sheets", () => {
     vi.mocked(getRoom).mockResolvedValue(room({ myRole: "commissioner" }));
     const { unmount } = render(<AuctionView roomId="r1" />);
     await screen.findByTestId("controls-chip");
-    expect(order()).toEqual(["controls-chip", "rivals-chip", "feed-chip", "squad-chip"]);
+    expect(order()).toEqual(["controls-chip", "rivals-chip", "feed-chip", "upcoming-chip", "squad-chip"]);
     unmount();
 
     vi.mocked(getRoom).mockResolvedValue(room({ myRole: "commissioner", myFranchiseId: null }));
     render(<AuctionView roomId="r1" />);
     await screen.findByTestId("controls-chip");
-    expect(order()).toEqual(["controls-chip", "rivals-chip", "feed-chip"]);
+    expect(order()).toEqual(["controls-chip", "rivals-chip", "feed-chip", "upcoming-chip"]);
   });
 
   it("gives a member watching Rivals and Bids but no Squad chip", async () => {
@@ -762,7 +793,7 @@ describe("AuctionView chip row and panel sheets", () => {
     vi.mocked(getRoom).mockResolvedValue(room({ myFranchiseId: null }));
     render(<AuctionView roomId="r1" />);
     await screen.findByTestId("rivals-chip");
-    expect(order()).toEqual(["rivals-chip", "feed-chip"]);
+    expect(order()).toEqual(["rivals-chip", "feed-chip", "upcoming-chip"]);
   });
 
   it("opens the Rivals and Bids sheets from their chips and closes them", async () => {
@@ -779,6 +810,126 @@ describe("AuctionView chip row and panel sheets", () => {
     const bids = await screen.findByRole("dialog", { name: "Bids on Lot 1" });
     await user.click(within(bids).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("AuctionView Up next (upcoming-lots, Auction A Spotlight 'upcoming' and 'upcomingLast')", () => {
+  const up = (no: number, set: string, over: Record<string, unknown> = {}) => ({ no, role: "gk", name: `Fake ${no}`, tags: ["foreign"], set, basePrice: 300_000, reopened: false, ...over });
+  const midSet = () =>
+    live({
+      lot: { ...lot, no: 42, set: "Set 3" },
+      upcoming: [up(43, "Set 3"), up(44, "Set 3"), up(46, "Set 4"), up(47, "Set 4")],
+      upcomingLastSet: false,
+    });
+
+  it("is in the chip row for every member in a main round, the Commissioner observer included", async () => {
+    for (const over of [{}, { myFranchiseId: null }, { myRole: "commissioner", myFranchiseId: null }]) {
+      vi.mocked(getRoom).mockResolvedValue(room(over));
+      feed.set(snap(midSet()));
+      const { unmount } = render(<AuctionView roomId="r1" />);
+      expect(await screen.findByTestId("upcoming-chip")).toBeTruthy();
+      unmount();
+    }
+  });
+
+  it("is hidden in the accelerated round", async () => {
+    feed.set(snap(live({ round: "accelerated", lot: { ...lot, no: 12 } })));
+    render(<AuctionView roomId="r1" />);
+    await screen.findByTestId("rivals-chip");
+    expect(screen.queryByTestId("upcoming-chip")).toBeNull();
+  });
+
+  it("opens a read-only sheet titled with the count, two groups in the server's order, pack labels and the play-order footnote", async () => {
+    feed.set(snap(midSet()));
+    const user = userEvent.setup();
+    render(<AuctionView roomId="r1" />);
+
+    await user.click(await screen.findByTestId("upcoming-chip"));
+
+    const sheet = await screen.findByRole("dialog", { name: "Up next · 4 lots" });
+    const groups = within(sheet).getAllByTestId("upcoming-group");
+    expect(groups).toHaveLength(2);
+    expect(groups[0].textContent).toContain("Set 3");
+    expect(groups[0].textContent).toContain("Rest of this set");
+    expect(groups[1].textContent).toContain("Set 4");
+    expect(groups[1].textContent).toContain("Next set");
+    const rows = within(sheet).getAllByTestId("upcoming-row");
+    expect(rows.map((r) => within(r).getByTestId("upcoming-no").textContent)).toEqual(["43", "44", "46", "47"]);
+    expect(rows[0].textContent).toContain("Goalkeeper");
+    expect(rows[0].textContent).toContain("Fake 43");
+    expect(rows[0].textContent).toContain("foreign");
+    expect(rows[0].textContent).toContain("BASE");
+    expect(within(rows[0]).getByTestId("upcoming-base").textContent).toBe("€0.3 M");
+    expect(within(sheet).queryByTestId("upcoming-last-note")).toBeNull();
+    expect(sheet.textContent).toContain("Play order as it stands. A re-opened lot comes back next, ahead of this list.");
+    // No actions: the only button is Close.
+    expect(within(sheet).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Close"]);
+  });
+
+  it("says it is the last set and draws one group when no set follows", async () => {
+    feed.set(snap(live({ lot: { ...lot, no: 117, set: "Set 9" }, upcoming: [up(118, "Set 9"), up(119, "Set 9")], upcomingLastSet: true })));
+    const user = userEvent.setup();
+    render(<AuctionView roomId="r1" />);
+
+    await user.click(await screen.findByTestId("upcoming-chip"));
+
+    const sheet = await screen.findByRole("dialog", { name: "Up next · 2 lots" });
+    expect(within(sheet).getAllByTestId("upcoming-group")).toHaveLength(1);
+    expect(within(sheet).getByTestId("upcoming-last-note").textContent).toContain("This is the last set of the main round. Anyone left unsold can come back in the accelerated round.");
+  });
+
+  it("shows a re-opened lot first, under its new number, noted as re-opened", async () => {
+    feed.set(snap(live({ lot: { ...lot, no: 42, set: "Set 3" }, upcoming: [up(120, "Set 2", { name: "Back again", reopened: true }), up(44, "Set 3"), up(46, "Set 4")] })));
+    const user = userEvent.setup();
+    render(<AuctionView roomId="r1" />);
+
+    await user.click(await screen.findByTestId("upcoming-chip"));
+
+    const rows = within(await screen.findByRole("dialog", { name: "Up next · 3 lots" })).getAllByTestId("upcoming-row");
+    expect(within(rows[0]).getByTestId("upcoming-no").textContent).toBe("120");
+    expect(rows[0].textContent).toContain("Back again");
+    const notes = within(await screen.findByRole("dialog", { name: "Up next · 3 lots" })).getAllByTestId("upcoming-group").map((g) => g.textContent);
+    expect(notes[0]).toContain("Re-opened, back next");
+    expect(notes[0]).not.toContain("Next set");
+    expect(notes[1]).toContain("Rest of this set");
+    expect(notes[2]).toContain("Next set");
+  });
+
+  it("draws no group, only the notes, when the server's list is empty", async () => {
+    feed.set(snap(live({ lot: { ...lot, no: 119, set: "Set 9" }, upcoming: [], upcomingLastSet: true })));
+    const user = userEvent.setup();
+    render(<AuctionView roomId="r1" />);
+
+    await user.click(await screen.findByTestId("upcoming-chip"));
+
+    const sheet = await screen.findByRole("dialog", { name: "Up next · 0 lots" });
+    expect(within(sheet).queryAllByTestId("upcoming-group")).toHaveLength(0);
+    expect(within(sheet).getByTestId("upcoming-last-note")).toBeTruthy();
+  });
+
+  it("follows the server while open: the next lot opening changes the list and the title with no reload", async () => {
+    feed.set(snap(midSet()));
+    const user = userEvent.setup();
+    render(<AuctionView roomId="r1" />);
+    await user.click(await screen.findByTestId("upcoming-chip"));
+    await screen.findByRole("dialog", { name: "Up next · 4 lots" });
+
+    act(() => feed.set(snap(live({ lot: { ...lot, no: 43, set: "Set 3" }, upcoming: [up(44, "Set 3"), up(46, "Set 4"), up(47, "Set 4")] }))));
+
+    const sheet = await screen.findByRole("dialog", { name: "Up next · 3 lots" });
+    expect(within(sheet).getAllByTestId("upcoming-no").map((n) => n.textContent)).toEqual(["44", "46", "47"]);
+  });
+
+  it("closes the sheet when the round turns accelerated", async () => {
+    feed.set(snap(midSet()));
+    const user = userEvent.setup();
+    render(<AuctionView roomId="r1" />);
+    await user.click(await screen.findByTestId("upcoming-chip"));
+    await screen.findByRole("dialog", { name: "Up next · 4 lots" });
+
+    act(() => feed.set(snap(live({ round: "accelerated", lot: { ...lot, no: 12 } }))));
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Up next/ })).toBeNull());
   });
 });
 
@@ -1294,7 +1445,7 @@ describe("AuctionView right to match (AuctionRtm, Auction Explorations 3af-3ag)"
       leaderFranchiseId: "fb",
       lot: { ...lot, name: "Fake 1", basePrice: 300_000 },
       deadline: "2030-03-01T10:00:22Z",
-      config: { openSeconds: 30, bidSeconds: 15, gapSeconds: 5, ladder: [{ from: 0, step: 100_000 }] },
+      config: { lotSeconds: 15, openLotSeconds: 15, gapSeconds: 5, ladder: [{ from: 0, step: 100_000 }] },
       cards: [{ franchiseId: "fa", cards: 2 }],
       rtm: { step, rtmFranchiseId: "fa", winnerFranchiseId: "fb", offered: 1_800_000, standing: 1_800_000, nextRaise: 1_900_000, stepSeconds: 30 },
       ...over,

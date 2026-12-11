@@ -66,7 +66,7 @@ for (const size of SIZES) {
   const vp = { width: size.width, height: size.height };
 
   test(`the lobby with Start now at ${size.name}`, async ({ browser }) => {
-    const fx = await seedRoom({ managers: 3, startInSec: 3600, open: 30, bid: 10, gap: 2 });
+    const fx = await seedRoom({ managers: 3, startInSec: 3600, lot: 30, gap: 2 });
     const boss = await (await contextFor(browser, fx.commissioner, vp)).newPage();
     await boss.goto(auctionUrl(fx));
     await expect(boss.getByTestId("start-now")).toBeVisible();
@@ -74,7 +74,7 @@ for (const size of SIZES) {
   });
 
   test(`the Room commish card and the audit log at ${size.name}`, async ({ browser }) => {
-    const fx = await seedRoom({ managers: 2, startInSec: 3600, open: 60, bid: 3, gap: 4 });
+    const fx = await seedRoom({ managers: 2, startInSec: 3600, lot: 5, gap: 4 });
     await control(fx, "start_now");
     await waitPhase(fx, "live");
     await bidAs(fx, fx.managers[0], 1, (await auctionState(fx)).nextBid);
@@ -108,7 +108,7 @@ for (const size of SIZES) {
 
   test(`the Controls sheets, paused, adjourned and the resume lobby at ${size.name}`, async ({ browser }) => {
     test.setTimeout(240_000); // the first pictures load the design source page
-    const fx = await seedRoom({ managers: 2, startInSec: 3600, open: 60, bid: 3, gap: 30 });
+    const fx = await seedRoom({ managers: 2, startInSec: 3600, lot: 15, gap: 30 });
     await control(fx, "start_now");
     await waitPhase(fx, "live");
     const boss = await (await contextFor(browser, fx.commissioner, vp)).newPage();
@@ -142,8 +142,13 @@ for (const size of SIZES) {
     await expect(boss.getByTestId("notice-paused")).toHaveCount(0, { timeout: 4000 });
 
     // A closed lot to re-open: a bid, then the hammer, then the sheet.
-    await bidAs(fx, fx.managers[1], 1, (await auctionState(fx)).nextBid);
-    await expect(boss.getByTestId("stamp-sold")).toBeVisible({ timeout: 8000 });
+    let onBlock = await auctionState(fx);
+    for (let i = 0; i < 400 && !(onBlock.lotOpen && onBlock.currentBid === 0); i++) {
+      await sleep(100);
+      onBlock = await auctionState(fx);
+    }
+    await bidAs(fx, fx.managers[1], onBlock.lot.no, onBlock.nextBid);
+    await expect(boss.getByTestId("stamp-sold")).toBeVisible({ timeout: 25_000 });
     await boss.getByTestId("controls-chip").click();
     await boss.getByTestId("control-reopen").click();
     await boss.getByTestId("reopen-reason").fill("Timer bug on Zoya's phone");

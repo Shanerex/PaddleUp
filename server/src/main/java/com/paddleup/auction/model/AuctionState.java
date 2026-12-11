@@ -34,6 +34,10 @@ import java.util.UUID;
  * the round has. {@code lotsClosed} counts every lot that has closed, sold, unsold or skipped (a
  * main-round lot picked for the accelerated round stays counted; a re-opened lot is taken off).
  *
+ * <p>{@code lotSeconds} is the lot timer in force: the opening clock of the next lot to open.
+ * {@code openLotSeconds} is the value the open (or last) lot opened with, which that lot uses for
+ * every bid reset and for a resume after a restart, so a change applies from the next lot only.
+ *
  * <p>{@code endedAt} is when the auction ended (null until then). {@code waivers} holds, by
  * franchise, the reason the Commissioner gave for waiving its minimums (squad and role) after the
  * auction ended; a franchise with an entry no longer has an open flag.
@@ -49,8 +53,8 @@ public record AuctionState(
     Instant startsAt,
     String startRefusal,
     List<Step> ladder,
-    int openSeconds,
-    int bidSeconds,
+    int lotSeconds,
+    int openLotSeconds,
     int gapSeconds,
     SquadRules squadRules,
     Map<UUID, Lot> catalog,
@@ -197,8 +201,8 @@ public record AuctionState(
     public Instant startsAt;
     public String startRefusal;
     public List<Step> ladder;
-    public int openSeconds;
-    public int bidSeconds;
+    public int lotSeconds;
+    public int openLotSeconds;
     public int gapSeconds;
     public SquadRules squadRules;
     public Map<UUID, Lot> catalog;
@@ -237,8 +241,8 @@ public record AuctionState(
       startsAt = s.startsAt;
       startRefusal = s.startRefusal;
       ladder = s.ladder;
-      openSeconds = s.openSeconds;
-      bidSeconds = s.bidSeconds;
+      lotSeconds = s.lotSeconds;
+      openLotSeconds = s.openLotSeconds;
       gapSeconds = s.gapSeconds;
       squadRules = s.squadRules;
       catalog = s.catalog;
@@ -279,8 +283,8 @@ public record AuctionState(
           startsAt,
           startRefusal,
           ladder,
-          openSeconds,
-          bidSeconds,
+          lotSeconds,
+          openLotSeconds,
           gapSeconds,
           squadRules,
           catalog,

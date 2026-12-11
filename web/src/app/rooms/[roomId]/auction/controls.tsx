@@ -6,6 +6,7 @@ import { useIntentRetry } from "../../../../api/intent";
 import { sendControl, type AuctionState, type ControlAction, type IntentResult } from "../../../../api/client";
 import { controlRefusal, type Notice } from "../../../../auction/copy";
 import { formatLotTime } from "../../../../auction/clock";
+import { LOT_SECONDS_DEFAULT, LOT_SECONDS_MAX, LOT_SECONDS_MIN } from "../../../../rooms/lot-timer";
 import { explainRoomError } from "../../../../rooms/errors";
 import { roleLabel, roleSlot, type PackLabels } from "../../../../rooms/pool";
 import { ScheduleSheet } from "../../../../rooms/schedule-sheet";
@@ -36,11 +37,11 @@ export type ControlsContext = {
   onResync: () => void;
 };
 
-type Mode = "list" | "skip" | "reopen" | "adjourn" | null;
+type Mode = "list" | "skip" | "reopen" | "adjourn" | "timer" | null;
 
 /**
  * The Controls chip and its sheets (Explorations 3n skip-locked list, 3p skip, 3r re-open, 3u
- * adjourn). Shown to the Commissioner only, with or without a franchise. Each button only asks: the
+ * adjourn, 3ah lot timer). Shown to the Commissioner only, with or without a franchise. Each button only asks: the
  * server decides, and what shows afterwards is the server's reply.
  */
 export function Controls({ ctx, children }: { ctx: ControlsContext; children?: ReactNode }) {
@@ -48,6 +49,10 @@ export function Controls({ ctx, children }: { ctx: ControlsContext; children?: R
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
   const { state } = ctx;
+  // The lot timer: the value in force (the next lot to open uses it) and the stepper's pick.
+  const inForce = state.config?.lotSeconds ?? LOT_SECONDS_DEFAULT;
+  const onBlock = state.config?.openLotSeconds ?? inForce;
+  const [picked, setPicked] = useState(inForce);
   const live = state.phase === "live";
   const paused = state.phase === "paused";
   const lot = state.lot ?? null;
@@ -65,7 +70,7 @@ export function Controls({ ctx, children }: { ctx: ControlsContext; children?: R
   // One intent id per tap, kept if the answer is lost so a retry is not read as a new action.
   const intents = useIntentRetry();
 
-  async function ask(action: ControlAction, extra: { lot?: number; reason?: string } = {}) {
+  async function ask(action: ControlAction, extra: { lot?: number; reason?: string; seconds?: number } = {}) {
     if (busy) return;
     setBusy(true);
     ctx.onNotice(null);
@@ -92,6 +97,18 @@ export function Controls({ ctx, children }: { ctx: ControlsContext; children?: R
       sub: paused ? "The timer restarts where it froze." : "Freezes the timer for everyone.",
       on: live || paused,
       onClick: () => void ask(paused ? "resume" : "pause"),
+    },
+    {
+      key: "timer",
+      icon: "timer",
+      label: "Lot timer",
+      sub: `${inForce}s now. A change starts with the next lot.`,
+      // The server takes it in every phase with a live auction; the lobby edits Room settings instead.
+      on: ["live", "paused", "adjourned", "resume_lobby", "main_done", "nominating"].includes(state.phase),
+      onClick: () => {
+        setPicked(inForce);
+        setMode("timer");
+      },
     },
     {
       key: "skip",
@@ -174,6 +191,54 @@ export function Controls({ ctx, children }: { ctx: ControlsContext; children?: R
               <Icon name="open_in_new" size={20} />
             </Link>
             <span className={s.note}>Every control lands in the audit log, and every manager can read it.</span>
+          </div>
+        </Sheet>
+      )}
+      {mode === "timer" && (
+        <Sheet label="Lot timer" title="Lot timer" onClose={closeAll}>
+          <div className={s.body} data-testid="timer-sheet">
+            <p className={s.lede}>How long a lot waits for its first bid, and how long each new bid keeps it open.</p>
+            <div className={s.field}>
+              <span className={s.fieldLabel}>Lot timer</span>
+              <div className={s.timerStepper} role="group" aria-label="Lot timer">
+                <button type="button" className={s.timerBtn} aria-label="Decrease Lot timer" disabled={picked <= LOT_SECONDS_MIN} onClick={() => setPicked((v) => Math.max(LOT_SECONDS_MIN, v - 1))}>
+                  <Icon name="remove" size={22} />
+                </button>
+                <span className={s.timerNum} data-testid="timer-picked" aria-live="polite">
+                  {picked}s
+                </span>
+                <button type="button" className={s.timerBtn} aria-label="Increase Lot timer" disabled={picked >= LOT_SECONDS_MAX} onClick={() => setPicked((v) => Math.min(LOT_SECONDS_MAX, v + 1))}>
+                  <Icon name="add" size={22} />
+                </button>
+              </div>
+              <span className={s.fieldNote}>
+                {LOT_SECONDS_MIN} to {LOT_SECONDS_MAX} seconds, in steps of 1. Now <span className={s.mono}>{inForce}s</span>.
+              </span>
+            </div>
+            <div className={s.block}>
+              <div className={s.blockText}>
+                <span className={s.eyebrow}>STARTS WITH</span>
+                <span className={s.blockName} data-testid="timer-starts-with">
+                  {state.config?.nextLotNo ? `Lot ${state.config.nextLotNo}` : "The next lot"}
+                </span>
+              </div>
+              {open && lot && (
+                <span className={s.keeps} data-testid="timer-keeps">
+                  Lot {lot.no} keeps its
+                  <br />
+                  <span className={s.mono}>{onBlock}s</span> clock
+                </span>
+              )}
+            </div>
+            <div className={s.actions}>
+              <Button variant="outline" size="L" onClick={() => setMode("list")}>
+                Cancel
+              </Button>
+              <Button variant="primary" size="L" busy={busy} disabled={picked === inForce} onClick={() => void ask("lot_timer", { seconds: picked })}>
+                Set to {picked}s
+              </Button>
+            </div>
+            <span className={s.note}>Every manager gets a notice, and the change lands in the audit log.</span>
           </div>
         </Sheet>
       )}

@@ -53,10 +53,10 @@ public abstract class AbstractAuctionIT extends AbstractRoomsIT {
    * players} players at base price 20 over the three test sets, in dataset order.
    */
   protected Room room(int managers, int players) {
-    return room(managers, players, 20, 10, 5);
+    return room(managers, players, 10, 5);
   }
 
-  protected Room room(int managers, int players, int open, int bid, int gap) {
+  protected Room room(int managers, int players, int lot, int gap) {
     ensureSeason();
     Person commissioner = person();
     String roomId = createRoom(commissioner);
@@ -75,7 +75,7 @@ public abstract class AbstractAuctionIT extends AbstractRoomsIT {
     ObjectNode config = (ObjectNode) body(get(commissioner, "/api/rooms/" + roomId)).get("config");
     config.put("purse", 1000).put("squadMin", 1).put("squadMax", 5);
     config.putObject("roleMinimums");
-    config.put("openSeconds", open).put("bidSeconds", bid).put("gapSeconds", gap);
+    config.put("lotSeconds", lot).put("gapSeconds", gap);
     var saved =
         put(
             commissioner,

@@ -347,6 +347,52 @@ describe("RoomWizard settings mode (Home `settings:*`)", () => {
     expect(saveConfig).not.toHaveBeenCalled();
   });
 
+  it("Squad rules has a Lot timer row: 10s when the config has none, steps of 1, never below 5 or above 30 (bid-timer AC-1, AC-17)", async () => {
+    const user = userEvent.setup();
+    settings(3, { config: { ...config, lotSeconds: 5 } });
+    const group = await screen.findByRole("group", { name: "Lot timer" });
+    expect(within(group).getByText("5s")).toBeTruthy();
+    expect((within(group).getByRole("button", { name: "Decrease Lot timer" }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(within(group).getByRole("button", { name: "Increase Lot timer" }));
+    expect(within(group).getByText("6s")).toBeTruthy();
+    cleanup();
+
+    settings(3, { config: { ...config, lotSeconds: 30 } });
+    const top = await screen.findByRole("group", { name: "Lot timer" });
+    expect((within(top).getByRole("button", { name: "Increase Lot timer" }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(within(top).getByRole("button", { name: "Decrease Lot timer" }));
+    expect(within(top).getByText("29s")).toBeTruthy();
+    cleanup();
+
+    settings(3);
+    const none = await screen.findByRole("group", { name: "Lot timer" });
+    expect(within(none).getByText("10s")).toBeTruthy();
+    expect(screen.getByText("Wait for the first bid, and after each bid. 5 to 30 seconds.")).toBeTruthy();
+  });
+
+  it("saves the Lot timer with the section when the Commissioner changes it", async () => {
+    const user = userEvent.setup();
+    settings(3);
+    const group = await screen.findByRole("group", { name: "Lot timer" });
+    await user.click(within(group).getByRole("button", { name: "Increase Lot timer" }));
+    await user.click(within(group).getByRole("button", { name: "Increase Lot timer" }));
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    await waitFor(() => expect(saveConfig).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(saveConfig).mock.calls[0][2]).toMatchObject({ lotSeconds: 12 });
+  });
+
+  it("shows the Lot timer read-only once the auction is live (bid-timer AC-3)", async () => {
+    settings(3, { state: "auction_live", config: { ...config, lotSeconds: 14 } });
+
+    const group = await screen.findByRole("group", { name: "Lot timer" });
+
+    expect(within(group).getByText("14s")).toBeTruthy();
+    expect((within(group).getByRole("button", { name: "Increase Lot timer" }) as HTMLButtonElement).matches(":disabled")).toBe(true);
+    expect((within(group).getByRole("button", { name: "Decrease Lot timer" }) as HTMLButtonElement).matches(":disabled")).toBe(true);
+  });
+
   it("keeps the server value and stays put on a stale version (AC-7)", async () => {
     vi.mocked(saveConfig).mockRejectedValueOnce(new ApiError(409, { error: "stale_version" }));
     const user = userEvent.setup();

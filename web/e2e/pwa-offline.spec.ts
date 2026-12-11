@@ -140,7 +140,7 @@ test.describe("offline standings and squads", () => {
 
   test("a page never opened, and any other room page, show the plain offline fallback; the auction keeps its reconnecting state", async ({ browser }) => {
     test.setTimeout(180_000);
-    const fx = await seedRoom({ managers: 2, startInSec: 600, open: 30, bid: 20 });
+    const fx = await seedRoom({ managers: 2, startInSec: 600, lot: 30 });
     const context = await contextFor(browser, fx.managers[0].cookie);
     const page = await context.newPage();
     await visit(page, standingsUrl(fx), "standings");
@@ -204,7 +204,7 @@ test.describe("offline standings and squads", () => {
 
   test("squads then the auction by the nav link, then offline: the auction shows its reconnecting state, not the saved lot", async ({ browser }) => {
     test.setTimeout(180_000);
-    const fx = await seedRoom({ managers: 2, startInSec: 600, open: 30, bid: 20 });
+    const fx = await seedRoom({ managers: 2, startInSec: 600, lot: 30 });
     const context = await contextFor(browser, fx.managers[0].cookie, { width: 1440, height: 900 });
     const page = await context.newPage();
     await visit(page, squadsUrl(fx), "squad-panel");

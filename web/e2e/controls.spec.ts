@@ -58,7 +58,7 @@ async function shoot(page: Page, size: string, name: string) {
 
 test.describe("Commissioner controls", () => {
   test("Start now goes live, logged before the go-live, and a manager sees no button", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 2, startInSec: 3600, open: 30, bid: 10, gap: 2 });
+    const fx = await seedRoom({ managers: 2, startInSec: 3600, lot: 30, gap: 2 });
     const boss = await (await contextFor(browser, fx.commissioner)).newPage();
     const manager = await (await contextFor(browser, fx.managers[0].cookie)).newPage();
     await boss.goto(auctionUrl(fx));
@@ -78,7 +78,7 @@ test.describe("Commissioner controls", () => {
   });
 
   test("pause and resume from the sheet reach a manager's tab, a new tab and a reload", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 2, startInSec: 3600, open: 60, bid: 10, gap: 2 });
+    const fx = await seedRoom({ managers: 2, startInSec: 3600, lot: 30, gap: 2 });
     await control(fx, "start_now");
     await waitPhase(fx, "live");
     const boss = await (await contextFor(browser, fx.commissioner)).newPage();
@@ -116,7 +116,7 @@ test.describe("Commissioner controls", () => {
   });
 
   test("skip works before the first bid and is locked once a bid lands; a manager sees the skip", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 2, startInSec: 3600, open: 60, bid: 10, gap: 3 });
+    const fx = await seedRoom({ managers: 2, startInSec: 3600, lot: 30, gap: 3 });
     await control(fx, "start_now");
     await waitPhase(fx, "live");
     const boss = await (await contextFor(browser, fx.commissioner)).newPage();
@@ -143,7 +143,7 @@ test.describe("Commissioner controls", () => {
   });
 
   test("re-open needs a reason, and every manager sees it", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 2, startInSec: 3600, open: 60, bid: 3, gap: 20 });
+    const fx = await seedRoom({ managers: 2, startInSec: 3600, lot: 5, gap: 20 });
     await control(fx, "start_now");
     await waitPhase(fx, "live");
     await bidAs(fx, fx.managers[1], 1, (await auctionState(fx)).nextBid);
@@ -162,6 +162,7 @@ test.describe("Commissioner controls", () => {
     await submit.click();
 
     // The lot comes back under a new number (queue head), and the notice names that one (CR3-4).
+    await expect(manager.getByTestId("notice-admin")).toContainText("is back");
     const s = await auctionState(fx);
     expect(s.nextLot.no).toBeGreaterThan(1);
     await expect(manager.getByTestId("notice-admin")).toContainText(`Lot ${s.nextLot.no} is back`);
@@ -170,7 +171,7 @@ test.describe("Commissioner controls", () => {
   });
 
   test("adjourn locks the auction across a reload; Resume now opens the lobby, then the lot goes live", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 2, startInSec: 3600, open: 60, bid: 10, gap: 2 });
+    const fx = await seedRoom({ managers: 2, startInSec: 3600, lot: 30, gap: 2 });
     await control(fx, "start_now");
     await waitPhase(fx, "live");
     const boss = await (await contextFor(browser, fx.commissioner)).newPage();
@@ -206,7 +207,7 @@ test.describe("Commissioner controls", () => {
 
   for (const size of SIZES) {
     test(`the Commissioner's controls sheet and the adjourned view at ${size.name}`, async ({ browser }) => {
-      const fx = await seedRoom({ managers: 2, startInSec: 3600, open: 60, bid: 10, gap: 2 });
+      const fx = await seedRoom({ managers: 2, startInSec: 3600, lot: 30, gap: 2 });
       await control(fx, "start_now");
       await waitPhase(fx, "live");
       await bidAs(fx, fx.managers[0], 1, (await auctionState(fx)).nextBid);
@@ -247,7 +248,7 @@ const eventCount = async (fx: Fixture) => (await call(fx.commissioner, "GET", `/
 for (const size of SIZES) {
   test(`end of main, picks, End round and the accelerated lots at ${size.name}`, async ({ browser }) => {
     test.setTimeout(240_000);
-    const fx = await seedRoom({ managers: 2, startInSec: 3600, open: 60, bid: 3, gap: 0 });
+    const fx = await seedRoom({ managers: 2, startInSec: 3600, lot: 5, gap: 0 });
     await control(fx, "start_now");
     await waitPhase(fx, "live");
     await toMainDone(fx);
@@ -339,7 +340,7 @@ for (const size of SIZES) {
 
 test("End the auction from main done ends it; End round with no picks ends it too", async ({ browser }) => {
   test.setTimeout(240_000);
-  const a = await seedRoom({ managers: 2, startInSec: 3600, open: 60, bid: 3, gap: 0 });
+  const a = await seedRoom({ managers: 2, startInSec: 3600, lot: 5, gap: 0 });
   await control(a, "start_now");
   await waitPhase(a, "live");
   await toMainDone(a);
@@ -351,7 +352,7 @@ test("End the auction from main done ends it; End round with no picks ends it to
   await expect(mgrA.getByTestId("summary")).toBeVisible({ timeout: 6000 });
   expect((await auctionState(a)).phase).toBe("ended");
 
-  const b = await seedRoom({ managers: 2, startInSec: 3600, open: 60, bid: 3, gap: 0 });
+  const b = await seedRoom({ managers: 2, startInSec: 3600, lot: 5, gap: 0 });
   await control(b, "start_now");
   await waitPhase(b, "live");
   await toMainDone(b);

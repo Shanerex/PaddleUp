@@ -81,7 +81,7 @@ const rows = (page: Page) => page.getByTestId("squad-player");
 
 test.describe("squads", () => {
   test("a hammer reaches the open view with no reload, a new tab and the auction sheet agree, at 390 and 1440", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 2, startInSec: 600, open: 8, bid: 3, gap: 8, squadMin: 3, roleMinimums: { gk: 1, def: 2 } });
+    const fx = await seedRoom({ managers: 2, startInSec: 600, lot: 5, gap: 8, squadMin: 3, roleMinimums: { gk: 1, def: 2 } });
     const me = await (await contextFor(browser, fx.managers[0].cookie)).newPage();
     await me.goto(`/rooms/${fx.roomId}/squads`);
 
@@ -161,7 +161,7 @@ test.describe("squads", () => {
   });
 
   test("a tab with no live socket still follows the hammers by fetching the state, and says so", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 2, startInSec: 600, open: 8, bid: 3, gap: 2, squadMin: 3 });
+    const fx = await seedRoom({ managers: 2, startInSec: 600, lot: 5, gap: 2, squadMin: 3 });
     await goLive(fx);
     const context = await contextFor(browser, fx.managers[1].cookie);
     const stale = await context.newPage();

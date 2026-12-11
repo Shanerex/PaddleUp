@@ -61,10 +61,11 @@ final class AuctionViews {
     AuctionConfigDto config =
         started
             ? new AuctionConfigDto(
-                s.openSeconds(),
-                s.bidSeconds(),
+                s.lotSeconds(),
+                s.openLotSeconds(),
                 s.gapSeconds(),
-                s.ladder().stream().map(x -> new StepDto(x.from(), x.step())).toList())
+                s.ladder().stream().map(x -> new StepDto(x.from(), x.step())).toList(),
+                s.queue().isEmpty() ? null : s.queue().getFirst())
             : null;
     List<StandingDto> standings =
         s.purses().entrySet().stream()
@@ -81,6 +82,7 @@ final class AuctionViews {
                             .toList()))
             .toList();
     AccelSlot slot = s.lot() == null ? null : s.accel().get(s.lot().no());
+    UpcomingLots.View upcoming = UpcomingLots.of(s);
     return new AuctionStateDto(
         s.phase().value(),
         s.startsAt(),
@@ -132,7 +134,9 @@ final class AuctionViews {
         RetentionViews.mode(s),
         RetentionViews.retention(s, viewerFranchise, commissioner),
         RetentionViews.rtm(s),
-        RetentionViews.cards(s));
+        RetentionViews.cards(s),
+        upcoming.lots(),
+        upcoming.lastSet());
   }
 
   /** Players kept before the auction: their lots are numbered after the ones that are played. */

@@ -654,7 +654,7 @@ final class AuctionRunner {
     kept.forEach(k -> purses.merge(k.franchise(), -k.cost(), Long::sum));
     List<Step> ladder =
         inputs.config().incrementLadder().stream().map(s -> new Step(s.from(), s.step())).toList();
-    int open = inputs.config().openSeconds();
+    int lotSeconds = inputs.config().lotSeconds();
     long seq = state.lastSeq() + 1;
     List<UUID> playable =
         lots.subList(0, lots.size() - kept.size()).stream().map(Lot::playerId).toList();
@@ -664,14 +664,13 @@ final class AuctionRunner {
                 seq,
                 now,
                 ladder,
-                open,
-                inputs.config().bidSeconds(),
+                lotSeconds,
                 inputs.config().gapSeconds(),
                 purses,
                 playable,
                 squadRules(inputs),
                 retentionPayload(window, kept, active, inputs)),
-            Events.lotOpened(seq + 1, now, 1, now.plus(Duration.ofSeconds(open))));
+            Events.lotOpened(seq + 1, now, 1, now.plus(Duration.ofSeconds(lotSeconds))));
 
     AuctionState.Builder frozen = state.edit();
     frozen.catalog = byPlayer(lots);

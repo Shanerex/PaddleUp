@@ -79,6 +79,8 @@ export function auditText(e: AuditEntry, n: Names): string {
       return `Commissioner adjourned the auction${str(d.resumeAt) ? ` until ${n.local(String(d.resumeAt))}` : ""}`;
     case "resume_time_changed":
       return `Commissioner changed the resume time${str(d.to) ? ` to ${n.local(String(d.to))}` : ""}`;
+    case "lot_timer_changed":
+      return num(d.from) !== null && num(d.to) !== null ? `Lot timer ${d.from}s to ${d.to}s` : "Commissioner changed the lot timer";
     case "resume_lobby_opened":
       return "The resume lobby opened";
     case "main_done":

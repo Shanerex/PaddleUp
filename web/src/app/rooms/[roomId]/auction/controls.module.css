@@ -266,3 +266,60 @@
 .actions > :last-child {
   flex: 1;
 }
+
+/* Lot timer sheet (Auction A Spotlight scene timer, Explorations 3ah): a 56 well with 44 buttons. */
+.timerStepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  padding: 0 6px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.timerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.timerBtn:disabled {
+  color: var(--ink-3);
+  cursor: default;
+}
+
+.timerNum {
+  font-family: var(--font-mono, "DM Mono", monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.fieldNote {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.fieldNote .mono {
+  color: var(--ink);
+}
+
+.mono {
+  font-family: var(--font-mono, "DM Mono", monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.keeps {
+  font-size: 12px;
+  color: var(--ink-2);
+  text-align: right;
+  line-height: 1.4;
+}

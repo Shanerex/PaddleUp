@@ -38,13 +38,12 @@ class RoomConfigValidator {
   static final int RULE_ID_MAX = 60;
 
   /**
-   * Auction timers, in seconds: how long a lot waits for a bid, a bid keeps it open, and the gap.
+   * Auction timers, in seconds: the one lot timer (opening clock and reset after every bid) and the
+   * gap between lots.
    */
-  static final int OPEN_SECONDS_MIN = 5;
+  static final int LOT_SECONDS_MIN = RoomConfigDto.MIN_LOT_SECONDS;
 
-  static final int OPEN_SECONDS_MAX = 120;
-  static final int BID_SECONDS_MIN = 3;
-  static final int BID_SECONDS_MAX = 60;
+  static final int LOT_SECONDS_MAX = RoomConfigDto.MAX_LOT_SECONDS;
   static final int GAP_SECONDS_MIN = 0;
   static final int GAP_SECONDS_MAX = 30;
 
@@ -201,8 +200,7 @@ class RoomConfigValidator {
   }
 
   private static void timers(RoomConfigDto c, List<Violation> out) {
-    timer("openSeconds", c.openSeconds(), OPEN_SECONDS_MIN, OPEN_SECONDS_MAX, out);
-    timer("bidSeconds", c.bidSeconds(), BID_SECONDS_MIN, BID_SECONDS_MAX, out);
+    timer("lotSeconds", c.lotSeconds(), LOT_SECONDS_MIN, LOT_SECONDS_MAX, out);
     timer("gapSeconds", c.gapSeconds(), GAP_SECONDS_MIN, GAP_SECONDS_MAX, out);
     timer("rtmInvokeSeconds", c.rtmInvokeSeconds(), RTM_SECONDS_MIN, RTM_SECONDS_MAX, out);
     timer("rtmRaiseSeconds", c.rtmRaiseSeconds(), RTM_SECONDS_MIN, RTM_SECONDS_MAX, out);

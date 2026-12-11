@@ -82,7 +82,7 @@ test.describe("bidding", () => {
 
   for (const size of sizes) {
     test(`boxes stay put over 20 bid broadcasts, and the dock sits in the thumb zone at ${size.name}`, async ({ browser }) => {
-      const fx = await seedRoom({ managers: 3, startInSec: 600, open: 30, bid: 30 });
+      const fx = await seedRoom({ managers: 3, startInSec: 600, lot: 30 });
       const page = await (await contextFor(browser, fx.managers[0].cookie, size)).newPage();
       await page.goto(auctionUrl(fx));
       await goLive(fx);

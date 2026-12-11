@@ -101,6 +101,16 @@ class AuctionRecoveryIT extends AbstractAuctionIT {
           Map.of("intentId", intent.toString(), "action", action));
     }
 
+    ResponseEntity<String> lotTimer(Room room, int seconds) {
+      return call(
+          HttpMethod.POST,
+          room,
+          "/controls",
+          room.commissioner(),
+          Map.of(
+              "intentId", UUID.randomUUID().toString(), "action", "lot_timer", "seconds", seconds));
+    }
+
     private ResponseEntity<String> call(
         HttpMethod method, Room room, String path, Person who, Object payload) {
       var headers = new HttpHeaders();
@@ -154,6 +164,31 @@ class AuctionRecoveryIT extends AbstractAuctionIT {
       assertThat(lastSeq(room)).isEqualTo(seq);
       var next = restarted.bid(room, room.manager(1), UUID.randomUUID(), 1, 35);
       assertThat(body(next).get("seq").asLong()).isEqualTo(seq + 1);
+    }
+  }
+
+  /** upcoming-lots AC-2: the list is rebuilt from the log, a skip and a re-open included. */
+  @Test
+  void aRestartRebuildsTheSameUpcomingListAfterASkipAndAReopen() {
+    Room room = room(2, 6);
+    goLive(room);
+    bid(room, room.manager(0), 1, 20);
+    advance(10);
+    tick();
+    advance(5);
+    tick();
+    assertThat(outcome(control(room, "reopen", "lot", 1, "reason", "Wrong player")))
+        .isEqualTo("accepted");
+    assertThat(outcome(control(room, "skip", "lot", 2))).isEqualTo("accepted");
+    JsonNode before = state(room, room.commissioner());
+    assertThat(before.get("upcoming")).isNotEmpty();
+    assertThat(before.get("upcoming").get(0).get("no").asInt()).isEqualTo(7);
+
+    try (Server restarted = new Server(clock.instant())) {
+      JsonNode after = restarted.state(room, room.commissioner());
+
+      assertThat(after.get("upcoming")).isEqualTo(before.get("upcoming"));
+      assertThat(after.get("upcomingLastSet")).isEqualTo(before.get("upcomingLastSet"));
     }
   }
 
@@ -379,6 +414,58 @@ class AuctionRecoveryIT extends AbstractAuctionIT {
     }
   }
 
+  /** Lot timer AC-10: the lot keeps its opening value across a restart; the next lot is new. */
+  @Test
+  void aChangeDuringAnOpenLotThenARestartResumesTheLotOnItsOpeningValueAndTheNextOnTheNew() {
+    Room room = room(2, 6);
+    goLive(room);
+    advance(2);
+    assertThat(outcome(control(room, "lot_timer", "seconds", 20))).isEqualTo("accepted");
+    long seq = lastSeq(room);
+
+    // The server is down past the lot's deadline.
+    try (Server restarted = new Server(T0.plusSeconds(500))) {
+      JsonNode state = restarted.state(room, room.commissioner());
+      assertThat(state.get("config").get("lotSeconds").asInt()).isEqualTo(20);
+      assertThat(state.get("config").get("openLotSeconds").asInt()).isEqualTo(10);
+      assertThat(state.get("lot").get("no").asInt()).isEqualTo(1);
+      assertThat(state.get("deadline").asText()).isEqualTo(T0.plusSeconds(510).toString());
+      assertThat(eventCount(room, "lot_resumed")).isEqualTo(1);
+      assertThat(lastSeq(room)).isEqualTo(seq + 1);
+
+      var bid = restarted.bid(room, room.manager(0), UUID.randomUUID(), 1, 20);
+      assertThat(outcome(bid)).isEqualTo("accepted");
+      restarted.clock.freeze(T0.plusSeconds(500 + 10));
+      restarted.tick();
+      restarted.clock.freeze(T0.plusSeconds(500 + 15));
+      restarted.tick();
+      JsonNode next = restarted.state(room, room.commissioner());
+      assertThat(next.get("lot").get("no").asInt()).isEqualTo(2);
+      assertThat(next.get("deadline").asText()).isEqualTo(T0.plusSeconds(500 + 15 + 20).toString());
+    }
+  }
+
+  @Test
+  void aRestartWithNoChangeKeepsTheValueAndAChangeSurvivesWithoutAnOpenLotDeadlineMove() {
+    Room room = room(2, 6);
+    goLive(room);
+    JsonNode before = state(room, room.commissioner());
+
+    try (Server restarted = new Server(clock.instant())) {
+      JsonNode after = restarted.state(room, room.commissioner());
+      assertThat(after.get("config")).isEqualTo(before.get("config"));
+      assertThat(after.get("config").get("lotSeconds").asInt()).isEqualTo(10);
+      assertThat(eventCount(room, "lot_timer_changed")).isZero();
+      assertThat(outcome(restarted.lotTimer(room, 12))).isEqualTo("accepted");
+    }
+    try (Server again = new Server(clock.instant())) {
+      JsonNode after = again.state(room, room.commissioner());
+      assertThat(after.get("config").get("lotSeconds").asInt()).isEqualTo(12);
+      assertThat(after.get("config").get("openLotSeconds").asInt()).isEqualTo(10);
+      assertThat(after.get("deadline").asText()).isEqualTo(before.get("deadline").asText());
+    }
+  }
+
   @Test
   void aStartPassedInDowntimeGoesLive() {
     Room room = room(2, 6);
@@ -390,7 +477,7 @@ class AuctionRecoveryIT extends AbstractAuctionIT {
 
       assertThat(state.get("phase").asText()).isEqualTo("live");
       assertThat(state.get("lot").get("no").asInt()).isEqualTo(1);
-      assertThat(state.get("deadline").asText()).isEqualTo(T0.plusSeconds(50).toString());
+      assertThat(state.get("deadline").asText()).isEqualTo(T0.plusSeconds(40).toString());
       assertThat(eventCount(room, "auction_started")).isEqualTo(1);
     }
   }

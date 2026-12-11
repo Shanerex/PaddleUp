@@ -94,7 +94,7 @@ const opl = await makeRoom({
 
 // ---------------------------------------------------------------------------------------------
 step("Sunday Smashers (bots play a short auction to the end)");
-const smashConfig = { squadMin: 5, squadMax: 6, roleMinimums: { WK: 1, BAT: 1, BOWL: 1, AR: 1 }, categoryQuotas: { "overseas-cap": 3 }, openSeconds: 5, bidSeconds: 3, gapSeconds: 0 };
+const smashConfig = { squadMin: 5, squadMax: 6, roleMinimums: { WK: 1, BAT: 1, BOWL: 1, AR: 1 }, categoryQuotas: { "overseas-cap": 3 }, lotSeconds: 5, gapSeconds: 0 };
 const ss = await makeRoom({
   owner: "cara", name: "Sunday Smashers", competition: "IPL 2027", config: smashConfig,
   franchise: F("Crimson Kings", "crimson", "CK"),
@@ -207,7 +207,7 @@ const liveSeats = [
 ];
 const dc = await makeRoom({
   owner: "cara", name: "Demo Cup", competition: "IPL 2027 mock auction",
-  config: { purse: 9000, squadMin: 9, squadMax: 12, roleMinimums: { WK: 1, BAT: 3, BOWL: 3, AR: 2 }, categoryQuotas: { "overseas-cap": 4 }, openSeconds: 15, bidSeconds: 10, gapSeconds: 4 },
+  config: { purse: 9000, squadMin: 9, squadMax: 12, roleMinimums: { WK: 1, BAT: 3, BOWL: 3, AR: 2 }, categoryQuotas: { "overseas-cap": 4 }, lotSeconds: 10, gapSeconds: 4 },
   franchise: liveSeats[0].f,
   joiners: liveSeats.slice(1).map((s) => [s.key, s.f]),
 });

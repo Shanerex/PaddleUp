@@ -167,11 +167,13 @@ export function buildView(input: ViewInput): AuctionView {
     : running
       ? live
       : (input.frozenLeft ?? (status === "sold" || status === "unsold" || status === "ended" ? 0 : live));
-  const total = (state?.currentBid ?? 0) > 0 ? (state?.config?.bidSeconds ?? 0) : (state?.config?.openSeconds ?? 0);
+  // One lot timer: the opening clock and every bid reset use the value the open lot opened with, so a
+  // change in force for the next lot never rescales the lot on the block.
+  const total = state?.config?.openLotSeconds ?? 0;
   const timePct = timeLeftMs !== null && total > 0 ? Math.max(0, Math.min(100, (timeLeftMs / (total * 1000)) * 100)) : 0;
   const urgent = running && input.synced && timeLeftMs !== null && Math.ceil(timeLeftMs / 1000) <= 5 && timeLeftMs >= 0;
 
-  const bidSeconds = state?.config?.bidSeconds;
+  const lotSeconds = state?.config?.openLotSeconds;
   const timerNote = !online
     ? "WAITING"
     : status === "paused"
@@ -184,8 +186,8 @@ export function buildView(input: ViewInput): AuctionView {
           ? "GOING…"
           : status === "open"
             ? "opening clock"
-            : bidSeconds
-              ? `resets to ${bidSeconds}s`
+            : lotSeconds
+              ? `resets to ${lotSeconds}s`
               : "";
 
   const last = state?.lastResult;

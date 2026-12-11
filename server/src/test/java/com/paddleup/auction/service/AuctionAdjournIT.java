@@ -68,7 +68,7 @@ class AuctionAdjournIT extends AbstractAuctionIT {
     advance(1000);
     assertThat(outcome(control(room, "adjourn", "resumeAt", in(60).toString())))
         .isEqualTo("accepted");
-    assertThat(view(room).get("heldMs").asLong()).isEqualTo(15_000);
+    assertThat(view(room).get("heldMs").asLong()).isEqualTo(5_000);
   }
 
   @Test
@@ -207,7 +207,7 @@ class AuctionAdjournIT extends AbstractAuctionIT {
 
     JsonNode live = view(room);
     assertThat(live.get("phase").asText()).isEqualTo("live");
-    assertThat(Instant.parse(live.get("deadline").asText())).isEqualTo(in(12));
+    assertThat(Instant.parse(live.get("deadline").asText())).isEqualTo(in(2));
     assertThat(seqOf(room, "start_now")).isLessThan(seqOf(room, "resumed"));
   }
 

@@ -16,8 +16,8 @@ export type LobbyProps = {
   members: Member[];
   /** ISO start time from the server. */
   startsAt: string;
-  /** The lot timer from the auction state; absent until the server sends it, and then no timer rule shows. */
-  timer?: { openSeconds?: number; bidSeconds?: number };
+  /** The one lot timer from the server (the room config before go-live); absent until it sends one, and then no timer rule shows. */
+  timer?: { lotSeconds?: number };
   /** Ms to the start, negative once past it; frozen while offline. Null before the first server sample. */
   untilStartMs: number | null;
   connected: string[];
@@ -180,9 +180,7 @@ export function Lobby(p: LobbyProps) {
               {caps.map((c) => (
                 <Rule key={c.id} label={c.label.toUpperCase()} value={`≤ ${c.max}`} />
               ))}
-              {p.timer?.openSeconds !== undefined && p.timer.bidSeconds !== undefined && (
-                <Rule label="TIMER" value={`${p.timer.openSeconds}s open · ${p.timer.bidSeconds}s per bid`} />
-              )}
+              {p.timer?.lotSeconds !== undefined && <Rule label="TIMER" value={`${p.timer.lotSeconds}s per lot`} />}
             </div>
             <span className={s.note}>Bids are final. The app won&apos;t let you bid past what you need to fill your minimums at base price.</span>
           </section>

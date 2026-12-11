@@ -1,6 +1,6 @@
 import { rtmRefusal } from "./copy";
 import { describe, expect, it } from "vitest";
-import { adjournedLine, rejectedNotice, reopenedNotice } from "./copy";
+import { adjournedLine, controlRefusal, rejectedNotice, reopenedNotice, timerChangedNotice } from "./copy";
 
 describe("rejectedNotice", () => {
   it("has its own words for every phase code a bid can still get", () => {
@@ -26,6 +26,27 @@ describe("adjournedLine", () => {
 describe("reopenedNotice", () => {
   it("names the lot number given", () => {
     expect(reopenedNotice(12, "timer bug", null).title).toBe("Lot 12 is back");
+  });
+});
+
+describe("timerChangedNotice", () => {
+  it("names the new value, the old one and the lot it starts with", () => {
+    const n = timerChangedNotice(15, 20, 43);
+    expect(n.title).toBe("Lot timer is now 20s");
+    expect(n.body).toBe("The Commissioner changed it from 15s, starting with Lot 43. Every lot opens with 20s and each bid resets the clock to 20s.");
+  });
+
+  it("says the next lot when none is queued", () => {
+    expect(timerChangedNotice(10, 5, null).body).toContain("starting with the next lot.");
+  });
+});
+
+describe("controlRefusal for the lot timer", () => {
+  it("says the value is already in force, and that nothing changed", () => {
+    expect(controlRefusal("lot_timer", "unchanged", null, null)).toEqual({
+      title: "Couldn't change the lot timer",
+      body: "The lot timer is already that value. Nothing changed.",
+    });
   });
 });
 

@@ -166,7 +166,7 @@ class AuctionBidIT extends AbstractAuctionIT {
   void aBidJustBeforeTheDeadlineCounts() {
     Room room = room(2, 6);
     goLive(room);
-    advance(19);
+    advance(9);
 
     assertThat(outcome(bid(room, room.manager(0), 1, 20))).isEqualTo("accepted");
     advance(9);

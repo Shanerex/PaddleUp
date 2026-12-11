@@ -48,15 +48,7 @@ final class SquadScenario {
     long seq = 1;
     log.add(
         Events.auctionStarted(
-            seq++,
-            T0,
-            List.of(new Step(0, 5)),
-            20,
-            10,
-            5,
-            Map.of(A, purse, B, purse),
-            order,
-            rules));
+            seq++, T0, List.of(new Step(0, 5)), 10, 5, Map.of(A, purse, B, purse), order, rules));
     for (int lot = 1; lot <= wins.size(); lot++) {
       log.add(Events.lotOpened(seq++, T0, lot, T0.plusSeconds(20)));
       log.add(Events.lotSold(seq++, T0, lot, wins.get(lot - 1), pool.get(lot - 1).base()));

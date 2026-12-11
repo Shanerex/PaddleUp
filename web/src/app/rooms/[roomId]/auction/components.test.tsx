@@ -43,8 +43,7 @@ const config = {
   squadMax: 18,
   roleMinimums: { gk: 1, def: 3 },
   categoryQuotas: { "foreign-cap": 4 },
-  openSeconds: 30,
-  bidSeconds: 15,
+  lotSeconds: 15,
 } as unknown as Room["config"];
 const lot = { no: 3, playerId: "p", name: "Fake 3", country: "Spain", role: "gk", tags: ["foreign"], set: "Keepers", position: 2, basePrice: 300_000 };
 
@@ -196,7 +195,7 @@ function view(over: Partial<ViewInput> = {}, st: Record<string, unknown> = {}) {
       lotsClosed: 0,
       nextBid: 400_000,
       deadline: "2030-01-01T00:00:10Z",
-      config: { openSeconds: 30, bidSeconds: 15, gapSeconds: 5, ladder: [] },
+      config: { lotSeconds: 15, openLotSeconds: 15, gapSeconds: 5, ladder: [] },
       ...st,
     } as never,
     connection: "live",
@@ -378,9 +377,9 @@ describe("Lobby Start now", () => {
 });
 
 describe("Lobby", () => {
-  it("shows the timer rule from the server's auction config, and no invented numbers without it (review 7)", () => {
-    const { unmount } = lobby({ timer: { openSeconds: 45, bidSeconds: 12 } });
-    expect(screen.getByText("45s open · 12s per bid")).toBeTruthy();
+  it("shows the one lot timer from the server's config, and no invented numbers without it (review 7)", () => {
+    const { unmount } = lobby({ timer: { lotSeconds: 12 } });
+    expect(screen.getByText("12s per lot")).toBeTruthy();
     unmount();
     lobby();
     expect(screen.queryByText("TIMER")).toBeNull();

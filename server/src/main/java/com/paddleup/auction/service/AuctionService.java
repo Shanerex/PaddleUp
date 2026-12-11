@@ -36,6 +36,7 @@ import com.paddleup.auction.model.Reason;
 import com.paddleup.auction.model.RetentionPicks;
 import com.paddleup.auction.repository.AuctionEventRepository;
 import com.paddleup.rooms.dto.RoomAccessDto;
+import com.paddleup.rooms.dto.RoomConfigDto;
 import com.paddleup.rooms.dto.RoomState;
 import com.paddleup.rooms.exception.RoomForbiddenException;
 import com.paddleup.rooms.service.AuctionRoomPort;
@@ -339,10 +340,30 @@ public class AuctionService {
     if (!access.commissioner()) {
       throw new RoomForbiddenException("Only the Commissioner can do this");
     }
+    int seconds = 0;
+    if (action == Control.Action.LOT_TIMER) {
+      seconds = lotSeconds(request.seconds());
+    }
     var control =
         new Control(
-            action, request.intentId(), caller.value(), lot, request.reason(), request.resumeAt());
+            action,
+            request.intentId(),
+            caller.value(),
+            lot,
+            request.reason(),
+            request.resumeAt(),
+            seconds);
     return AuctionViews.result(await(registry.runner(roomId).control(control)), clock.instant());
+  }
+
+  /** The lot timer a control asks for, refused with 400 when missing or outside 5 to 30. */
+  private static int lotSeconds(Integer seconds) {
+    if (seconds == null
+        || seconds < RoomConfigDto.MIN_LOT_SECONDS
+        || seconds > RoomConfigDto.MAX_LOT_SECONDS) {
+      throw new AuctionRequestException("seconds", "Must be 5 to 30 seconds");
+    }
+    return seconds;
   }
 
   /**

@@ -87,7 +87,8 @@ export type ControlAction =
   | "open_round"
   | "end_auction"
   | "end_round"
-  | "close_retention";
+  | "close_retention"
+  | "lot_timer";
 
 /** One logged auction event as the socket and the log deliver it. */
 export type AuctionEvent = {
@@ -391,7 +392,7 @@ export async function setReady(id: string, ready: boolean): Promise<Presence> {
 export async function sendControl(
   id: string,
   action: ControlAction,
-  extra: { lot?: number; reason?: string; resumeAt?: string } = {},
+  extra: { lot?: number; reason?: string; resumeAt?: string; seconds?: number } = {},
   intentId: string = crypto.randomUUID(),
 ): Promise<IntentResult> {
   return (await send("POST", `${room(id)}/auction/controls`, { intentId, action, ...extra })).json();

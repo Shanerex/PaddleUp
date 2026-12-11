@@ -11,6 +11,7 @@ import com.paddleup.auction.model.Picks;
 import com.paddleup.auction.model.Reason;
 import com.paddleup.auction.model.SquadEntry;
 import com.paddleup.auction.util.ReasonText;
+import com.paddleup.rooms.dto.RoomConfigDto;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -46,6 +47,7 @@ public final class ControlRules {
       case OPEN_ROUND -> openRound(s, c, now);
       case END_AUCTION -> endAuction(s, c, now);
       case END_ROUND -> endRound(s, c, now);
+      case LOT_TIMER -> lotTimer(s, c, now);
       // The runner decides this one: closing the window also asks the room about the pool.
       case CLOSE_RETENTION -> reject(Reason.WRONG_PHASE);
     };
@@ -259,7 +261,35 @@ public final class ControlRules {
     return accept(
         Events.roundStarted(seq, now, c.actor(), c.intentId(), order),
         Events.lotOpened(
-            seq + 1, now, s.lots().size() + 1, now.plus(Duration.ofSeconds(s.openSeconds()))));
+            seq + 1, now, s.lots().size() + 1, now.plus(Duration.ofSeconds(s.lotSeconds()))));
+  }
+
+  /**
+   * Change the lot timer. Accepted in every state with a live auction (open lot, gap, pause, RTM
+   * hold, adjourn, resume lobby, main done, nominating); the lobby edits Room settings instead and
+   * an ended auction is closed. The value applies from the next lot to open. A value outside 5 to
+   * 30 is refused here too (the service answers 400 first); the value already in force writes
+   * nothing.
+   */
+  private static Decision lotTimer(AuctionState s, Control c, Instant now) {
+    boolean open =
+        switch (s.phase()) {
+          case LIVE, PAUSED, ADJOURNED, RESUME_LOBBY, MAIN_DONE, NOMINATING -> true;
+          default -> false;
+        };
+    if (!open) {
+      return reject(Reason.WRONG_PHASE);
+    }
+    if (c.seconds() < RoomConfigDto.MIN_LOT_SECONDS
+        || c.seconds() > RoomConfigDto.MAX_LOT_SECONDS) {
+      return reject(Reason.OUT_OF_RANGE);
+    }
+    if (c.seconds() == s.lotSeconds()) {
+      return reject(Reason.UNCHANGED);
+    }
+    return accept(
+        Events.lotTimerChanged(
+            s.lastSeq() + 1, now, c.actor(), c.intentId(), s.lotSeconds(), c.seconds()));
   }
 
   /** How many franchises picked each unsold lot; lots nobody picked are absent. */

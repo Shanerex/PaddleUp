@@ -30,6 +30,7 @@ import { orderedLifelines } from "../../rooms/lifelines";
 import { formatMoneyShort, ladderRows } from "../../rooms/money";
 import { scoringGroups } from "../../rooms/scoring";
 import { SECTIONS, sectionKey } from "../../rooms/sections";
+import { LOT_SECONDS_DEFAULT, LOT_SECONDS_MAX, LOT_SECONDS_MIN } from "../../rooms/lot-timer";
 import { isPreAuction } from "../../rooms/state";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
@@ -719,6 +720,21 @@ export function RoomWizard({
                       </div>
                     ))}
                   </div>
+                </div>
+                {/* bid-timer (Home `settings:squad`, App Screens 8r): one timer for the opening clock and every bid reset. */}
+                <div className={s.quota} data-testid="lot-timer-row">
+                  <div className={s.quotaText}>
+                    <span className={s.quotaName}>Lot timer</span>
+                    <span className={s.helper}>Wait for the first bid, and after each bid. {LOT_SECONDS_MIN} to {LOT_SECONDS_MAX} seconds.</span>
+                  </div>
+                  <CompactStepper
+                    label="Lot timer"
+                    value={draft.lotSeconds ?? LOT_SECONDS_DEFAULT}
+                    min={LOT_SECONDS_MIN}
+                    max={LOT_SECONDS_MAX}
+                    format={(v) => `${v}s`}
+                    onChange={(v) => update({ lotSeconds: v })}
+                  />
                 </div>
               </>
             )}

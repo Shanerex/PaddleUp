@@ -76,7 +76,7 @@ const rowsText = async (page: Page) => (await feedRows(page).evaluateAll((els) =
 test.describe("auction panels", () => {
   test.setTimeout(240_000);
   test("chips, feed, rivals and needs follow two managers' bids with no reload; a new tab and a socket-less tab agree", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 3, startInSec: 600, open: 60, bid: 30, gap: 8, squadMin: 3, roleMinimums: { gk: 1, def: 2 } });
+    const fx = await seedRoom({ managers: 3, startInSec: 600, lot: 30, gap: 8, squadMin: 3, roleMinimums: { gk: 1, def: 2 } });
     const me = await (await contextFor(browser, fx.managers[0].cookie)).newPage();
     await me.goto(`/rooms/${fx.roomId}/auction`);
     await goLive(fx);
@@ -84,7 +84,7 @@ test.describe("auction panels", () => {
     // AC-1: the chip row, and AC-4: the Your needs card, with nothing bid yet.
     await expect(me.getByTestId("rivals-chip")).toBeVisible({ timeout: 10000 });
     const chips = await me.getByRole("button").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")).filter((id) => id?.endsWith("-chip")));
-    expect(chips).toEqual(["rivals-chip", "feed-chip", "squad-chip"]);
+    expect(chips).toEqual(["rivals-chip", "feed-chip", "upcoming-chip", "squad-chip"]);
     await expect(me.getByTestId("need-gk")).toContainText("0/1");
     await expect(me.getByTestId("need-def")).toContainText("0/2");
     await expect(me.getByTestId("needs-squad")).toContainText("0 / 3");
@@ -157,14 +157,14 @@ test.describe("auction panels", () => {
   });
 
   test("a Commissioner with no franchise gets the chips and the feed, but no Squad chip or Your needs card", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 2, startInSec: 600, open: 60, bid: 30, gap: 8, squadMin: 3, roleMinimums: { gk: 1 } });
+    const fx = await seedRoom({ managers: 2, startInSec: 600, lot: 30, gap: 8, squadMin: 3, roleMinimums: { gk: 1 } });
     await goLive(fx);
     await raise(fx, 0);
     const boss = await (await contextFor(browser, fx.commissioner)).newPage();
     await boss.goto(`/rooms/${fx.roomId}/auction`);
     await expect(boss.getByTestId("controls-chip")).toBeVisible({ timeout: 10000 });
     const chips = await boss.getByRole("button").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")).filter((id) => id?.endsWith("-chip")));
-    expect(chips).toEqual(["controls-chip", "rivals-chip", "feed-chip"]);
+    expect(chips).toEqual(["controls-chip", "rivals-chip", "feed-chip", "upcoming-chip"]);
     await expect(feedRows(boss)).toHaveCount(1, { timeout: 10000 });
     await expect(boss.getByTestId("needs-card")).toHaveCount(0);
     await shoot(boss, "commissioner-screen");

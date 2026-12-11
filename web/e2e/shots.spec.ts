@@ -140,7 +140,7 @@ for (const vp of [
     test(`screens at ${vp.width} ${colorScheme}`, async ({ browser }) => {
       mkdirSync(OUT, { recursive: true });
       test.setTimeout(300_000);
-      const fx = await seedRoom({ managers: 3, startInSec: 600, open: 20, bid: 60, gap: 8 });
+      const fx = await seedRoom({ managers: 3, startInSec: 600, lot: 30, gap: 8 });
       const shot = async (page: Page, name: string) => {
         await inView(page, name, vp);
         await page.waitForTimeout(450); // let fades and the number roll settle
@@ -248,7 +248,7 @@ for (const vp of [
 }
 
 test("reduced motion: no number roll and no stamp, fades only; without it they animate", async ({ browser }) => {
-  const fx = await seedRoom({ managers: 2, startInSec: 600, open: 10, bid: 3, gap: 3 });
+  const fx = await seedRoom({ managers: 2, startInSec: 600, lot: 5, gap: 3 });
   const animation = (page: Page, sel: string) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).animationName);
   const reduced = await (await contextFor(browser, fx.managers[0].cookie, { reducedMotion: "reduce" })).newPage();
   const normal = await (await contextFor(browser, fx.managers[1].cookie, { reducedMotion: "no-preference" })).newPage();

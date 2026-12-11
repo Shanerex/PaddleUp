@@ -23,6 +23,13 @@ describe("audit text", () => {
     expect(auditText(entry({ kind: "flag_waived", category: "admin", franchiseId: "fa", detail: { reason: "No keeper left" } }), names)).toBe('Commissioner waived the minimums for Red FC · "No keeper left"');
   });
 
+  it("words a lot timer change with both values, and without them when the log lacks them (bid-timer AC-8)", () => {
+    expect(auditText(entry({ kind: "lot_timer_changed", category: "admin", detail: { from: 10, to: 20 } }), names)).toBe("Lot timer 10s to 20s");
+    expect(auditText(entry({ kind: "lot_timer_changed", category: "admin", detail: {} }), names)).toBe("Commissioner changed the lot timer");
+    expect(inFilter(entry({ kind: "lot_timer_changed", category: "admin" }), "admin")).toBe(true);
+    expect(inFilter(entry({ kind: "lot_timer_changed", category: "admin" }), "bids")).toBe(false);
+  });
+
   it("says a franchise sent picks, never which lots or how many", () => {
     const sent = entry({ kind: "picks_submitted", category: "admin", franchiseId: "fa" });
     expect(auditText(sent, names)).toBe("Red FC sent picks for the accelerated round");

@@ -12,10 +12,10 @@ import java.util.Map;
 
 /**
  * The rules a room plays by, copied from a pack preset at creation and editable by the Commissioner
- * until the auction is live. The six timers are never null: a value that is absent (an older stored
- * config) reads as its default. Amounts are whole numbers of the currency's smallest unit; the
- * display unit says how to show them. Lists and maps are never null but may hold bad entries: the
- * validator reports those instead of the constructor throwing.
+ * until the auction is live. The five timers are never null: a value that is absent (an older
+ * stored config) reads as its default. Amounts are whole numbers of the currency's smallest unit;
+ * the display unit says how to show them. Lists and maps are never null but may hold bad entries:
+ * the validator reports those instead of the constructor throwing.
  */
 public record RoomConfigDto(
     @Schema(requiredMode = REQUIRED) String name,
@@ -35,16 +35,11 @@ public record RoomConfigDto(
     @Schema(requiredMode = REQUIRED) AiSettingsDto ai,
     @Schema(
             description =
-                "Seconds a lot waits for its first bid; absent reads as "
-                    + DEFAULT_OPEN_SECONDS
-                    + ", allowed 5 to 120")
-        Integer openSeconds,
-    @Schema(
-            description =
-                "Seconds a bid keeps the lot open; absent reads as "
-                    + DEFAULT_BID_SECONDS
-                    + ", allowed 3 to 60")
-        Integer bidSeconds,
+                "Seconds a lot waits for its first bid and the reset after every bid; absent reads"
+                    + " as "
+                    + DEFAULT_LOT_SECONDS
+                    + ", allowed 5 to 30")
+        Integer lotSeconds,
     @Schema(
             description =
                 "Seconds between one lot closing and the next opening; absent reads as "
@@ -78,9 +73,13 @@ public record RoomConfigDto(
   public static final int DEFAULT_RTM_MATCH_SECONDS = 30;
 
   /** Auction timer defaults, used when a stored config has no value. */
-  public static final int DEFAULT_OPEN_SECONDS = 20;
+  public static final int DEFAULT_LOT_SECONDS = 10;
 
-  public static final int DEFAULT_BID_SECONDS = 10;
+  /** The lot timer range, in whole seconds, for a room config and for the live control. */
+  public static final int MIN_LOT_SECONDS = 5;
+
+  public static final int MAX_LOT_SECONDS = 30;
+
   public static final int DEFAULT_GAP_SECONDS = 5;
 
   public RoomConfigDto {
@@ -88,8 +87,7 @@ public record RoomConfigDto(
     roleMinimums = roleMinimums == null ? Map.of() : new LinkedHashMap<>(roleMinimums);
     categoryQuotas = categoryQuotas == null ? Map.of() : new LinkedHashMap<>(categoryQuotas);
     scoringRules = scoringRules == null ? new RuleSetDto(List.of()) : scoringRules;
-    openSeconds = openSeconds == null ? DEFAULT_OPEN_SECONDS : openSeconds;
-    bidSeconds = bidSeconds == null ? DEFAULT_BID_SECONDS : bidSeconds;
+    lotSeconds = lotSeconds == null ? DEFAULT_LOT_SECONDS : lotSeconds;
     gapSeconds = gapSeconds == null ? DEFAULT_GAP_SECONDS : gapSeconds;
     rtmInvokeSeconds = rtmInvokeSeconds == null ? DEFAULT_RTM_INVOKE_SECONDS : rtmInvokeSeconds;
     rtmRaiseSeconds = rtmRaiseSeconds == null ? DEFAULT_RTM_RAISE_SECONDS : rtmRaiseSeconds;
@@ -113,8 +111,7 @@ public record RoomConfigDto(
         retention,
         scoringRules,
         ai,
-        openSeconds,
-        bidSeconds,
+        lotSeconds,
         gapSeconds,
         rtmInvokeSeconds,
         rtmRaiseSeconds,
@@ -142,8 +139,7 @@ public record RoomConfigDto(
         retention,
         rules,
         ai,
-        openSeconds,
-        bidSeconds,
+        lotSeconds,
         gapSeconds,
         rtmInvokeSeconds,
         rtmRaiseSeconds,

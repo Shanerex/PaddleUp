@@ -34,6 +34,7 @@ import { explainRoomError } from "../../../rooms/errors";
 import { checkFranchise, firstFreeColour, FranchiseFields, type FranchiseDraft } from "../../../rooms/franchise-fields";
 import { hueOf } from "../../../rooms/hues";
 import { orderedLifelines } from "../../../rooms/lifelines";
+import { LOT_SECONDS_DEFAULT } from "../../../rooms/lot-timer";
 import { formatMoneyShort } from "../../../rooms/money";
 import { ScheduleSheet } from "../../../rooms/schedule-sheet";
 import { isPreAuction } from "../../../rooms/state";
@@ -739,6 +740,7 @@ export function RoomView({ roomId, note }: { roomId: string; note?: string }) {
                   {[
                     ["PURSE", formatMoneyShort(room.config.purse, room.config)],
                     ["SQUAD", `${room.config.squadMin}–${room.config.squadMax}`],
+                    ["LOT TIMER", `${room.config.lotSeconds ?? LOT_SECONDS_DEFAULT}s`],
                     [
                       "ROLE MINIMUMS",
                       Object.entries(room.config.roleMinimums)

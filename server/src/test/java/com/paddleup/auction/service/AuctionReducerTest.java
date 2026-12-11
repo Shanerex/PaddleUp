@@ -46,7 +46,6 @@ class AuctionReducerTest {
         seq,
         T0,
         List.of(new Step(0, 5), new Step(100, 10)),
-        20,
         10,
         5,
         Map.of(A, 1000L, B, 1000L),
@@ -380,15 +379,7 @@ class AuctionReducerTest {
             3, 5, Map.of("r1", 1, "r2", 1), List.of(new SquadRules.Quota("cap", "t", 2)));
     AuctionEvent started =
         Events.auctionStarted(
-            1,
-            T0,
-            List.of(new Step(0, 5)),
-            20,
-            10,
-            5,
-            Map.of(A, 1000L),
-            List.of(P1, P2, P3),
-            rules);
+            1, T0, List.of(new Step(0, 5)), 10, 5, Map.of(A, 1000L), List.of(P1, P2, P3), rules);
 
     AuctionState s = AuctionReducer.replay(AuctionState.initial(ROOM, catalog()), List.of(started));
 
@@ -411,7 +402,6 @@ class AuctionReducerTest {
             1,
             T0,
             List.of(new Step(0, 5)),
-            20,
             10,
             5,
             Map.of(A, 1000L),

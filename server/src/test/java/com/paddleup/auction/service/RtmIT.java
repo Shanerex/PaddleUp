@@ -302,6 +302,54 @@ class RtmIT extends RetentionSupport {
     assertThat(outcome(rtm(room, room.manager(0), 2, "invoke", null))).isEqualTo("accepted");
   }
 
+  // ---- Lot timer (bid-timer AC-6, AC-7): a change during a hold leaves the hold alone ----
+
+  @Test
+  void aLotTimerChangeInAnRtmHoldLeavesEveryStepTimerAndThePauseAndTheNextLotUsesTheChange() {
+    Room room = live();
+    offerLotTwo(room);
+    advance(12);
+    assertThat(outcome(control(room, "lot_timer", "seconds", 25))).isEqualTo("accepted");
+
+    JsonNode offered = state(room, room.commissioner());
+    assertThat(java.time.Instant.parse(offered.get("deadline").asText()))
+        .isEqualTo(clock.instant().plusSeconds(18));
+    assertThat(offered.get("rtm").get("stepSeconds").asInt()).isEqualTo(30);
+    assertThat(offered.get("config").get("lotSeconds").asInt()).isEqualTo(25);
+
+    assertThat(outcome(control(room, "pause"))).isEqualTo("accepted");
+    assertThat(outcome(control(room, "lot_timer", "seconds", 20))).isEqualTo("accepted");
+    advance(500);
+    assertThat(outcome(control(room, "resume"))).isEqualTo("accepted");
+    JsonNode resumed = state(room, room.commissioner());
+    assertThat(java.time.Instant.parse(resumed.get("deadline").asText()))
+        .isEqualTo(clock.instant().plusSeconds(18));
+
+    assertThat(outcome(rtm(room, room.manager(0), 2, "invoke", null))).isEqualTo("accepted");
+    JsonNode invoked = state(room, room.commissioner());
+    assertThat(java.time.Instant.parse(invoked.get("deadline").asText()))
+        .isEqualTo(clock.instant().plusSeconds(20));
+    advance(20);
+    tick();
+    JsonNode held = state(room, room.commissioner());
+    assertThat(held.get("rtm").get("step").asText()).isEqualTo("match");
+    assertThat(java.time.Instant.parse(held.get("deadline").asText()))
+        .isEqualTo(clock.instant().plusSeconds(30));
+
+    advance(30);
+    tick();
+    JsonNode gap = state(room, room.commissioner());
+    assertThat(gap.has("rtm")).isFalse();
+    assertThat(java.time.Instant.parse(gap.get("nextOpenAt").asText()))
+        .isEqualTo(clock.instant().plusSeconds(5));
+    advance(5);
+    tick();
+    JsonNode next = state(room, room.commissioner());
+    assertThat(next.get("lot").get("no").asInt()).isEqualTo(3);
+    assertThat(java.time.Instant.parse(next.get("deadline").asText()))
+        .isEqualTo(clock.instant().plusSeconds(20));
+  }
+
   // ---- AC-13: events ----
 
   @Test
