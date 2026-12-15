@@ -72,7 +72,7 @@ test.describe("Up next", () => {
   test.setTimeout(300_000);
 
   test("the sheet shows the server's list, follows a lot change while open, and a new tab, an offline tab and the Commissioner agree", async ({ browser }) => {
-    const fx = await seedRoom({ managers: 2, startInSec: 600, open: 60, bid: 30, gap: 2, squadMin: 3 });
+    const fx = await seedRoom({ managers: 2, startInSec: 600, lot: 30, gap: 2, squadMin: 3 });
     const me = await (await contextFor(browser, fx.managers[0].cookie)).newPage();
     await me.goto(`/rooms/${fx.roomId}/auction`);
     await goLive(fx);

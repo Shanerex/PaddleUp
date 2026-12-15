@@ -1,0 +1,9 @@
+.git
+.github
+**/node_modules
+web
+specs
+docs
+server/target
+server/.env*
+.env*

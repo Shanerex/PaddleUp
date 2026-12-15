@@ -81,6 +81,28 @@ Every season screen is built at read time from the stored points rows (`scoring_
 - `GET /results/{matchId}/players/{poolPlayerId}` one player in one match: the rule lines, their total and the source chip; a player with no stored row has a null total and no lines.
 - The drill-down is standings > franchise squad > player's matches > breakdown, and each number is the sum of the next hop's numbers. Labels, roles and stats come from the room's pack, and amounts use the pack's currency and unit.
 
+## Deploy
+
+Server on Fly.io (one auto-stop machine, region `sin`), web on Vercel, Postgres on Supabase (Singapore). About $1 a month idle. The server must run as exactly one machine (`docs/knowledge/decisions/2026-11-08-auction-single-writer-runner.md`). Rationale: `docs/knowledge/decisions/2026-12-09-fly-auto-stop-single-machine.md`.
+
+One-time setup, in this order:
+
+1. Supabase: create a project in `ap-southeast-1`. Take the **direct connection** (`db.<ref>.supabase.co:5432`, IPv6; Fly has IPv6 egress) or else the **session pooler** (port 5432, user `postgres.<ref>`). Never the transaction pooler (port 6543): Flyway and Spring Session need session semantics. Flyway migrates on boot. Only plain Postgres is used.
+2. Fly: `fly launch --no-deploy --copy-config --name <app>` (keeps `fly.toml`; set `app` there to the name you chose). Then `fly secrets set DATASOURCE_URL='jdbc:postgresql://<host>:5432/postgres?sslmode=require' DATASOURCE_USER=... DATASOURCE_PASSWORD=... GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... PADDLEUP_WEB_BASE_URL=https://<project>.vercel.app PADDLEUP_ADMIN_EMAILS=you@example.com`. Secrets are never committed. Deploy once with `fly deploy --ha=false` and confirm `fly scale count 1` and `fly status` show a single machine.
+3. Google: add the redirect URI `https://<project>.vercel.app/api/login/oauth2/code/google` to the OAuth client. The redirect goes through the Vercel rewrite.
+4. Vercel: import the repo with root directory `web/`. Set `API_BASE_URL=https://<app>.fly.dev` and `NEXT_PUBLIC_WS_URL=wss://<app>.fly.dev/api/ws` for Production and Preview (both are read at build time; change them and redeploy). The WebSocket goes straight to Fly with the 30 s ticket because Vercel does not carry WebSocket upgrades.
+5. GitHub: add the repository secret `FLY_API_TOKEN` (`fly tokens create deploy`).
+
+Continuous deploy: `.github/workflows/ci.yml` runs `make lint` and `make test` on every PR and on main. `deploy-server.yml` runs `flyctl deploy --remote-only --ha=false` after CI succeeds on a push to main. Vercel deploys the web through its Git integration (previews on PRs).
+
+Behaviour to know:
+
+- The machine stops when idle and starts on the next request (10-20 s cold start). Open auction sockets keep it up (10 s heartbeats); a restart resumes the auction from the event log.
+- `server.forward-headers-strategy` stays `none`: the sign-in throttle reads `X-Forwarded-For` itself and the other strategies consume the header. After the first deploy, send a request with a fake `X-Forwarded-For` through the Vercel URL and check that `PADDLEUP_TRUSTED_PROXY_HOPS` (default 2: Vercel, then Fly) picks the real client, not the fake entry.
+- Ingestion stays off. A scheduled auction start fires once someone opens the lobby after the machine wakes.
+
+Runbook, Supabase paused: a free project pauses after 7 idle days. Symptoms: `/actuator/health` is 503 or the app shows server errors. Fix: open the Supabase dashboard, restore the project (a few minutes), then `fly machine restart` if the server does not recover. Check health before each auction. A project paused for over 90 days may not restore, and the free tier has no downloadable backups.
+
 ## Layout
 
 - `server/` Spring Boot modular monolith: modules `accounts`, `rooms`, `auction`, `scoring`, `packs`, `advisor` under `com.paddleup`, each split into `controller`, `service`, `repository`, `model`, `dto`, `exception`, `config` and `util` packages (see `docs/knowledge/architecture.md`)
