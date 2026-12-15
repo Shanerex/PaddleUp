@@ -1,3 +1,9 @@
+server:
+  # Fly and other hosts inject PORT.
+  port: ${PORT:8080}
+  # Not framework/native: both consume X-Forwarded-For, which ClientAddress reads itself (see
+  # paddleup.auth.throttle.trusted-proxy-hops). Nothing here builds URLs from the request.
+  forward-headers-strategy: none
 spring:
   application:
     name: paddleup-server

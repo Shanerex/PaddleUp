@@ -1,5 +1,5 @@
 ---
-status: draft
+status: final
 ---
 # Quick: 2026-12-09-deploy-railway-vercel
 
@@ -18,9 +18,9 @@ direct or session-pooler connection). The id keeps "railway" by the user's choic
 - AC-6: The README has a Deploy section (one-time setup, secrets, Supabase-paused runbook); a decision record is written.
 
 ## Tasks
-- [ ] T-1 (AC-1): Multi-stage server/Dockerfile (Java 21 JRE, packs/, PADDLEUP_PACKS_DIR, MaxRAMPercentage); server.port from PORT; forward-headers-strategy.
-- [ ] T-2 (AC-2): fly.toml at the repo root; document `fly launch --no-deploy`, `fly secrets set` and `--ha=false`.
-- [ ] T-3 (AC-3): .github/workflows/ci.yml and deploy-server.yml (flyctl deploy --remote-only, FLY_API_TOKEN).
-- [ ] T-4 (AC-4): Bump next and eslint-config-next to 16.5.1; check the rewrite and WebSocket URL env usage in the build.
-- [ ] T-5 (AC-6): README Deploy section and runbook; decision record 2026-12-09-fly-auto-stop-single-machine.
+- [x] T-1 (AC-1): Multi-stage server/Dockerfile (Java 21 JRE, packs/, PADDLEUP_PACKS_DIR, MaxRAMPercentage); server.port from PORT; forward-headers-strategy.
+- [x] T-2 (AC-2): fly.toml at the repo root; document `fly launch --no-deploy`, `fly secrets set` and `--ha=false`.
+- [x] T-3 (AC-3): .github/workflows/ci.yml and deploy-server.yml (flyctl deploy --remote-only, FLY_API_TOKEN).
+- [x] T-4 (AC-4): Bump next and eslint-config-next to 16.5.1; check the rewrite and WebSocket URL env usage in the build.
+- [x] T-5 (AC-6): README Deploy section and runbook; decision record 2026-12-09-fly-auto-stop-single-machine.
 - [ ] T-6 (AC-5): The user provisions Fly, Supabase, Vercel and the Google OAuth client; after the first deploy, verify the prod flow with Playwright and the X-Forwarded-For hop count.
