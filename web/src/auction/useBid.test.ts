@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, type IntentResult } from "../api/client";
-import { createBidController } from "./useBid";
+import { awaitingSeq, createBidController } from "./useBid";
 
 const ok = (lot = 3): IntentResult => ({ outcome: "accepted", lot, serverNow: "2030-03-01T10:00:00Z", seq: 9 });
 
-function setup(bid = vi.fn(async () => ok())) {
+function setup(bid = vi.fn(async () => ok()), onAccepted?: (r: IntentResult) => void) {
   let t = 0;
   let n = 0;
-  const c = createBidController({ bid, newIntentId: () => `id-${++n}`, mono: () => t });
+  const c = createBidController({ bid, newIntentId: () => `id-${++n}`, mono: () => t, onAccepted });
   return { c, bid, tick: (ms: number) => (t += ms) };
 }
 
@@ -94,5 +94,46 @@ describe("createBidController", () => {
     const { c, bid } = setup();
     await c.press(7, 1234);
     expect(bid).toHaveBeenCalledWith(expect.objectContaining({ lot: 7, amount: 1234 }));
+  });
+
+  it("hands the accepted answer to onAccepted before the snapshot shows it, and awaits its seq", async () => {
+    const seen: unknown[] = [];
+    const answer: IntentResult = { ...ok(), amount: 25, nextBid: 30, deadline: "2030-03-01T10:00:30Z" };
+    const { c } = setup(vi.fn(async () => answer), (r) => seen.push([r, c.snapshot().outcome]));
+    await c.press(3, 25);
+    expect(seen).toEqual([[answer, null]]);
+    expect(c.snapshot()).toMatchObject({ sending: false, awaitSeq: 9 });
+  });
+
+  it("does not call onAccepted for a refusal, and awaits nothing", async () => {
+    const onAccepted = vi.fn();
+    const { c } = setup(vi.fn(async () => ({ outcome: "rejected", reason: "purse", lot: 3, serverNow: "x" })), onAccepted);
+    await c.press(3, 25);
+    expect(onAccepted).not.toHaveBeenCalled();
+    expect(c.snapshot().awaitSeq).toBeNull();
+  });
+
+  it("clears the awaited seq on the next tap", async () => {
+    let release: (r: IntentResult) => void = () => {};
+    const bid = vi.fn().mockResolvedValueOnce(ok()).mockImplementationOnce(() => new Promise<IntentResult>((r) => (release = r)));
+    const { c, tick } = setup(bid);
+    await c.press(3, 25);
+    expect(c.snapshot().awaitSeq).toBe(9);
+    tick(500);
+    const second = c.press(3, 30);
+    expect(c.snapshot()).toMatchObject({ sending: true, awaitSeq: null });
+    release({ ...ok(), seq: 11 });
+    await second;
+    expect(c.snapshot().awaitSeq).toBe(11);
+  });
+});
+
+describe("awaitingSeq", () => {
+  it("holds while the screen's seq is behind the answer's, and not once it reaches it", () => {
+    expect(awaitingSeq(null, 3)).toBe(false);
+    expect(awaitingSeq(9, 8)).toBe(true);
+    expect(awaitingSeq(9, 9)).toBe(false);
+    expect(awaitingSeq(9, 12)).toBe(false);
+    expect(awaitingSeq(9, null)).toBe(true);
   });
 });

@@ -7,7 +7,8 @@ import java.time.Instant;
 /**
  * The answer to a bid or pass. {@code outcome} is {@code accepted} or {@code rejected}; a rejection
  * carries a {@code reason} and wrote no event. An accepted bid also carries the new {@code
- * deadline}. {@code serverNow} is the server clock when it answered.
+ * deadline} and {@code nextBid}, the amount the next bid must have (the same number the
+ * bid_accepted broadcast carries). {@code serverNow} is the server clock when it answered.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record IntentResultDto(
@@ -17,4 +18,5 @@ public record IntentResultDto(
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int lot,
     Long amount,
     Instant deadline,
+    Long nextBid,
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant serverNow) {}

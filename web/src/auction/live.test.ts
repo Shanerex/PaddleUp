@@ -547,4 +547,142 @@ describe("createLive", () => {
 
     expect(t.live.snapshot().adminEvent).toBeNull();
   });
+
+  describe("ownBid (my answer as an early copy of my broadcast)", () => {
+    const mine = (seq: number, amount: number): AuctionEvent => ({
+      ...bidEvent(seq, amount, A),
+      at: "answer",
+    });
+
+    it("patches the price, leader, timer and next bid when its seq is the next one", async () => {
+      const t = setup();
+      t.live.start();
+      await t.connectLatest();
+      const before = t.getAuction.mock.calls.length;
+
+      t.live.ownBid(mine(4, 20));
+
+      expect(t.live.snapshot().state).toMatchObject({ currentBid: 20, leaderFranchiseId: A, nextBid: 25, lastSeq: 4, deadline: "2030-03-01T10:00:30Z" });
+      expect(t.live.snapshot().bids.map((e) => e.seq)).toEqual([4]);
+      expect(t.getAuction.mock.calls.length).toBe(before);
+    });
+
+    it("lets the broadcast that follows only replace the feed copy: one entry, state untouched", async () => {
+      const t = setup();
+      t.live.start();
+      const { socket } = await t.connectLatest();
+      t.live.ownBid(mine(4, 20));
+      const state4 = t.live.snapshot().state;
+
+      socket.send(topicOf(ROOM), bidEvent(4, 20, A));
+
+      const { bids, state: after } = t.live.snapshot();
+      expect(bids).toHaveLength(1);
+      expect(bids[0].at).toBe("x"); // the broadcast's copy
+      expect(after).toBe(state4);
+      expect(t.getAuction).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps one feed entry when the broadcast came first", async () => {
+      const t = setup();
+      t.live.start();
+      const { socket } = await t.connectLatest();
+      socket.send(topicOf(ROOM), bidEvent(4, 20, A));
+
+      t.live.ownBid(mine(4, 20));
+
+      expect(t.live.snapshot().bids).toHaveLength(1);
+      expect(t.live.snapshot().bids[0].at).toBe("x");
+      expect(t.live.snapshot().state?.lastSeq).toBe(4);
+    });
+
+    it("stashes an answer that is ahead of earlier events and applies it right after them, with no re-read", async () => {
+      const t = setup();
+      t.live.start();
+      const { socket } = await t.connectLatest();
+
+      t.live.ownBid(mine(5, 25));
+      expect(t.live.snapshot().state).toMatchObject({ lastSeq: 3, currentBid: 0 });
+      expect(t.live.snapshot().bids).toEqual([]);
+
+      socket.send(topicOf(ROOM), bidEvent(4, 20, B));
+      expect(t.live.snapshot().state).toMatchObject({ lastSeq: 5, currentBid: 25, leaderFranchiseId: A, nextBid: 30 });
+      expect(t.live.snapshot().bids.map((e) => e.seq)).toEqual([4, 5]);
+      expect(t.getAuction).toHaveBeenCalledTimes(1);
+
+      socket.send(topicOf(ROOM), bidEvent(5, 25, A));
+      expect(t.live.snapshot().bids.map((e) => e.seq)).toEqual([4, 5]);
+      expect(t.live.snapshot().bids[1].at).toBe("x");
+    });
+
+    it("drains the stash across several events, in seq order", async () => {
+      const t = setup();
+      t.live.start();
+      const { socket } = await t.connectLatest();
+
+      t.live.ownBid(mine(6, 30));
+      socket.send(topicOf(ROOM), bidEvent(4, 20, B));
+      expect(t.live.snapshot().state?.lastSeq).toBe(4);
+      socket.send(topicOf(ROOM), bidEvent(5, 25, B));
+
+      expect(t.live.snapshot().state).toMatchObject({ lastSeq: 6, currentBid: 30, leaderFranchiseId: A });
+    });
+
+    it("buffers an answer while unsynced and applies it after the fetch, once", async () => {
+      const t = setup();
+      let release: (s: AuctionState) => void = () => {};
+      t.getAuction.mockImplementationOnce(() => new Promise<AuctionState>((r) => (release = r)));
+      t.live.start();
+      await vi.advanceTimersByTimeAsync(0);
+      const { socket, handlers } = t.sockets[0];
+      handlers.onConnect(socket);
+
+      t.live.ownBid(mine(4, 20));
+      socket.send(topicOf(ROOM), bidEvent(4, 20, A)); // the broadcast replaces the buffered copy
+      release(state({ lastSeq: 3 }));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(t.live.snapshot()).toMatchObject({ synced: true });
+      expect(t.live.snapshot().state).toMatchObject({ lastSeq: 4, currentBid: 20, leaderFranchiseId: A });
+      expect(t.live.snapshot().bids).toHaveLength(1);
+      expect(t.getAuction).toHaveBeenCalledTimes(1);
+    });
+
+    it("drops an answer the state already has", async () => {
+      const t = setup(state({ lastSeq: 7, currentBid: 40 }));
+      t.live.start();
+      await t.connectLatest();
+
+      t.live.ownBid(mine(6, 35));
+
+      expect(t.live.snapshot().state).toMatchObject({ lastSeq: 7, currentBid: 40 });
+      expect(t.live.snapshot().bids).toEqual([]);
+    });
+
+    it("lets a refetch drop the stash at or below the state's seq, then applies nothing late", async () => {
+      const t = setup();
+      t.live.start();
+      const { socket } = await t.connectLatest();
+      t.live.ownBid(mine(5, 25));
+
+      t.setFetches(state({ lastSeq: 6, currentBid: 30, leaderFranchiseId: B }));
+      socket.send(topicOf(ROOM), bidEvent(7, 35, B)); // a gap: refetch
+      await vi.advanceTimersByTimeAsync(0);
+      expect(t.live.snapshot().state).toMatchObject({ lastSeq: 6, currentBid: 30, leaderFranchiseId: B });
+
+      socket.send(topicOf(ROOM), bidEvent(7, 35, B));
+      expect(t.live.snapshot().state).toMatchObject({ lastSeq: 7, currentBid: 35, leaderFranchiseId: B });
+      expect(t.live.snapshot().bids.some((e) => e.at === "answer")).toBe(false);
+    });
+
+    it("does not apply an answer for a lot that is not the open one", async () => {
+      const t = setup();
+      t.live.start();
+      await t.connectLatest();
+
+      t.live.ownBid({ ...mine(4, 20), lot: 2 });
+
+      expect(t.live.snapshot().state).toMatchObject({ lastSeq: 3, currentBid: 0 });
+    });
+  });
 });

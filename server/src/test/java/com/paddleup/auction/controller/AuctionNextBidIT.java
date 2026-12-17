@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.paddleup.auction.AbstractAuctionIT;
 import com.paddleup.auction.StompProbe;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
@@ -33,6 +34,46 @@ class AuctionNextBidIT extends AbstractAuctionIT {
           .startsWith("rejected");
       assertThat(state(room, who).get("nextBid").asLong()).isEqualTo(after);
     }
+  }
+
+  @Test
+  void anAcceptedAnswerCarriesTheNextBidTheBroadcastAndTheStateAgreeOn() throws Exception {
+    Room room = room(2, 6);
+    goLive(room);
+    try (StompProbe probe =
+        StompProbe.connect(json, port, room.manager(0).cookie(), null, ORIGIN)) {
+      probe.subscribe("/topic/auctions/" + room.id());
+      Thread.sleep(300);
+
+      long first = state(room, room.manager(0)).get("nextBid").asLong();
+      UUID intent = UUID.randomUUID();
+      var answer = bid(room, room.manager(1), intent, 1, first);
+      JsonNode accepted = kind(probe, "bid_accepted");
+
+      assertThat(outcome(answer)).isEqualTo("accepted");
+      long fromState = state(room, room.manager(0)).get("nextBid").asLong();
+      assertThat(body(answer).get("nextBid").asLong()).isEqualTo(fromState);
+      assertThat(accepted.get("payload").get("nextBid").asLong()).isEqualTo(fromState);
+      assertThat(fromState).isGreaterThan(first);
+
+      var again = bid(room, room.manager(1), intent, 1, first);
+      assertThat(body(again).get("nextBid").asLong()).isEqualTo(fromState);
+    }
+  }
+
+  @Test
+  void rejectionsAndControlAnswersCarryNoNextBid() {
+    Room room = room(2, 6);
+    goLive(room);
+    long next = state(room, room.manager(0)).get("nextBid").asLong();
+
+    var rejected = bid(room, room.manager(0), 1, next + 1);
+    assertThat(outcome(rejected)).startsWith("rejected");
+    assertThat(body(rejected).has("nextBid")).isFalse();
+
+    var pass = pass(room, room.manager(1), 1);
+    assertThat(outcome(pass)).isEqualTo("accepted");
+    assertThat(body(pass).has("nextBid")).isFalse();
   }
 
   @Test

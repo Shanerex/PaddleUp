@@ -245,6 +245,7 @@ final class AuctionViews {
         o.lot(),
         o.amount(),
         o.deadline(),
+        o.nextBid(),
         serverNow);
   }
 }

@@ -1409,6 +1409,8 @@ export interface components {
             amount?: number;
             /** Format: date-time */
             deadline?: string;
+            /** Format: int64 */
+            nextBid?: number;
             /** Format: date-time */
             serverNow: string;
         };
