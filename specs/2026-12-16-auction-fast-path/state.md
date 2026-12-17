@@ -1,12 +1,12 @@
 ---
 feature: 2026-12-16-auction-fast-path
-phase: close
-status: draft
+phase: done
+status: approved
 g1: none
 g2: approved:Shanerex:2026-12-16
 g3: none
 bump: patch
-next: close: knowledge files, rx-check done
+next: PR #32 is open; a human merges
 ---
 # State: 2026-12-16-auction-fast-path
 
@@ -24,3 +24,5 @@ next: close: knowledge files, rx-check done
 - 2026-12-17 build: AC-5 after on prod (owner connection, 20 bids): median 526.5 ms (was 586), p90 548 ms (was 619); decision record 2026-12-16-bid-answer-early-copy written; T-6 ticked, 6/6; phase verify
 - 2026-12-17 verify: rx:qa PASS (make test green, bidding e2e 7/7, AC-1..AC-5 met); review.md final; security not run (quick lane)
 - 2026-12-17 verify: owner chose bump patch; phase close
+- 2026-12-17 close: owner asked for the PR before rx-check done finished; close files committed (bb416ab), PR #32 opened
+- 2026-12-17 close: rx-check done green (test, lint, spec checks); phase done
