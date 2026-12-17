@@ -1,0 +1,5 @@
+tags: [deploy, fly, vercel, supabase, latency, region]
+The server (Fly sin), the database (Supabase ap-southeast-1) and the Vercel Function Region (sin1) share one region, Singapore; Fly has no India region (iad, fra, lhr, sjc, sin, nrt), and Singapore is closest to the players.
+Found on prod: the first Supabase project was in Tokyo, and with about 13 sequential database calls per bid the server took p50 0.35-0.88 s, p95 1.0-4.4 s (2026-12-15). A new project in ap-southeast-1 cut it to p50 36 ms, p95 130 ms.
+Function Region sin1 moved only server-rendered pages: the `/api` rewrite and the middleware are proxied from Vercel's nearest edge (bom1 for India) and enter Fly at fra; a direct connection from the owner's ISP enters at jnb, because Fly picks the entry edge from the player's ISP, not the machine region.
+Route fixes (a Singapore VM, a Cloudflare Tunnel, Fly + DB in Frankfurt) were declined; the code-only fast path (2026-12-16-bid-answer-early-copy) took bids from median 586 to 526.5 ms. Numbers are in the deploy spec's state.md.
