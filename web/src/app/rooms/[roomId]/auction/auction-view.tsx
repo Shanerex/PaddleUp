@@ -9,7 +9,7 @@ import { controlRefusal, reopenedNotice, rtmRefusal, skippedNotice, timerChanged
 import { feedView, type FeedParty } from "../../../../auction/feed";
 import { needsView, rivalsView, type Party } from "../../../../auction/rivals";
 import { upcomingShown } from "../../../../auction/upcoming";
-import { useBid } from "../../../../auction/useBid";
+import { awaitingSeq, CATCH_UP_MS, useBid } from "../../../../auction/useBid";
 import { useFeed } from "../../../../auction/useFeed";
 import { usePool } from "../../../../auction/usePool";
 import { useLive, useTicker } from "../../../../auction/useLive";
@@ -148,8 +148,22 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
     lastPhase.current = phase;
   }, [phase, reloadRoom]);
 
-  const bidder = useBid(roomId);
+  // My accepted bid's answer is applied as an early copy of my own bid_accepted broadcast (AC-2).
+  const bidder = useBid(roomId, (r) => {
+    if (!me || r.seq == null || r.amount == null || r.nextBid == null || !r.deadline) return;
+    live.ownBid({ seq: r.seq, at: r.serverNow, kind: "bid_accepted", franchiseId: me, lot: r.lot, payload: { amount: r.amount, deadline: r.deadline, nextBid: r.nextBid } });
+  });
   const lotNo = state?.lot?.no ?? null;
+  // Until the screen reaches my bid's seq the dock stays on "Raising paddle…", never the just-bid amount as tappable
+  // (AC-3); after 2 s of not catching up the state is read again.
+  const awaitSeq = bidder.snapshot.awaitSeq;
+  const lastSeq = state?.lastSeq ?? null;
+  const catchingUp = awaitingSeq(awaitSeq, lastSeq);
+  useEffect(() => {
+    if (!catchingUp) return;
+    const id = setTimeout(() => live.resync(), CATCH_UP_MS);
+    return () => clearTimeout(id);
+  }, [catchingUp, awaitSeq, live]);
 
   // The Rivals sheet and Your needs card read each squad's roles from the pool; the Bids feed rebuilds
   // from the events page and the live bids. All of it is derived here, nothing is kept.
@@ -184,7 +198,7 @@ function Auction({ roomId, data, reloadRoom }: { roomId: string; data: Data; rel
     me,
     iBidOnLot,
     serverNow,
-    sending: bidder.snapshot.sending,
+    sending: bidder.snapshot.sending || catchingUp,
   };
   const view = buildView({ ...baseInput, frozenLeft: snapshot.frozenLeft });
 

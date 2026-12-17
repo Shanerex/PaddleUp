@@ -29,6 +29,7 @@ import com.paddleup.auction.repository.AuctionEventRepository;
 import com.paddleup.auction.repository.AuctionLotRepository;
 import com.paddleup.auction.repository.AuctionRejectionRepository;
 import com.paddleup.auction.repository.AuctionRepository;
+import com.paddleup.auction.util.Ladder;
 import com.paddleup.auction.util.SerialExecutor;
 import com.paddleup.rooms.dto.AuctionInputsDto;
 import com.paddleup.rooms.dto.RetentionInputsDto;
@@ -356,16 +357,18 @@ final class AuctionRunner {
       return rejected.get();
     }
     Optional<AuctionEvent> logged = d.events().byIntent(roomId, actor, intentId);
-    return logged.map(AuctionRunner::outcome).orElse(null);
+    return logged.map(this::outcome).orElse(null);
   }
 
-  private static Outcome outcome(AuctionEvent e) {
+  /** The answer for an accepted event; a bid also names the next amount, as its broadcast does. */
+  private Outcome outcome(AuctionEvent e) {
     boolean bid = e.kind() == EventKind.BID_ACCEPTED;
     return Outcome.accepted(
         e.lot() == null ? 0 : e.lot(),
         e.seq(),
         bid ? e.number("amount") : null,
-        bid ? e.instant("deadline") : null);
+        bid ? e.instant("deadline") : null,
+        bid ? Ladder.next(state.ladder(), e.number("amount")) : null);
   }
 
   private AuctionState doSchedule(UserId actor, ScheduleRequest request) {

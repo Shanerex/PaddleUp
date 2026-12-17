@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { auctionState, bidAs, seedRoom, startIn } from "./support/seed.mjs";
 import { auctionUrl, contextFor, sleep, type Fixture } from "./support/helpers";
+import { MOCKS, ensureDir, pair } from "./support/mocks";
 
 // T-18 (AC-7 to AC-12) and T-16 (AC-5): bidding against a real server.
 
@@ -113,6 +114,107 @@ test.describe("bidding", () => {
         await expect(page.getByTestId("bid-button")).toContainText(String(next / 1_000_000).replace(/0+$/, ""), { timeout: 1000 });
         expect(await boxes(page)).toEqual(before);
       }
+    });
+  }
+
+  // AC-2, AC-3, AC-5 (auction-fast-path): my own accepted answer is applied as an early copy of my
+  // broadcast. The room's STOMP MESSAGE frames are held, so the screen has only the bid's answer.
+  for (const size of sizes) {
+    test(`my own bid shows "You're on top" from the answer alone, then the broadcast lists it once, at ${size.name}`, async ({ browser }) => {
+      const fx = await seedRoom({ managers: 2, startInSec: 600, lot: 30 });
+      const page = await (await contextFor(browser, fx.managers[0].cookie, size)).newPage();
+
+      // Hold every server-to-page MESSAGE frame while `held` is set, and let the rest through.
+      let held = false;
+      const queue: (string | Buffer)[] = [];
+      let release = () => {};
+      await page.routeWebSocket(/\/api\/ws/, (ws) => {
+        const server = ws.connectToServer();
+        ws.onMessage((m) => server.send(m));
+        server.onMessage((m) => {
+          if (held && typeof m === "string" && m.startsWith("MESSAGE")) queue.push(m);
+          else ws.send(m);
+        });
+        release = () => {
+          held = false;
+          while (queue.length) ws.send(queue.shift()!);
+        };
+      });
+      // The bid answer is held too, to take the "sending" picture; no other request is touched.
+      let answer: (() => void) | null = null;
+      let holdAnswer = false;
+      await page.route("**/auction/bids", async (route) => {
+        if (route.request().method() !== "POST" || !holdAnswer) return route.continue();
+        const res = await route.fetch();
+        await new Promise<void>((resolve) => (answer = resolve));
+        await route.fulfill({ response: res });
+      });
+
+      await page.goto(auctionUrl(fx));
+      await goLive(fx);
+      const button = page.getByTestId("bid-button");
+      await expect(button).toHaveAttribute("data-state", "ready");
+      await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
+      // Every dock state the screen shows from now on, once a frame.
+      await page.evaluate(() => {
+        const seen: string[] = [];
+        (window as unknown as { __dock: string[] }).__dock = seen;
+        const look = () => {
+          const state = document.querySelector('[data-testid="bid-button"]')?.getAttribute("data-state");
+          if (state && seen[seen.length - 1] !== state) seen.push(state);
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      ensureDir("test-results/fast-path");
+      const shoot = async (name: string) => {
+        const ours = `test-results/fast-path/${size.width}-${name}.png`;
+        await button.screenshot({ path: ours });
+        if (MOCKS) {
+          const mockPage = await (await browser.newContext({ viewport: { width: 1700, height: 1200 } })).newPage();
+          await mockPage.goto(`${MOCKS}/${encodeURIComponent("Design System.dc.html")}`);
+          await mockPage.waitForTimeout(4000);
+          const title = name === "sending" ? "Raising paddle…" : "You're on top";
+          const mock = `test-results/fast-path/mock-${size.width}-${name}.png`;
+          await mockPage.locator(`xpath=//span[starts-with(normalize-space(.), "${title}")]/ancestor::div[1]`).first().screenshot({ path: mock });
+          await pair(browser, ours, mock, `test-results/fast-path/pair-${size.width}-${name}.png`, size.width);
+          await mockPage.context().close();
+        }
+      };
+
+      const next = (await auctionState(fx)).nextBid;
+      held = true;
+      holdAnswer = true;
+      await button.click();
+      await expect(button).toHaveAttribute("data-state", "sending");
+      await shoot("sending");
+      holdAnswer = false;
+      (answer as (() => void) | null)?.();
+
+      // The broadcast is still held: the dock, the bid and the leader come from the answer alone.
+      await expect(button).toHaveAttribute("data-state", "leading", { timeout: 3000 });
+      await expect(page.getByTestId("leader")).toContainText("You");
+      expect(queue.some((m) => typeof m === "string" && m.includes("bid_accepted"))).toBe(true);
+      await expect(page.getByTestId("current-bid")).toContainText(String(next / 1_000_000).replace(/0+$/, ""));
+      await shoot("leading");
+      // The Bids feed lists the bid once, from the early copy (a phone opens it as a sheet).
+      const feedRows = async () => {
+        if (size.width === 390) await page.getByTestId("feed-chip").click();
+        const rows = size.width === 390 ? page.getByRole("dialog").getByTestId("feed-row") : page.getByTestId("feed-card").getByTestId("feed-row");
+        const count = await rows.count();
+        if (size.width === 390) await page.keyboard.press("Escape");
+        return count;
+      };
+      expect(await feedRows()).toBe(1);
+
+      release();
+      await sleep(800);
+      await expect(button).toHaveAttribute("data-state", "leading");
+      expect(await feedRows()).toBe(1);
+      // Never the just-bid amount as tappable between the tap and the lead.
+      const seen = await page.evaluate(() => (window as unknown as { __dock: string[] }).__dock);
+      expect(seen.slice(seen.indexOf("sending"))).not.toContain("ready");
+      expect((await auctionState(fx)).currentBid).toBe(next);
     });
   }
 });

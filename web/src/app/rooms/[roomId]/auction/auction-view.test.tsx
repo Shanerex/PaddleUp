@@ -31,7 +31,7 @@ const feed = vi.hoisted(() => {
     snapshot: undefined as unknown,
     now: 0,
     ticks: 0,
-    live: { retry: vi.fn(), resync: vi.fn(), applyPresence: vi.fn() },
+    live: { retry: vi.fn(), resync: vi.fn(), applyPresence: vi.fn(), ownBid: vi.fn() },
     set(next: unknown) {
       api.snapshot = next;
       listeners.forEach((l) => l());
@@ -174,6 +174,43 @@ describe("AuctionView", () => {
     expect(vi.mocked(bid).mock.calls[0][1]).toMatchObject({ lot: 1, amount: 400_000 });
     expect(screen.getByTestId("current-bid").textContent).toBe("€0.3 M");
     expect(screen.getByTestId("leader").textContent).toContain("Blue FC");
+  });
+
+  it("hands my accepted answer to the live feed as an early bid_accepted, and holds the dock on Raising paddle until the state reaches its seq (AC-2, AC-3)", async () => {
+    feed.set(snap(live({ currentBid: 300_000, leaderFranchiseId: "fb", nextBid: 400_000 })));
+    vi.mocked(bid).mockResolvedValue({ outcome: "accepted", lot: 1, seq: 4, amount: 400_000, nextBid: 500_000, deadline: "2030-03-01T10:00:45Z", serverNow: "2030-03-01T10:00:01Z" });
+    render(<AuctionView roomId="r1" />);
+
+    await userEvent.click(await screen.findByTestId("bid-button"));
+
+    expect(feed.live.ownBid).toHaveBeenCalledWith({
+      seq: 4,
+      at: "2030-03-01T10:00:01Z",
+      kind: "bid_accepted",
+      franchiseId: "fa",
+      lot: 1,
+      payload: { amount: 400_000, deadline: "2030-03-01T10:00:45Z", nextBid: 500_000 },
+    });
+    // The answer is in but the screen is still at seq 3: never the just-bid amount as tappable.
+    expect(screen.getByTestId("bid-button").getAttribute("data-state")).toBe("sending");
+    expect(screen.getByTestId("bid-button").textContent).toContain("Raising paddle");
+
+    act(() => feed.set(snap(live({ lastSeq: 4, currentBid: 400_000, leaderFranchiseId: "fa", nextBid: 500_000, deadline: "2030-03-01T10:00:45Z" }))));
+
+    await waitFor(() => expect(screen.getByTestId("bid-button").getAttribute("data-state")).toBe("leading"));
+    expect(feed.live.resync).not.toHaveBeenCalled();
+  });
+
+  it("reads the state again after 2 s without catching up to my bid's seq", async () => {
+    feed.set(snap(live({ currentBid: 300_000, leaderFranchiseId: "fb", nextBid: 400_000 })));
+    vi.mocked(bid).mockResolvedValue({ outcome: "accepted", lot: 1, seq: 4, amount: 400_000, nextBid: 500_000, deadline: "2030-03-01T10:00:45Z", serverNow: "x" });
+    render(<AuctionView roomId="r1" />);
+
+    await userEvent.click(await screen.findByTestId("bid-button"));
+    expect(feed.live.resync).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(feed.live.resync).toHaveBeenCalledTimes(1), { timeout: 3500 });
+    expect(screen.getByTestId("bid-button").getAttribute("data-state")).toBe("sending");
   });
 
   it("answers a refused bid with the server's reason and leaves bid, purse and leader unchanged", async () => {

@@ -122,6 +122,11 @@ export function createLive(deps: LiveDeps) {
   let presenceStamp = 0; // counts presence messages, so a fetch can tell it raced one
   let lastPresence: { connected: string[]; ready: string[] } | null = null;
   let buffer: AuctionEvent[] = [];
+  // My own bid answers, applied as early copies of their broadcasts (ownBid). `early` marks the
+  // event objects made from an answer, so the broadcast of the same seq can replace them in the feed
+  // and the buffer; `stash` holds an answer that arrived ahead of earlier events, by seq.
+  const early = new WeakSet<AuctionEvent>();
+  let stash = new Map<number, AuctionEvent>();
   let fetching = false;
   let again = false;
   let offs: (() => void)[] = [];
@@ -204,6 +209,7 @@ export function createLive(deps: LiveDeps) {
     let gap = false;
     const applied: AuctionEvent[] = [];
     for (const e of pending) {
+      if (e.seq <= next.lastSeq) continue; // the broadcast and my answer for one bid: applied once
       if (e.seq !== next.lastSeq + 1) {
         gap = true;
         break;
@@ -216,6 +222,8 @@ export function createLive(deps: LiveDeps) {
       next = patched;
       applied.push(e);
     }
+    if (!gap) next = settle(next, applied);
+    else dropStashed(next.lastSeq);
     // Presence that arrived while the fetch was in flight is newer than the fetched snapshot.
     const newer = presenceStamp !== atPresence ? lastPresence : null;
     // Only an open socket makes the feed live; a fetch during the backoff just refreshes the state.
@@ -270,6 +278,37 @@ export function createLive(deps: LiveDeps) {
     return { ...s, currentBid: amount, leaderFranchiseId: e.franchiseId, deadline, nextBid, lastSeq: e.seq };
   };
 
+  /** Forgets stashed answers the state has already passed (a refetch covered them). */
+  const dropStashed = (lastSeq: number) => {
+    for (const seq of stash.keys()) if (seq <= lastSeq) stash.delete(seq);
+  };
+
+  /**
+   * Applies the stashed answers that are now next in seq order, each only while its lot is the open
+   * one, and forgets the rest at or below the state's seq. Returns the state after them.
+   */
+  const settle = (from: AuctionState, applied: AuctionEvent[]): AuctionState => {
+    let s = from;
+    for (let e = stash.get(s.lastSeq + 1); e; e = stash.get(s.lastSeq + 1)) {
+      stash.delete(e.seq);
+      const next = s.lotOpen && e.lot === s.lot?.no ? patch(s, e) : null;
+      if (!next) break;
+      s = next;
+      applied.push(e);
+    }
+    dropStashed(s.lastSeq);
+    return s;
+  };
+
+  /** The broadcast of a bid already applied from its answer: it replaces the feed's early copy. */
+  const replaceEarly = (e: AuctionEvent) => {
+    const i = snap.bids.findIndex((b) => b.seq === e.seq && early.has(b));
+    if (i < 0) return;
+    const bids = snap.bids.slice();
+    bids[i] = e;
+    emit({ bids });
+  };
+
   const onEvent = (e: AuctionEvent) => {
     const s = snap.state;
     const from = Number(e.payload.from);
@@ -299,13 +338,19 @@ export function createLive(deps: LiveDeps) {
       return;
     }
     if (!snap.synced) {
+      buffer = buffer.filter((b) => !(b.seq === e.seq && early.has(b)));
       buffer.push(e);
       return;
     }
-    if (e.seq <= s.lastSeq) return;
+    if (e.seq <= s.lastSeq) {
+      replaceEarly(e);
+      return;
+    }
     const next = e.seq === s.lastSeq + 1 ? patch(s, e) : null;
     if (next) {
-      emit({ state: next, bids: keep(snap.bids, [e], next.lot?.no), lastSeen: Date.now() });
+      const applied = [e];
+      const settled = settle(next, applied);
+      emit({ state: settled, bids: keep(snap.bids, applied, settled.lot?.no), lastSeen: Date.now() });
       return;
     }
     emit({ synced: false });
@@ -347,6 +392,7 @@ export function createLive(deps: LiveDeps) {
         if (mine !== generation || stopped) return;
         socketUp = true;
         buffer = [];
+        stash = new Map();
         socket.subscribe(topicOf(roomId), (b) => {
           const e = parse(b);
           if (mine === generation && e && typeof e.seq === "number") onEvent(e as AuctionEvent);
@@ -421,6 +467,31 @@ export function createLive(deps: LiveDeps) {
     applyPresence(body: { connected?: string[]; ready?: string[] }) {
       if (!stopped) onPresence(body);
     },
+    /**
+     * My own accepted bid, from the server's answer, as an early copy of its `bid_accepted` broadcast.
+     * An unsynced feed buffers it for the next fetch; the next seq patches the state now; a later seq
+     * waits in the stash and applies right after the events before it; one the state already has is
+     * dropped. The broadcast that follows only replaces the feed's copy, so the bid is listed once.
+     */
+    ownBid(e: AuctionEvent) {
+      if (stopped) return;
+      early.add(e);
+      const s = snap.state;
+      if (!s || !snap.synced) {
+        buffer.push(e);
+        return;
+      }
+      if (e.seq <= s.lastSeq) return;
+      if (e.seq !== s.lastSeq + 1) {
+        stash.set(e.seq, e);
+        return;
+      }
+      const next = s.lotOpen && e.lot === s.lot?.no ? patch(s, e) : null;
+      if (!next) return;
+      const applied = [e];
+      const settled = settle(next, applied);
+      emit({ state: settled, bids: keep(snap.bids, applied, settled.lot?.no), lastSeen: Date.now() });
+    },
     /** Asks for a state fetch now (after my own bid, for instance). */
     resync() {
       if (stopped) return;
@@ -437,6 +508,7 @@ export function createLive(deps: LiveDeps) {
       conn?.close();
       conn = null;
       buffer = [];
+      stash = new Map();
     },
   };
 }
