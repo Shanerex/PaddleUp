@@ -24,4 +24,4 @@ leading); no new screen.
 - [x] T-3 (AC-2, AC-3): live.ts `ownBid(event)`: unsynced goes to the buffer, the next seq patches, a gap stashes early and drains after each patch, a refetch drops the stash at or below lastSeq, and the broadcast replaces the feed copy; live.test.ts cases.
 - [x] T-4 (AC-3, AC-4): useBid gets `onAccepted` and `awaitSeq`; auction-view wires `live.ownBid` and holds `sending` until `state.lastSeq >= awaitSeq`, re-reading after 2 s; useBid.test.ts and view tests.
 - [x] T-5 (AC-2, AC-4): e2e bidding.spec.ts holds the STOMP frames with page.routeWebSocket, asserts "You're on top" from the answer alone, then one feed entry after release; dock pairs at 390 and 1440.
-- [ ] T-6 (AC-5): Measure prod before and after deploy (click to dock `data-state="leading"`, entry regions noted); decision record 2026-12-16-bid-answer-early-copy.
+- [x] T-6 (AC-5): Measure prod before and after deploy (click to dock `data-state="leading"`, entry regions noted); decision record 2026-12-16-bid-answer-early-copy.

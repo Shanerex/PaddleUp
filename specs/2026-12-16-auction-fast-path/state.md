@@ -1,12 +1,12 @@
 ---
 feature: 2026-12-16-auction-fast-path
-phase: build
-status: blocked
+phase: close
+status: draft
 g1: none
 g2: approved:Shanerex:2026-12-16
 g3: none
-bump: none
-next: owner: decide when to take the AC-5 after run (manual prod deploy of this branch, or after merge)
+bump: patch
+next: close: knowledge files, rx-check done
 ---
 # State: 2026-12-16-auction-fast-path
 
@@ -19,3 +19,8 @@ next: owner: decide when to take the AC-5 after run (manual prod deploy of this 
 - 2026-12-16 build: owner reports an informal "before" of about 550-700 ms per bid on prod (no 20-bid median/p90 yet); console snippet offered to take the AC-5 numbers
 - 2026-12-17 build: prod entry regions confirmed for the before run: Vercel bom1, Fly fra (median/p90 still to come)
 - 2026-12-17 build: AC-5 before on prod (owner connection, Vercel bom1, Fly fra, 20 bids, tap to dock data-state=leading): median 586 ms, p90 619 ms
+- 2026-12-17 build: owner chose a manual prod deploy of this branch for the AC-5 after run; commit fd6515c; Fly server deployed (rollback image registry.fly.io/paddleup-server:deployment-01M9ZC9JVYWETZMDT14V250C07)
+- 2026-12-17 build: branch pushed; Vercel preview for fd6515c built (success); promotion to production waits on the owner (Vercel CLI logged out)
+- 2026-12-17 build: AC-5 after on prod (owner connection, 20 bids): median 526.5 ms (was 586), p90 548 ms (was 619); decision record 2026-12-16-bid-answer-early-copy written; T-6 ticked, 6/6; phase verify
+- 2026-12-17 verify: rx:qa PASS (make test green, bidding e2e 7/7, AC-1..AC-5 met); review.md final; security not run (quick lane)
+- 2026-12-17 verify: owner chose bump patch; phase close
